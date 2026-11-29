@@ -345,7 +345,7 @@ def check(loads, dumps, E):
         pass
     else:
         raise AssertionError("no JSONDecodeError")
-    assert loads('[{"a": 1}]', object_hook=lambda d: d) == [{"a": 1}]
+    assert loads('[{"a": 1}]', type=list[dict[str, int]]) == [{"a": 1}]
     assert dumps({"a": [1]}) == '{"a":[1]}'
 
 # 1. Module object dropped while a function reference is still alive.
@@ -406,7 +406,7 @@ except ssrjson.JSONDecodeError:
     pass
 else:
     raise AssertionError("no JSONDecodeError")
-assert ssrjson.loads('{"a": [1]}', object_hook=lambda d: d) == {"a": [1]}
+assert ssrjson.loads('{"a": [1]}', type=dict[str, list[int]]) == {"a": [1]}
 print("ok")
 """
 

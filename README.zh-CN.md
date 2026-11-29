@@ -290,9 +290,43 @@ Traceback (most recent call last):
 ValueError: integer indent must be 2 or 4
 ```
 
+### 解码为 dataclass
+
+给 `loads` 传入 `type=`，即可一遍解析直接得到标准库 dataclass 和带类型的容器，不必先构造中间的 dict 和 list。输入可以是 `str`、`bytes` 或 `bytearray`。
+
+```python
+>>> from dataclasses import dataclass
+>>> import ssrjson
+>>> @dataclass
+... class User:
+...     name: str
+...     groups: list[str]
+...     email: str | None = None
+...
+>>> ssrjson.loads(b'[{"name":"alice","groups":["admin"]}]', type=list[User])
+[User(name='alice', groups=['admin'], email=None)]
+>>> ssrjson.loads("[1,2]", type=tuple[int, ...])
+(1, 2)
+>>> ssrjson.loads('[{"name":"bob","groups":["x",1]}]', type=list[User])
+Traceback (most recent call last):
+  ...
+ssrjson.JSONDecodeError: expected str, got int at $[0].groups[1], at position 29
+```
+
+根类型和字段都支持：`Any`、`None`、`bool`、`int`、`float`、`str`、dataclass、`list[T]`、`dict[str, T]`、定长 `tuple[A, B, ...]`、`tuple[T, ...]` 和 `T | None`。`typing` 中的写法（`List[T]`、`Optional[T]` 等）同样可用；不带参数的 `list`、`dict`、`tuple` 接受任意元素。省略 `type` 或传入 `Any` 时，结果与普通 `loads` 相同。
+
+* `int` 接受 `-2**63` 到 `2**64-1` 范围内的整数字面量。`float` 也接受整数字面量，以及普通 `loads` 支持的非有限数值。`true` 和 `false` 只能解码为 `bool`。
+* 缺失的字段使用声明的默认值或默认工厂，否则解码失败。`email: str | None` 允许显式传入 `null`，但字段必须出现；写成 `email: str | None = None` 才允许省略。
+* 未知字段会被跳过，但其整个值仍须是合法的 JSON。重复出现的字段每次都按注解校验，最后一次的值生效。
+* 支持继承、`slots=True` 和 `frozen=True`。`ClassVar` 和 `init=False` 字段忽略同名输入；`init=False` 字段使用声明的默认值或工厂，也可以在 `__post_init__` 中赋值。
+* 创建实例时不调用自定义的 `__new__`、`__init__` 和 `__setattr__`。对象闭合时先校验必填字段，再补默认值、调用工厂，最后调用 `__post_init__`。这些回调抛出的异常原样传播。如果后面的输入出错，已经执行的回调仍可能留下副作用。
+* 不支持的注解、`T | None` 以外的联合类型、`InitVar` 字段以及具有不兼容原生布局的基类会抛出 `TypeError`。JSON 语法错误和类型不符的值抛出 `JSONDecodeError`，后者在消息中给出值的路径，如 `$[0].groups[1]`。
+
+首次解码为某个 dataclass 时，ssrJSON 用 `typing.get_type_hints` 解析其注解，并把结果缓存在类的 `__ssrjson_schema__` 属性上，因此须在首次解码前完成字段定义。模型类由调用方信任：解析注解和通过描述符写入字段都可能执行其中的 Python 代码。
+
 ### Python `json` 支持的其他参数
 
-`object_hook` 和 `array_hook` 可在 `ssrjson.loads` 中使用，其行为与 `json.loads` 相同。
+`loads` 不再接受 `object_hook` 和 `array_hook`，即使传入 `None` 也会抛出 `TypeError`。原先用 `object_hook` 构造对象的，改用 `type=SomeDataclass`；用 `array_hook` 把数组转为元组的，改用 `type=tuple[T, ...]`。
 
 `json` 模块里的 `ensure_ascii`、`parse_float` 等参数能被识别，但会*被刻意忽略*。如果想改成在传入这些参数时报错，调用一次 `ssrjson.strict_argparse(True)` 即可，该设置全局生效。
 
@@ -403,7 +437,7 @@ ssrJSON 支持编码和解码 `math.inf`：`ssrjson.dumps` 的输出与 `json.du
 
 ### Free-threading
 
-ssrJSON 实验性地支持 free-threading（Python ≥ 3.14），PyPI 上有相应的稳定 wheel 。从源码构建时，可通过 `-DBUILD_FREE_THREADING=ON` 启用该 feature 。在此类构建中，编码时 ssrJSON 会从外到内获取 dict 和 list 对象上的锁；若其他线程以不同的顺序锁定这些对象，则可能发生死锁——这是预期行为。如果遇到意外崩溃，请提交 issue。解码过程则完全无锁。
+ssrJSON 实验性地支持 free-threading（Python ≥ 3.14），PyPI 上有相应的稳定 wheel 。从源码构建时，可通过 `-DBUILD_FREE_THREADING=ON` 启用该 feature 。在此类构建中，编码时 ssrJSON 会从外到内获取 dict 和 list 对象上的锁；若其他线程以不同的顺序锁定这些对象，则可能发生死锁——这是预期行为。如果遇到意外崩溃，请提交 issue。解码过程无锁，只有首次解码为某个 dataclass 时会在进程级锁下编译其 schema。
 
 如果需要无锁的编码版本，请使用 `-DFREE_THREADING_LOCKFREE=ON` 从源码构建。与基于锁的版本相比，无锁版本的单线程编码性能提升约 13%。需要注意：在该配置下，多个线程同时修改同一个 dict/list 是竞态，用户须用其他办法自行确保不存在竞态。PyPI 不提供无锁版本的 wheel 。
 

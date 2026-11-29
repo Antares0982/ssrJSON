@@ -118,6 +118,8 @@ static void module_free(void *m) {
         Py_CLEAR(_NumpyGetters.dtype_fields);
     }
 
+    ssrjson_schema_free();
+
     if (unlikely(!_ssrjson_library_tls_free())) { printf("ssrjson: failed to free TLS\n"); }
     _TLSInitialized = false;
 }
@@ -135,7 +137,8 @@ PyMethodDef dumps_to_bytes_func_def = {"dumps_to_bytes", (PyCFunction)ssrjson_Du
                                        "arbitrary object recursively into JSON."};
 
 PyMethodDef loads_func_def = {"loads", (PyCFunction)ssrjson_Decode, METH_FASTCALL | METH_KEYWORDS,
-                              "loads(s)\n--\n\nConverts JSON as string to dict object structure."};
+                              "loads(s)\n--\n\nDeserializes JSON from str, bytes or bytearray.\n\n"
+                              "loads(s, *, type=T) decodes straight into T, such as a dataclass or list[T]."};
 
 PyMethodDef get_current_features_func_def = {"get_current_features", (PyCFunction)ssrjson_get_current_features,
                                              METH_NOARGS, "get_current_features()\n--\n\nGet current features."};
@@ -250,6 +253,8 @@ static int ssrjson_exec(PyObject *module) {
         }
         _TLSInitialized = true;
     }
+
+    if (ssrjson_schema_init(module) < 0) return -1;
 
     // codes below should not fail.
 #if PY_MINOR_VERSION >= 13

@@ -1,3 +1,6 @@
+import dataclasses
+import typing
+
 import ssrjson
 
 _SENTINEL = object()
@@ -7,24 +10,39 @@ class _SubStr(str):
     pass
 
 
-def _hook(x):
-    # Decode string values that look like JSON again, with the same hooks:
-    # nested loads() calls from inside a hook.
-    if isinstance(x, dict):
-        for k, v in x.items():
-            if isinstance(v, str) and v[:1] in ("[", "{"):
-                try:
-                    x[k] = ssrjson.loads(v, object_hook=_hook, array_hook=_hook)
-                except Exception:
-                    pass
-    return x
+@dataclasses.dataclass
+class _Node:
+    # every field is optional, so any object whose keys happen to match decodes
+    a: typing.Any = None
+    b: "list[_Node] | None" = None
+    s: str | None = None
+    n: float | None = None
+    t: tuple[int, ...] = ()
+
+    def __post_init__(self):
+        # nested loads() calls from inside a callback of the outer decode
+        if isinstance(self.s, str) and self.s[:1] in ("[", "{"):
+            _loads_variants(self.s)
+
+
+_TYPES = (
+    list[typing.Any],
+    dict[str, typing.Any],
+    _Node,
+    list[_Node],
+    dict[str, _Node | None],
+    tuple[int, ...],
+    list[str | None],
+    list[float],
+)
 
 
 def _loads_variants(inp):
-    try:
-        ssrjson.loads(inp, object_hook=_hook, array_hook=_hook)
-    except Exception:
-        pass
+    for tp in _TYPES:
+        try:
+            ssrjson.loads(inp, type=tp)
+        except Exception:
+            pass
 
 
 def fuzz_bytes_input(input_bytes: bytes):

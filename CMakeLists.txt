@@ -286,6 +286,7 @@ set(SRC_FILES
     src/ssrjson.c
     src/tls.c
     src/pyutils.c
+    src/decode/schema.c
     src/utils/decode_utils.c
     src/utils/encode_utils.c
     src/utils/float_tables.c
@@ -504,7 +505,17 @@ elseif(WIN32)
   target_link_libraries(ssrjson PRIVATE ${Python3_LIBRARIES})
 endif(APPLE)
 
+# loads(type=...) imports this helper next to the extension.
+add_custom_command(
+  TARGET ssrjson
+  POST_BUILD
+  COMMAND
+    ${CMAKE_COMMAND} -E copy_if_different
+    ${CMAKE_CURRENT_SOURCE_DIR}/pysrc/_ssrjson_schema.py
+    $<TARGET_FILE_DIR:ssrjson>/_ssrjson_schema.py)
+
 install(TARGETS ssrjson LIBRARY DESTINATION .)
+install(FILES pysrc/_ssrjson_schema.py DESTINATION .)
 
 if(BUILD_CTESTS)
   include(CTests)

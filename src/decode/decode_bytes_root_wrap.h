@@ -42,6 +42,8 @@
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
 
+#include "bytes/_decode_bytes_typed.inl.h"
+
 #undef _CompileVectorBits
 
 #endif // SSRJSON_DECODE_DECODE_BYTES_ROOT_WRAP_H
