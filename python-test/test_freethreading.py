@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -293,3 +294,28 @@ class TestFreeThreading:
             t.join()
 
         assert not bad, f"inconsistent reads: {bad[:3]}"
+
+    def test_concurrent_first_compile(self):
+        text = '{"b": [{"a": {"b": [], "n": 2}, "s": "x"}, {}], "n": 1}'
+        for _ in range(5):
+            # fresh classes each round; B finds A through the module globals
+            @dataclass
+            class B:
+                a: "_ConcurrentA | None" = None
+                s: str = ""
+
+            @dataclass
+            class A:
+                b: list[B]
+                n: int = 0
+
+            globals()["_ConcurrentA"] = A
+            expected = A([B(A([], 2), "x"), B()], 1)
+
+            def worker():
+                assert ssrjson.loads(text, type=A) == expected  # pylint: disable=cell-var-from-loop
+
+            self._run_in_threads(threads=8, loops=50, worker=worker)
+            schema = A.__dict__["__ssrjson_schema__"]
+            ssrjson.loads(text, type=A)
+            assert A.__dict__["__ssrjson_schema__"] is schema

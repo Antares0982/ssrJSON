@@ -322,8 +322,8 @@ Supported types, at the root and in fields: `Any`, `None`, `bool`, `int`, `float
 * A missing field takes its default or default factory; otherwise decoding fails. `email: str | None` accepts an explicit `null` but must be present, while `email: str | None = None` may be omitted.
 * Unknown fields are skipped, but their whole value must still be valid JSON. A repeated field is checked against its annotation every time, and the last value wins.
 * Inheritance, `slots=True` and `frozen=True` are supported. `ClassVar` and `init=False` fields ignore input of the same name; an `init=False` field gets its default or factory, or can be set in `__post_init__`.
-* Instances are created without calling a custom `__new__`, `__init__` or `__setattr__`. When an object closes, its required fields are checked, then defaults and factories fill in the rest, then `__post_init__` runs. Exceptions from these callbacks propagate unchanged. If a later part of the input turns out to be invalid, the callbacks that already ran keep their side effects.
-* Unsupported annotations, unions other than `T | None`, `InitVar` fields and base classes with an incompatible native layout raise `TypeError`. Invalid JSON and values of the wrong type raise `JSONDecodeError`; for the latter the message gives the path of the value, such as `$[0].groups[1]`.
+* Instances are created without calling a custom `__new__`, `__init__` or `__setattr__`. When an object closes, defaults and factories fill in missing fields, then `__post_init__` runs; their exceptions propagate, and their side effects stay even if later input is invalid.
+* Unsupported annotations, unions other than `T | None`, `InitVar` fields and base classes with an incompatible native layout raise `TypeError`. Invalid JSON and values of the wrong type raise `JSONDecodeError`.
 
 The first decode into a dataclass resolves its annotations with `typing.get_type_hints` and caches the result on the class as `__ssrjson_schema__`, so finish defining the fields before decoding. Model classes are trusted: resolving annotations and setting fields through descriptors can run their Python code.
 

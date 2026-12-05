@@ -46,7 +46,7 @@ force_inline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
     while (true) {
 #if !SSRJSON_SCALAR
         // str data has no padding after its terminator
-        while (end - p >= (Py_ssize_t)READ_BATCH_COUNT) {
+        while (end - p >= ssrjson_cast(Py_ssize_t, READ_BATCH_COUNT)) {
             anymask_t mask = get_escape_anymask(*(const vector_u *)p);
             if (!testz_escape_mask(mask)) {
                 p += escape_anymask_to_done_count(mask);
@@ -82,8 +82,8 @@ force_inline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
     do {                                                                    \
         if (_dealloc) SSRJSON_FREE((void *)((u8 *)(_head) - _TailPadding)); \
     } while (0)
+#define TD_FN(_f) _f
 #define TD_IS_SPACE(_ptr) (*(_ptr) <= U8MAX && char_is_space(*(_ptr)))
-#define TD_FAST_SKIP_SPACES() fast_skip_spaces(&cur, end)
 #define TD_READ_KEY() (cur++, decode_str(&cur, end, string_buffer_head, true DECODER_TLS_KEYCACHE_ADDITIONAL_ARG))
 #if COMPILE_UCS_LEVEL == 0
 #    define TD_READ_STR() \
@@ -92,29 +92,17 @@ force_inline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
 #    define TD_READ_STR() (cur++, decode_str(&cur, end, string_buffer_head, false DECODER_TLS_KEYCACHE_ADDITIONAL_ARG))
 #endif
 #define TD_SKIP_STR() TYPED_SKIP_STR(&cur, end)
-#define TD_READ_NUMBER() loads_number(&cur, end)
-#define TD_READ_INF_OR_NAN() loads_inf_or_nan(false, &cur, end)
-#define TD_READ_TRUE() _read_true(&cur, end)
-#define TD_READ_FALSE() _read_false(&cur, end)
-#define TD_READ_NULL() _read_null(&cur, end)
-#define TD_READ_NAN() _read_nan(&cur, end)
 
 #include "decode/_decode_typed.inl.h"
 
 #undef TYPED_IMPL
 #undef TD_RESERVE_BUFFER
 #undef TD_FREE_BUFFER
+#undef TD_FN
 #undef TD_IS_SPACE
-#undef TD_FAST_SKIP_SPACES
 #undef TD_READ_KEY
 #undef TD_READ_STR
 #undef TD_SKIP_STR
 #undef TYPED_SKIP_STR
-#undef TD_READ_NUMBER
-#undef TD_READ_INF_OR_NAN
-#undef TD_READ_TRUE
-#undef TD_READ_FALSE
-#undef TD_READ_NULL
-#undef TD_READ_NAN
 
 #include "compile_context/sr_out.inl.h"

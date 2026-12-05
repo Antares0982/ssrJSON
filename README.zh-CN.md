@@ -319,8 +319,8 @@ ssrjson.JSONDecodeError: expected str, got int at $[0].groups[1], at position 29
 * 缺失的字段使用声明的默认值或默认工厂，否则解码失败。`email: str | None` 允许显式传入 `null`，但字段必须出现；写成 `email: str | None = None` 才允许省略。
 * 未知字段会被跳过，但其整个值仍须是合法的 JSON。重复出现的字段每次都按注解校验，最后一次的值生效。
 * 支持继承、`slots=True` 和 `frozen=True`。`ClassVar` 和 `init=False` 字段忽略同名输入；`init=False` 字段使用声明的默认值或工厂，也可以在 `__post_init__` 中赋值。
-* 创建实例时不调用自定义的 `__new__`、`__init__` 和 `__setattr__`。对象闭合时先校验必填字段，再补默认值、调用工厂，最后调用 `__post_init__`。这些回调抛出的异常原样传播。如果后面的输入出错，已经执行的回调仍可能留下副作用。
-* 不支持的注解、`T | None` 以外的联合类型、`InitVar` 字段以及具有不兼容原生布局的基类会抛出 `TypeError`。JSON 语法错误和类型不符的值抛出 `JSONDecodeError`，后者在消息中给出值的路径，如 `$[0].groups[1]`。
+* 创建实例时不调用自定义的 `__new__`、`__init__` 和 `__setattr__`。对象闭合时先用默认值和工厂补齐缺失字段，再调用 `__post_init__`；它们抛出的异常原样传播，即使后面的输入出错，其副作用也会保留。
+* 不支持的注解、`T | None` 以外的联合类型、`InitVar` 字段以及具有不兼容原生布局的基类会抛出 `TypeError`。JSON 语法错误和类型不符的值抛出 `JSONDecodeError`。
 
 首次解码为某个 dataclass 时，ssrJSON 用 `typing.get_type_hints` 解析其注解，并把结果缓存在类的 `__ssrjson_schema__` 属性上，因此须在首次解码前完成字段定义。模型类由调用方信任：解析注解和通过描述符写入字段都可能执行其中的 Python 代码。
 

@@ -119,7 +119,7 @@ force_inline bool schema_unicode_eq(PyObject *a, PyObject *b) {
     Py_ssize_t len = PyUnicode_GET_LENGTH(a);
     int kind = PyUnicode_KIND(a);
     return len == PyUnicode_GET_LENGTH(b) && kind == PyUnicode_KIND(b) &&
-           memcmp(PyUnicode_DATA(a), PyUnicode_DATA(b), (usize)len * (usize)kind) == 0;
+           memcmp(PyUnicode_DATA(a), PyUnicode_DATA(b), ssrjson_cast(usize, len) * ssrjson_cast(usize, kind)) == 0;
 }
 
 /* Field index of `key` (a str with a cached hash), or -1 when it takes no input. */
@@ -127,7 +127,7 @@ force_inline Py_ssize_t schema_field_lookup(SchemaNode *node, PyObject *key) {
     Py_hash_t hash = ssrjson_pyascii_cast(key)->hash;
     assert(hash != -1);
     usize mask = node->table_mask;
-    usize i = (usize)hash & mask;
+    usize i = ssrjson_cast(usize, hash) & mask;
     while (true) {
         SchemaFieldSlot *slot = &node->table[i];
         if (!slot->name) return -1;

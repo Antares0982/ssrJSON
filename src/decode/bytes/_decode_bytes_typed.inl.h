@@ -90,17 +90,11 @@ fail:
 #define TD_RESERVE_BUFFER(_len, _head_addr, _dealloc_addr) \
     check_and_reserve_bytes_str_buffer(decoder_context, (_len), (_head_addr), (_dealloc_addr))
 #define TD_FREE_BUFFER(_head, _dealloc) free_bytes_str_buffer((_head), (_dealloc))
+#define TD_FN(_f) _f##_u8
 #define TD_IS_SPACE(_ptr) char_is_space(*(_ptr))
-#define TD_FAST_SKIP_SPACES() fast_skip_spaces_u8(&cur, end)
 #define TD_READ_KEY() loads_bytes(&cur, string_buffer_head, end, true DECODER_TLS_KEYCACHE_ADDITIONAL_ARG)
 #define TD_READ_STR() loads_bytes_not_key(&cur, string_buffer_head, end DECODER_TLS_KEYCACHE_ADDITIONAL_ARG)
 #define TD_SKIP_STR() typed_skip_bytes_str(&cur, end)
-#define TD_READ_NUMBER() loads_number_u8(&cur, end)
-#define TD_READ_INF_OR_NAN() loads_inf_or_nan_u8(false, &cur, end)
-#define TD_READ_TRUE() _read_true_u8(&cur, end)
-#define TD_READ_FALSE() _read_false_u8(&cur, end)
-#define TD_READ_NULL() _read_null_u8(&cur, end)
-#define TD_READ_NAN() _read_nan_u8(&cur, end)
 
 #include "decode/_decode_typed.inl.h"
 
@@ -108,16 +102,10 @@ fail:
 #undef TYPED_IMPL
 #undef TD_RESERVE_BUFFER
 #undef TD_FREE_BUFFER
+#undef TD_FN
 #undef TD_IS_SPACE
-#undef TD_FAST_SKIP_SPACES
 #undef TD_READ_KEY
 #undef TD_READ_STR
 #undef TD_SKIP_STR
-#undef TD_READ_NUMBER
-#undef TD_READ_INF_OR_NAN
-#undef TD_READ_TRUE
-#undef TD_READ_FALSE
-#undef TD_READ_NULL
-#undef TD_READ_NAN
 
 #include "compile_context/s_out.inl.h"

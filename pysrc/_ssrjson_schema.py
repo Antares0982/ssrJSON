@@ -6,6 +6,7 @@ import typing
 
 Any = typing.Any
 Union = typing.Union
+AnnotatedAlias = type(typing.Annotated[int, 0])
 MISSING = dataclasses.MISSING
 
 

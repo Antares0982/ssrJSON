@@ -26,23 +26,22 @@
  *   TYPED_IMPL                                 function name
  *   src_t                                      input unit, also the string buffer unit
  *   TD_RESERVE_BUFFER(len, head_addr, dealloc_addr), TD_FREE_BUFFER(head, dealloc)
- *   TD_IS_SPACE(ptr), TD_FAST_SKIP_SPACES()    whitespace at ptr / skip a run of ' ' at cur
+ *   TD_FN(f)                                   the reader `f` for this input unit
+ *   TD_IS_SPACE(ptr)                           whitespace at ptr
  *   TD_READ_KEY(), TD_READ_STR()               new str, cur at the opening quote
  *   TD_SKIP_STR()                              validate a string without building it
- *   TD_READ_NUMBER(), TD_READ_INF_OR_NAN()     new int or float
- *   TD_READ_TRUE(), TD_READ_FALSE(), TD_READ_NULL(), TD_READ_NAN()
  */
 
 /* Deeper documents move the frames to one allocation of the full recursion limit. */
 #define TD_INLINE_FRAMES 32
 
-#define TD_SKIP_WS()                                \
-    do {                                            \
-        while (TD_IS_SPACE(cur)) {                  \
-            if (*cur == ' ') TD_FAST_SKIP_SPACES(); \
-            else                                    \
-                cur++;                              \
-        }                                           \
+#define TD_SKIP_WS()                                             \
+    do {                                                         \
+        while (TD_IS_SPACE(cur)) {                               \
+            if (*cur == ' ') TD_FN(fast_skip_spaces)(&cur, end); \
+            else                                                 \
+                cur++;                                           \
+        }                                                        \
     } while (0)
 
 #define TD_UNTYPED(_node_) schema_kind_is_untyped((_node_)->kind)
@@ -165,7 +164,7 @@ read_str:
 
 read_number:
     if (expect->kind == SCHEMA_SKIP && TD_SKIP_NUMBER(&cur)) goto skip_done;
-    value = TD_READ_NUMBER();
+    value = TD_FN(loads_number)(&cur, end);
     if (unlikely(!value)) goto fail_number;
     if (expect->kind == SCHEMA_INT) {
         if (likely(PyLong_CheckExact(value))) goto value_done;
@@ -177,7 +176,8 @@ read_number:
                 goto type_error;
             }
         }
-        ssrjson_typed_error(frames, depth, decode_obj_stack, (usize)(val_start - dat), "integer out of range for int");
+        ssrjson_typed_error(
+                frames, depth, decode_obj_stack, ssrjson_cast(usize, val_start - dat), "integer out of range for int");
         goto failed_cleanup;
     }
     if (expect->kind == SCHEMA_FLOAT) {
@@ -195,7 +195,7 @@ read_number:
 
 read_bool:;
     bool is_true = *cur == 't';
-    if (unlikely(is_true ? !TD_READ_TRUE() : !TD_READ_FALSE())) {
+    if (unlikely(is_true ? !TD_FN(_read_true)(&cur, end) : !TD_FN(_read_false)(&cur, end))) {
         if (is_true) goto fail_literal_true;
         goto fail_literal_false;
     }
@@ -208,64 +208,47 @@ read_bool:;
     goto value_done;
 
 read_null:
-    if (TD_READ_NULL()) {
-        if (unlikely(!nullable && expect->kind != SCHEMA_NONE && !TD_UNTYPED(expect))) {
-            got = "None";
-            goto type_error;
-        }
-        Py_Immortal_IncRef(Py_None);
-        value = Py_None;
-        goto value_done;
+    if (!TD_FN(_read_null)(&cur, end)) goto read_inf_or_nan;
+    if (unlikely(!nullable && expect->kind != SCHEMA_NONE && !TD_UNTYPED(expect))) {
+        got = "None";
+        goto type_error;
     }
-    if (!TD_READ_NAN()) goto fail_literal_null;
-    value = PyFloat_FromDouble(fabs(Py_NAN));
-    if (unlikely(!value)) goto failed_cleanup;
-    goto check_float;
+    Py_Immortal_IncRef(Py_None);
+    value = Py_None;
+    goto value_done;
 
 read_inf_or_nan:
-    value = TD_READ_INF_OR_NAN();
+    value = TD_FN(loads_inf_or_nan)(false, &cur, end);
     if (unlikely(!value)) {
         if (PyErr_Occurred()) goto failed_cleanup;
+        if (*cur == 'n') goto fail_literal_null;
         goto fail_character_val;
     }
-check_float:
     if (likely(expect->kind == SCHEMA_FLOAT || TD_UNTYPED(expect))) goto value_done;
     Py_CLEAR(value);
     got = "float";
     goto type_error;
 
 open_arr:
-    switch (expect->kind) {
-        case SCHEMA_LIST:
-        case SCHEMA_TUPLE:
-        case SCHEMA_FIXED_TUPLE:
-            break;
-        case SCHEMA_ANY:
-            expect = SchemaListOfAny;
-            break;
-        case SCHEMA_SKIP:
-            expect = SchemaSkipList;
-            break;
-        default:
-            got = "list";
-            goto type_error;
+    // SKIP_LIST and SKIP_DICT only ever label frames, never an expected value
+    if (expect->kind == SCHEMA_ANY) {
+        expect = SchemaListOfAny;
+    } else if (expect->kind == SCHEMA_SKIP) {
+        expect = SchemaSkipList;
+    } else if (unlikely(!schema_kind_is_array(expect->kind))) {
+        got = "list";
+        goto type_error;
     }
     goto push_frame;
 
 open_obj:
-    switch (expect->kind) {
-        case SCHEMA_DICT:
-        case SCHEMA_DATACLASS:
-            break;
-        case SCHEMA_ANY:
-            expect = SchemaDictOfAny;
-            break;
-        case SCHEMA_SKIP:
-            expect = SchemaSkipDict;
-            break;
-        default:
-            got = "dict";
-            goto type_error;
+    if (expect->kind == SCHEMA_ANY) {
+        expect = SchemaDictOfAny;
+    } else if (expect->kind == SCHEMA_SKIP) {
+        expect = SchemaSkipDict;
+    } else if (unlikely(!schema_kind_is_object(expect->kind))) {
+        got = "dict";
+        goto type_error;
     }
 
 push_frame:
@@ -308,7 +291,7 @@ push_frame:
 arr_value:
     if (top->node->kind == SCHEMA_FIXED_TUPLE) {
         if (unlikely(top->count >= Py_SIZE(top->node))) {
-            ssrjson_typed_error(frames, depth - 1, decode_obj_stack, (usize)(cur - dat),
+            ssrjson_typed_error(frames, depth - 1, decode_obj_stack, ssrjson_cast(usize, cur - dat),
                                 "expected tuple of length %zd, got more items", Py_SIZE(top->node));
             goto failed_cleanup;
         }
@@ -339,7 +322,7 @@ close_arr:;
     Py_ssize_t nitems = top->count;
     PyObject **items = decode_obj_stack + top->base;
     if (unlikely(top->node->kind == SCHEMA_FIXED_TUPLE && nitems != Py_SIZE(top->node))) {
-        ssrjson_typed_error(frames, depth - 1, decode_obj_stack, (usize)(cur - 1 - dat),
+        ssrjson_typed_error(frames, depth - 1, decode_obj_stack, ssrjson_cast(usize, cur - 1 - dat),
                             "expected tuple of length %zd, got %zd", Py_SIZE(top->node), nitems);
         goto failed_cleanup;
     }
@@ -421,7 +404,7 @@ close_obj:
     decode_obj_writer = slots;
     if (unlikely(!value)) {
         if (missing >= 0) {
-            ssrjson_typed_error(frames, depth - 1, decode_obj_stack, (usize)(cur - 1 - dat),
+            ssrjson_typed_error(frames, depth - 1, decode_obj_stack, ssrjson_cast(usize, cur - 1 - dat),
                                 "missing required field '%U'", top->node->fields[missing].name);
         }
         goto failed_cleanup;
@@ -461,14 +444,14 @@ doc_end:
     assert(decode_obj_writer == decode_obj_stack && !PyErr_Occurred());
     goto cleanup;
 
-#define TD_RETURN_ERR(_pos, _msg)                                                             \
-    do {                                                                                      \
-        PyErr_Format(JSONDecodeError, "%s, at position %zu", _msg, (size_t)((_pos) - (dat))); \
-        goto failed_cleanup;                                                                  \
+#define TD_RETURN_ERR(_pos, _msg)                                                                         \
+    do {                                                                                                  \
+        PyErr_Format(JSONDecodeError, "%s, at position %zu", _msg, ssrjson_cast(size_t, (_pos) - (dat))); \
+        goto failed_cleanup;                                                                              \
     } while (0)
 
 type_error:
-    ssrjson_typed_error(frames, depth, decode_obj_stack, (usize)(val_start - dat), "expected %s%s, got %s",
+    ssrjson_typed_error(frames, depth, decode_obj_stack, ssrjson_cast(usize, val_start - dat), "expected %s%s, got %s",
                         ssrjson_schema_name(expect), nullable ? " | None" : "", got);
     goto failed_cleanup;
 fail_string:

@@ -4,7 +4,7 @@
 
 ### New Features
 
-- Add `loads(s, *, type=...)` to decode `str`, `bytes` or `bytearray` straight into standard-library dataclasses and `list`, `dict[str, ...]`, `tuple` and `T | None` annotations in a single pass, with field paths such as `$[0].groups[1]` in error messages; schemas are cached on each dataclass as `__ssrjson_schema__`
+- Add `loads(s, *, type=...)` to decode `str`, `bytes` or `bytearray` straight into standard-library dataclasses and `list`, `dict[str, ...]`, `tuple` and `T | None` annotations in a single pass
 
 ### API Changes
 

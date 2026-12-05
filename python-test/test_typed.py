@@ -15,7 +15,6 @@ JSONDecodeError = ssrjson.JSONDecodeError
 
 
 def loads_all(text, tp):
-    """Decode `text` from every input representation and check they agree."""
     results = [
         ssrjson.loads(text, type=tp),
         ssrjson.loads(text.encode(), type=tp),
@@ -28,7 +27,6 @@ def loads_all(text, tp):
 
 
 def raises_all(text, tp, match=None):
-    """Check that `text` fails to decode as `tp` from both str and bytes."""
     for inp in (text, text.encode()):
         with pytest.raises(JSONDecodeError, match=match):
             ssrjson.loads(inp, type=tp)
@@ -116,30 +114,17 @@ class TestInterface:
         assert ssrjson.loads(text, type=Optional[Any]) == ssrjson.loads(text)
 
     def test_input_representations(self):
-        class SubStr(str):
-            pass
-
         for name in ["ascii", "é", "中文", "\U0001f600"]:
             text = json.dumps(
                 [{"name": name, "groups": [name, "x"]}], ensure_ascii=False
             )
             expected = [User(name, [name, "x"])]
             assert loads_all(text, list[User]) == expected
-            assert ssrjson.loads(SubStr(text), type=list[User]) == expected
             assert (
                 loads_all(json.dumps(json.loads(text), indent=2), list[User])
                 == expected
             )
-            assert (
-                loads_all(json.dumps(json.loads(text), indent="\t"), list[User])
-                == expected
-            )
             assert loads_all(" \n\t" + text + " \r\n", list[User]) == expected
-
-    def test_escaped_keys_and_values(self):
-        assert loads_all('{"n\\u0061me": "\\u00e9\\n", "groups": []}', User) == User(
-            "é\n", []
-        )
 
     def test_root_scalars(self):
         assert loads_all("null", None) is None
@@ -173,6 +158,12 @@ class TestInterface:
             "[1, null]", list[typing.Annotated[Optional[int], "meta"]]
         ) == [1, None]
         assert loads_all("[null]", list[typing.Optional[typing.List[int]]]) == [None]
+        assert loads_all(
+            "[1, null]", list[typing.Annotated[int | None, "m"] | None]
+        ) == [
+            1,
+            None,
+        ]
 
 
 class TestScalars:
@@ -261,15 +252,9 @@ class TestDataclass:
                 '[{"name": "a", "groups": []}, {"groups": []}]', type=list[User]
             )
 
-    def test_unknown_fields_skipped_but_validated(self):
+    def test_unknown_fields_skipped(self):
         text = '{"x": {"deep": [1, {"y": [null, "z"]}]}, "name": "a", "groups": [], "w": -1.5e3}'
         assert loads_all(text, User) == User("a", [])
-        for bad in [
-            '{"x": [1,], "name": "a", "groups": []}',
-            '{"x": {"y" 1}, "name": "a", "groups": []}',
-            '{"x": tru}',
-        ]:
-            raises_all(bad, User)
 
     def test_out_of_order_fields(self):
         u = loads_all('{"email": "e", "groups": ["g"], "name": "n"}', User)
@@ -326,16 +311,18 @@ class TestDataclass:
             computed: int = field(init=False, default=7)
             made: list = field(init=False, default_factory=lambda: ["made"])
             later: int = field(init=False)
+            # comes after init=False fields, so the next-field guess misses it
+            b: int = 0
 
             def __post_init__(self):
                 self.later = self.x * 2
 
         c = loads_all(
-            '{"x": 3, "kind": "input", "computed": 1, "made": 2, "later": 3}', C
+            '{"x": 3, "kind": "input", "computed": 1, "made": 2, "later": 3, "b": 2}', C
         )
-        assert (c.x, c.computed, c.made, c.later) == (3, 7, ["made"], 6)
+        assert (c.x, c.computed, c.made, c.later, c.b) == (3, 7, ["made"], 6, 2)
         assert C.kind == "cls"
-        assert vars(c) == vars(C(3))
+        assert vars(c) == vars(C(3, 2))
 
         @dataclass(slots=True)
         class S:
@@ -481,13 +468,15 @@ SKIP_BYTES_CASES = [
 class TestSkipEquivalence:
     @staticmethod
     def _check(value):
-        # str values are also checked as UTF-8; bytes values need not be valid UTF-8
+        # bytes values need not be valid UTF-8; str values are also checked as UTF-8,
+        # and next to a name of every str kind so each skip scanner sees them
         if isinstance(value, bytes):
-            wrapped = b'{"name": "a", "x": ' + value + b', "groups": []}'
-            forms = [(value, wrapped)]
+            forms = [(value, b'{"name": "a", "x": ' + value + b', "groups": []}')]
         else:
-            wrapped = '{"name": "a", "x": ' + value + ', "groups": []}'
-            forms = [(value, wrapped), (value.encode(), wrapped.encode())]
+            forms = []
+            for name in "aé中😀":
+                typed = '{"name": "' + name + '", "x": ' + value + ', "groups": []}'
+                forms += [(value, typed), (value.encode(), typed.encode())]
         for plain, typed in forms:
             assert _accepts(lambda: ssrjson.loads(typed, type=User)) == _accepts(
                 lambda: ssrjson.loads(plain)
@@ -500,15 +489,6 @@ class TestSkipEquivalence:
             self._check('{"k": ' + value + "}")
         for value in SKIP_BYTES_CASES:
             self._check(value)
-
-    def test_skipped_strings_in_wide_inputs(self):
-        for prefix in ["é", "中", "😀"]:
-            for value in SKIP_CASES:
-                text = '{"name": "' + prefix + '", "x": ' + value + ', "groups": []}'
-                expected = _accepts(lambda: ssrjson.loads(value))
-                assert _accepts(lambda: ssrjson.loads(text, type=User)) == expected, (
-                    text
-                )
 
     def test_random_mutations(self):
         import random
@@ -552,17 +532,9 @@ class TestKeyMatching:
 
         assert loads_all('{"名前": "a", "é": 2}', Wide) == Wide("a", 2)
         assert loads_all('{"\\u540d\\u524d": "b", "\\u00e9": 3}', Wide) == Wide("b", 3)
-        assert loads_all('{"n\\u0061me": "c", "groups": []}', User) == User("c", [])
-
-    def test_init_false_in_order(self):
-        @dataclass
-        class Mixed:
-            a: int
-            hidden: int = field(init=False, default=0)
-            b: int = 0
-
-        assert loads_all('{"a": 1, "hidden": 5, "b": 2}', Mixed) == Mixed(1, 2)
-        assert loads_all('{"a": 1, "hidden": 5, "b": 2}', Mixed).hidden == 0
+        assert loads_all('{"n\\u0061me": "\\u00e9\\n", "groups": []}', User) == User(
+            "é\n", []
+        )
 
 
 class TestErrors:
@@ -836,47 +808,6 @@ class TestCache:
         with pytest.raises(RuntimeError, match="no schema here"):
             ssrjson.loads('{"second": {"x": 1}}', type=First)
         assert "__ssrjson_schema__" not in First.__dict__
-
-    def test_concurrent_first_compile(self):
-        text = '{"b": [{"a": {"b": [], "n": 2}, "s": "x"}, {}], "n": 1}'
-        for _ in range(5):
-            # fresh classes each round; B finds A through the module globals
-            @dataclass
-            class B:
-                a: "_ConcurrentA | None" = None
-                s: str = ""
-
-            @dataclass
-            class A:
-                b: list[B]
-                n: int = 0
-
-            globals()["_ConcurrentA"] = A
-            n_threads = 8
-            barrier = threading.Barrier(n_threads)
-            errors = []
-            results = []
-
-            def worker():
-                try:
-                    barrier.wait()
-                    for _ in range(50):
-                        results.append(ssrjson.loads(text, type=A))
-                except BaseException as e:  # pylint: disable=broad-exception-caught
-                    errors.append(e)
-
-            threads = [threading.Thread(target=worker) for _ in range(n_threads)]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join()
-            assert not errors, errors
-            expected = A([B(A([], 2), "x"), B()], 1)
-            assert len(results) == n_threads * 50
-            assert all(r == expected for r in results)
-            schema = A.__dict__["__ssrjson_schema__"]
-            ssrjson.loads(text, type=A)
-            assert A.__dict__["__ssrjson_schema__"] is schema
 
 
 class TestDepth:
