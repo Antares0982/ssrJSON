@@ -32,33 +32,46 @@
 #    define LOAD_PTR(_p_) (_p_)
 #    define STORE_PTR(_p_, _v_) ((_p_) = (_v_))
 
-force_inline void compile_lock(void) {}
+force_inline void helper_lock(void) {}
 
-force_inline void compile_unlock(void) {}
+force_inline void helper_unlock(void) {}
+
+force_inline void publish_begin(void) {}
+
+force_inline void publish_end(void) {}
+
+force_inline u64 publish_count(void) { return 0; }
+
+force_inline bool publish_overlapped(u64 count) { return false; }
 #else
 #    define LOAD_PTR(_p_) __atomic_load_n(&(_p_), __ATOMIC_ACQUIRE)
 #    define STORE_PTR(_p_, _v_) __atomic_store_n(&(_p_), (_v_), __ATOMIC_RELEASE)
-/* Compiling copies class dicts (typing.get_type_hints does dict(vars(cls))) while publishing adds to them,
- * so compilations take turns. Reentrant: annotations, factories and __post_init__ may call loads(type=...) again. */
-static PyMutex CompileMutex;
-static unsigned long CompileOwner;
-static Py_ssize_t CompileDepth;
 
-static void compile_lock(void) {
-    unsigned long me = PyThread_get_thread_ident();
-    if (__atomic_load_n(&CompileOwner, __ATOMIC_RELAXED) == me) {
-        CompileDepth++;
-        return;
-    }
-    PyMutex_Lock(&CompileMutex);
-    __atomic_store_n(&CompileOwner, me, __ATOMIC_RELAXED);
-    CompileDepth = 1;
+static PyMutex HelperMutex;
+
+static void helper_lock(void) { PyMutex_Lock(&HelperMutex); }
+
+static void helper_unlock(void) { PyMutex_Unlock(&HelperMutex); }
+
+/* typing.get_type_hints copies class dicts with dict(vars(cls)), which fails when publish() adds to one meanwhile.
+ * No lock may be held around either: annotations and metaclass setters may import a module whose importer is
+ * waiting in loads(type=...). So publishes are only counted, and a copy that overlapped one is retried. */
+static Py_ssize_t PublishActive;
+static u64 PublishCount;
+
+static void publish_begin(void) { __atomic_fetch_add(&PublishActive, 1, __ATOMIC_SEQ_CST); }
+
+static void publish_end(void) {
+    // counted before it stops being active, so a publish is always visible in one of the two
+    __atomic_fetch_add(&PublishCount, 1, __ATOMIC_SEQ_CST);
+    __atomic_fetch_sub(&PublishActive, 1, __ATOMIC_SEQ_CST);
 }
 
-static void compile_unlock(void) {
-    if (--CompileDepth) return;
-    __atomic_store_n(&CompileOwner, 0, __ATOMIC_RELAXED);
-    PyMutex_Unlock(&CompileMutex);
+static u64 publish_count(void) { return __atomic_load_n(&PublishCount, __ATOMIC_SEQ_CST); }
+
+/* whether a publish() ran since publish_count() returned count */
+static bool publish_overlapped(u64 count) {
+    return __atomic_load_n(&PublishActive, __ATOMIC_SEQ_CST) || publish_count() != count;
 }
 #endif
 
@@ -98,6 +111,7 @@ static int schema_traverse(PyObject *op, visitproc visit, void *arg) {
     SchemaNode *self = (SchemaNode *)op;
     for (Py_ssize_t i = 0; i < Py_SIZE(self); i++) { Py_VISIT(self->children[i]); }
     Py_VISIT(self->cls);
+    for (int i = 0; i < SCHEMA_WRAPPER_KINDS; i++) { Py_VISIT(self->wrappers[i]); }
     for (Py_ssize_t i = 0; i < self->nfields; i++) {
         SchemaField *field = &self->fields[i];
         Py_VISIT(field->name);
@@ -112,6 +126,7 @@ static int schema_clear(PyObject *op) {
     SchemaNode *self = (SchemaNode *)op;
     for (Py_ssize_t i = 0; i < Py_SIZE(self); i++) { Py_CLEAR(self->children[i]); }
     Py_CLEAR(self->cls);
+    for (int i = 0; i < SCHEMA_WRAPPER_KINDS; i++) { Py_CLEAR(self->wrappers[i]); }
     for (Py_ssize_t i = 0; i < self->nfields; i++) {
         SchemaField *field = &self->fields[i];
         Py_CLEAR(field->node);
@@ -127,8 +142,8 @@ static void schema_dealloc(PyObject *op) {
     schema_clear(op);
     // the lookup table borrows the names
     for (Py_ssize_t i = 0; i < self->nfields; i++) { Py_CLEAR(self->fields[i].name); }
-    PyMem_Free(self->fields);
-    PyMem_Free(self->table);
+    SSRJSON_FREE(self->fields);
+    SSRJSON_FREE(self->table);
     PyObject_GC_Del(op);
 }
 
@@ -142,13 +157,24 @@ static PyTypeObject SchemaNode_Type = {
         .tp_clear = schema_clear,
 };
 
+/* Store node into an empty *slot; returns what *slot holds afterwards. */
+static SchemaNode *install_node(SchemaNode **slot, SchemaNode *node) {
+    SchemaNode *expected = NULL;
+    if (__atomic_compare_exchange_n(slot, &expected, node, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return node;
+    return expected;
+}
+
 static SchemaNode *schema_node_new(SchemaKind kind, Py_ssize_t nchildren) {
     SchemaNode *node = PyObject_GC_NewVar(SchemaNode, &SchemaNode_Type, nchildren);
     if (!node) return NULL;
     node->kind = kind;
     node->has_post_init = false;
+    // a fixed-length tuple is built again by every loads() that names it
+    node->shared = kind != SCHEMA_FIXED_TUPLE;
+    memset(node->wrappers, 0, sizeof(node->wrappers));
     node->cls = NULL;
     node->nfields = 0;
+    node->first_guess = 0;
     node->fields = NULL;
     node->table_mask = 0;
     node->table = NULL;
@@ -157,13 +183,45 @@ static SchemaNode *schema_node_new(SchemaKind kind, Py_ssize_t nchildren) {
     return node;
 }
 
+/* Slot of `kind` in SchemaNode.wrappers, or -1. */
+static int wrapper_index(SchemaKind kind) {
+    switch (kind) {
+        case SCHEMA_LIST:
+            return 0;
+        case SCHEMA_TUPLE:
+            return 1;
+        case SCHEMA_DICT:
+            return 2;
+        case SCHEMA_OPTIONAL:
+            return 3;
+        default:
+            return -1;
+    }
+}
+
+/* Steals child. Kept on a shared child, so resolving e.g. list[User] again allocates nothing. */
 static SchemaNode *schema_node_with_child(SchemaKind kind, SchemaNode *child) {
-    SchemaNode *node = schema_node_new(kind, 1);
+    int w = child->shared ? wrapper_index(kind) : -1;
+    SchemaNode *node = w >= 0 ? LOAD_PTR(child->wrappers[w]) : NULL;
+    if (node) {
+        // child keeps node alive only while child itself is
+        Py_INCREF(node);
+        Py_DECREF(child);
+        return node;
+    }
+    node = schema_node_new(kind, 1);
     if (!node) {
         Py_DECREF(child);
         return NULL;
     }
     node->children[0] = child;
+    node->shared = child->shared;
+    if (w >= 0) {
+        SchemaNode *kept = install_node(&child->wrappers[w], node);
+        Py_INCREF(kept);
+        if (kept != node) Py_DECREF(node);
+        node = kept;
+    }
     return node;
 }
 
@@ -182,7 +240,7 @@ const char *ssrjson_schema_name(SchemaNode *node) {
  * Compiler
  *============================================================================*/
 
-/* *pending: {cls: node} compiled by this resolve() and not yet published; created with the compile lock taken */
+/* *pending: {cls: node} compiled by this resolve() and not yet published; created on the first dataclass */
 static SchemaNode *compile_type(PyObject **pending, PyObject *tp);
 
 static int get_optional_attr(PyObject *obj, PyObject *name, PyObject **out) {
@@ -235,7 +293,7 @@ static int ensure_helper(void) {
     Py_DECREF(mod);
     int ret = -1;
     if (fields && missing && any && typing_union && annotated) {
-        compile_lock();
+        helper_lock();
         if (!HelperFields) {
             HelperMissing = missing;
             TypingUnion = typing_union;
@@ -244,7 +302,7 @@ static int ensure_helper(void) {
             STORE_PTR(HelperFields, fields);
             fields = missing = any = typing_union = annotated = NULL;
         }
-        compile_unlock();
+        helper_unlock();
         ret = 0;
     }
     Py_XDECREF(fields);
@@ -305,7 +363,7 @@ static int build_field_table(SchemaNode *node) {
     for (Py_ssize_t i = 0; i < node->nfields; i++) ninput += node->fields[i].init;
     usize cap = 1;
     while (cap < ssrjson_cast(usize, ninput) * 2 + 1) cap <<= 1;
-    node->table = PyMem_Calloc(cap, sizeof(SchemaFieldSlot));
+    node->table = ssrjson_calloc(cap, sizeof(SchemaFieldSlot));
     if (!node->table) {
         PyErr_NoMemory();
         return -1;
@@ -314,15 +372,27 @@ static int build_field_table(SchemaNode *node) {
     for (Py_ssize_t i = 0; i < node->nfields; i++) {
         SchemaField *field = &node->fields[i];
         if (!field->init) continue;
-        Py_hash_t hash = PyObject_Hash(field->name);
-        if (hash == -1) return -1;
-        usize j = ssrjson_cast(usize, hash) & node->table_mask;
+        u64 hash = schema_str_hash(field->name);
+        usize j = schema_key_slot(hash, node->table_mask);
         while (node->table[j].name) j = (j + 1) & node->table_mask;
         node->table[j].name = field->name;
         node->table[j].hash = hash;
         node->table[j].index = i;
     }
     return 0;
+}
+
+/* The helper's description of cls, retried when a concurrent publish() broke its copy of a class dict. */
+static PyObject *describe_dataclass(PyTypeObject *cls) {
+    for (;;) {
+        u64 count = publish_count();
+        PyObject *desc = PyObject_CallOneArg(HelperFields, (PyObject *)cls);
+        if (desc || !(PyErr_ExceptionMatches(PyExc_RuntimeError) || PyErr_ExceptionMatches(PyExc_KeyError))) {
+            return desc;
+        }
+        if (!publish_overlapped(count)) return NULL;
+        PyErr_Clear();
+    }
 }
 
 static SchemaNode *compile_dataclass(PyObject **pending, PyTypeObject *cls) {
@@ -334,17 +404,9 @@ static SchemaNode *compile_dataclass(PyObject **pending, PyTypeObject *cls) {
         if (r < 0) return NULL;
         if (r > 0) return node;
     } else {
-        compile_lock();
-        // resolve() unlocks once it sees pending, so it must exist even if this fails
         *pending = PyDict_New();
-        if (!*pending) {
-            compile_unlock();
-            return NULL;
-        }
+        if (!*pending) return NULL;
     }
-    // published while this thread waited for the lock, or by a nested loads()
-    r = lookup_published(cls, &node);
-    if (r != 0) return r < 0 ? NULL : node;
     if (check_layout(cls) < 0) return NULL;
     node = schema_node_new(SCHEMA_DATACLASS, 0);
     if (!node) return NULL;
@@ -354,7 +416,7 @@ static SchemaNode *compile_dataclass(PyObject **pending, PyTypeObject *cls) {
     if (PyDict_SetItem(*pending, (PyObject *)cls, (PyObject *)node) < 0) goto fail;
     if (ensure_helper() < 0) goto fail;
 
-    desc = PyObject_CallOneArg(HelperFields, (PyObject *)cls);
+    desc = describe_dataclass(cls);
     if (!desc) goto fail;
     if (!PyTuple_Check(desc) || PyTuple_GET_SIZE(desc) != 2 || !PyTuple_Check(PyTuple_GET_ITEM(desc, 0))) {
         PyErr_SetString(PyExc_SystemError, "invalid dataclass description");
@@ -363,7 +425,7 @@ static SchemaNode *compile_dataclass(PyObject **pending, PyTypeObject *cls) {
     PyObject *fields = PyTuple_GET_ITEM(desc, 0);
     Py_ssize_t nfields = PyTuple_GET_SIZE(fields);
     if (nfields) {
-        node->fields = PyMem_Calloc((usize)nfields, sizeof(SchemaField));
+        node->fields = ssrjson_calloc((usize)nfields, sizeof(SchemaField));
         if (!node->fields) {
             PyErr_NoMemory();
             goto fail;
@@ -389,10 +451,20 @@ static SchemaNode *compile_dataclass(PyObject **pending, PyTypeObject *cls) {
         PyObject *default_factory = PyTuple_GET_ITEM(item, 4);
         if (default_value != HelperMissing) field->default_value = Py_NewRef(default_value);
         if (default_factory != HelperMissing) field->default_factory = Py_NewRef(default_factory);
-        field->node = compile_type(pending, PyTuple_GET_ITEM(item, 1));
-        if (!field->node) goto fail;
+        // init=False fields never take input, so their type may be anything (set, re.Pattern, Lock, ...)
+        if (init) {
+            field->node = compile_type(pending, PyTuple_GET_ITEM(item, 1));
+            if (!field->node) goto fail;
+        }
         field->slot_offset = find_slot_offset(cls, field->name);
     }
+    // the guess is compared with the raw key, so it skips fields without input or without an ASCII name
+    Py_ssize_t guess = nfields;
+    for (Py_ssize_t i = nfields - 1; i >= 0; i--) {
+        node->fields[i].next_guess = guess;
+        if (node->fields[i].init && node->fields[i].ascii_name) guess = i;
+    }
+    node->first_guess = guess;
     int has_post_init = PyObject_IsTrue(PyTuple_GET_ITEM(desc, 1));
     Py_CLEAR(desc);
     if (has_post_init < 0) goto fail;
@@ -537,6 +609,7 @@ static int publish(PyObject *pending) {
     PyObject *published = PyList_New(0);
     if (!published) return -1;
     int ret = 0;
+    publish_begin();
     Py_ssize_t pos = 0;
     PyObject *cls, *node;
     while (PyDict_Next(pending, &pos, &cls, &node)) {
@@ -544,7 +617,7 @@ static int publish(PyObject *pending) {
         int r = lookup_published((PyTypeObject *)cls, &existing);
         if (r < 0) goto fail;
         if (r > 0) {
-            // published by a nested compilation; its graph is equivalent
+            // published meanwhile by another thread or a nested loads(); its graph is equivalent
             Py_DECREF(existing);
             continue;
         }
@@ -557,14 +630,23 @@ static int publish(PyObject *pending) {
     }
     goto done;
 fail:;
+#if PY_MINOR_VERSION >= 12
+    PyObject *exc = PyErr_GetRaisedException();
+#else
     PyObject *type, *value, *tb;
     PyErr_Fetch(&type, &value, &tb);
+#endif
     for (Py_ssize_t i = 0; i < PyList_GET_SIZE(published); i++) {
         if (PyType_Type.tp_setattro(PyList_GET_ITEM(published, i), StrSchemaAttr, NULL) < 0) PyErr_Clear();
     }
+#if PY_MINOR_VERSION >= 12
+    PyErr_SetRaisedException(exc);
+#else
     PyErr_Restore(type, value, tb);
+#endif
     ret = -1;
 done:
+    publish_end();
     Py_DECREF(published);
     return ret;
 }
@@ -575,7 +657,6 @@ int ssrjson_schema_resolve(PyObject *tp, SchemaNode **out) {
     if (pending) {
         if (node && publish(pending) < 0) Py_CLEAR(node);
         Py_DECREF(pending);
-        compile_unlock();
     }
     *out = NULL;
     if (!node) return -1;

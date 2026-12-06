@@ -2,6 +2,7 @@ import dataclasses
 import gc
 import json
 import math
+import re
 import threading
 import typing
 import weakref
@@ -340,6 +341,28 @@ class TestDataclass:
         for inp in ('{"x": 1}', b'{"x": 1}'):
             assert not hasattr(ssrjson.loads(inp, type=Sub), "computed")
 
+    def test_init_false_unsupported_type(self):
+        @dataclass
+        class A:
+            seen: set[str] = field(default_factory=set, init=False)
+
+        assert loads_all('{"seen": ["1", "2"]}', A) == A()
+        assert loads_all("{}", A).seen == set()
+
+        @dataclass
+        class Rule:
+            pattern: str
+            compiled: re.Pattern = field(init=False)
+            done: threading.Event = field(
+                default_factory=threading.Event, init=False, compare=False
+            )
+
+            def __post_init__(self):
+                self.compiled = re.compile(self.pattern)
+
+        r = loads_all('{"pattern": "^a", "compiled": 1, "done": true}', Rule)
+        assert r.compiled.pattern == "^a" and not r.done.is_set()
+
     def test_bypasses_init_new_and_setattr(self):
         calls = []
 
@@ -535,6 +558,21 @@ class TestKeyMatching:
         assert loads_all('{"n\\u0061me": "\\u00e9\\n", "groups": []}', User) == User(
             "é\n", []
         )
+
+    def test_shuffled_and_unknown_keys(self):
+        import random
+
+        names = [f"f{i}" for i in range(40)]
+        Many = dataclasses.make_dataclass("Many", [(n, int) for n in names])
+        rng = random.Random(7)
+        # the extra values make str input of every kind
+        for value in ['"x"', '"é"', '"中"', '"😀"']:
+            items = [f'"{n}": {i}' for i, n in enumerate(names[:-1])]
+            items.append('"f3\\u0039": 39')
+            for key in ["unknown", "f1 ", "f400", "fé", "f1\\n"]:
+                items.append(f'"{key}": {value}')
+            rng.shuffle(items)
+            assert loads_all("{" + ", ".join(items) + "}", Many) == Many(*range(40))
 
 
 class TestErrors:

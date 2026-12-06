@@ -54,10 +54,13 @@ force_inline bool schema_kind_is_object(SchemaKind kind) { return kind >= SCHEMA
 
 typedef struct SchemaNode SchemaNode;
 
+#define SCHEMA_WRAPPER_KINDS 4
+
 typedef struct SchemaField {
     PyObject *name;
     const char *ascii_name; /* data of `name` when it is ASCII, else NULL */
     Py_ssize_t name_len;
+    Py_ssize_t next_guess; /* the field a key after this one most likely names, see first_guess */
     SchemaNode *node;
     PyObject *default_value;   /* NULL: no default */
     PyObject *default_factory; /* NULL: no default factory */
@@ -67,7 +70,7 @@ typedef struct SchemaField {
 
 typedef struct SchemaFieldSlot {
     PyObject *name; /* NULL marks an empty slot */
-    Py_hash_t hash;
+    u64 hash;       /* schema_str_hash(name) */
     Py_ssize_t index;
 } SchemaFieldSlot;
 
@@ -75,9 +78,13 @@ struct SchemaNode {
     PyVarObject ob_base; /* ob_size: number of children */
     SchemaKind kind;
     bool has_post_init;
+    bool shared;                                /* outlives the loads() call that made it, so it can keep wrappers */
+    SchemaNode *wrappers[SCHEMA_WRAPPER_KINDS]; /* list, tuple, dict and optional of this node, made on first use */
     /* SCHEMA_DATACLASS */
     PyTypeObject *cls;
     Py_ssize_t nfields;
+    /* the field the first key most likely names: the first that takes input and has an ASCII name, or nfields */
+    Py_ssize_t first_guess;
     SchemaField *fields;
     usize table_mask;
     SchemaFieldSlot *table; /* fields that take input (init=True), open addressing */
@@ -122,18 +129,32 @@ force_inline bool schema_unicode_eq(PyObject *a, PyObject *b) {
            memcmp(PyUnicode_DATA(a), PyUnicode_DATA(b), ssrjson_cast(usize, len) * ssrjson_cast(usize, kind)) == 0;
 }
 
-/* Field index of `key` (a str with a cached hash), or -1 when it takes no input. */
+/* FNV-1a over code points, so a key hashes the same read raw from the input or as a str. */
+#define SCHEMA_KEY_HASH_SEED 0xcbf29ce484222325ULL
+
+force_inline u64 schema_key_hash_step(u64 hash, u32 c) { return (hash ^ c) * 0x100000001b3ULL; }
+
+force_inline u64 schema_str_hash(PyObject *s) {
+    int kind = PyUnicode_KIND(s);
+    const void *data = PyUnicode_DATA(s);
+    u64 hash = SCHEMA_KEY_HASH_SEED;
+    for (Py_ssize_t i = 0; i < PyUnicode_GET_LENGTH(s); i++)
+        hash = schema_key_hash_step(hash, PyUnicode_READ(kind, data, i));
+    return hash;
+}
+
+/* The low bits of an FNV product only depend on the low bits of the input, so fold in the high half. */
+force_inline usize schema_key_slot(u64 hash, usize mask) { return ssrjson_cast(usize, hash ^ (hash >> 32)) & mask; }
+
+/* Field index of `key`, or -1 when it takes no input. */
 force_inline Py_ssize_t schema_field_lookup(SchemaNode *node, PyObject *key) {
-    Py_hash_t hash = ssrjson_pyascii_cast(key)->hash;
-    assert(hash != -1);
+    u64 hash = schema_str_hash(key);
     usize mask = node->table_mask;
-    usize i = ssrjson_cast(usize, hash) & mask;
-    while (true) {
+    for (usize i = schema_key_slot(hash, mask); node->table[i].name; i = (i + 1) & mask) {
         SchemaFieldSlot *slot = &node->table[i];
-        if (!slot->name) return -1;
-        if (slot->hash == hash && (slot->name == key || schema_unicode_eq(slot->name, key))) return slot->index;
-        i = (i + 1) & mask;
+        if (slot->hash == hash && schema_unicode_eq(slot->name, key)) return slot->index;
     }
+    return -1;
 }
 
 #endif // SSRJSON_DECODE_SCHEMA_H

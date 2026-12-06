@@ -59,6 +59,33 @@ force_inline bool TD_KEY_IS(const src_t *p, const char *name, Py_ssize_t len) {
     return p[len] == '"';
 }
 
+#define TD_FIELD_BY_RAW_KEY ssrjson_concat2(TYPED_IMPL, field_by_raw_key)
+
+/* Look up the key at `p` (after its opening quote) without building a str: *index is the field or -1, *key_end
+ * the closing quote. False leaves keys with escapes or non-ASCII characters, and malformed ones, to the str path. */
+force_inline bool TD_FIELD_BY_RAW_KEY(SchemaNode *node, const src_t *p, const src_t **key_end, Py_ssize_t *index) {
+    u64 hash = SCHEMA_KEY_HASH_SEED;
+    const src_t *q = p;
+    // the input ends with a NUL, which stops the scan like any other control character
+    for (; *q != '"'; q++) {
+        if (*q == '\\' || *q < 0x20 || *q >= 0x80) return false;
+        hash = schema_key_hash_step(hash, *q);
+    }
+    Py_ssize_t len = q - p;
+    usize mask = node->table_mask;
+    *index = -1;
+    for (usize i = schema_key_slot(hash, mask); node->table[i].name; i = (i + 1) & mask) {
+        SchemaFieldSlot *slot = &node->table[i];
+        SchemaField *field = &node->fields[slot->index];
+        if (slot->hash == hash && field->name_len == len && field->ascii_name && TD_KEY_IS(p, field->ascii_name, len)) {
+            *index = slot->index;
+            break;
+        }
+    }
+    *key_end = q;
+    return true;
+}
+
 /* Scan a plain JSON number; false leaves everything else (errors, -Infinity) to the real reader. */
 force_inline bool TD_SKIP_NUMBER(const src_t **cur_addr) {
     const src_t *p = *cur_addr;
@@ -270,6 +297,7 @@ push_frame:
     cur++;
     if (schema_kind_is_object(expect->kind)) {
         if (expect->kind == SCHEMA_DATACLASS) {
+            top->next_field = expect->first_guess;
             for (Py_ssize_t i = 0; i < expect->nfields; i++) {
                 if (unlikely(!_decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, NULL)))
                     goto failed_cleanup;
@@ -338,37 +366,37 @@ obj_key:
         if (top->node->kind == SCHEMA_SKIP_DICT) {
             if (unlikely(!TD_SKIP_STR())) goto fail_string;
             expect = SchemaSkip;
-        } else {
-            if (top->node->kind == SCHEMA_DATACLASS && top->next_field < top->node->nfields) {
-                // keys usually follow declaration order, so try the next field before hashing
-                SchemaField *guess = &top->node->fields[top->next_field];
-                if (guess->ascii_name && guess->init && TD_KEY_IS(cur + 1, guess->ascii_name, guess->name_len)) {
-                    cur += guess->name_len + 2;
-                    top->field = top->next_field++;
-                    expect = guess->node;
-                    goto obj_colon;
-                }
-            }
-            PyObject *key = TD_READ_KEY();
-            if (unlikely(!key)) goto fail_string;
-            if (top->node->kind == SCHEMA_DATACLASS) {
+        } else if (top->node->kind == SCHEMA_DATACLASS) {
+            SchemaField *fields = top->node->fields;
+            const src_t *key_end;
+            // keys usually follow declaration order, so try the likely field before hashing
+            if (top->next_field < top->node->nfields &&
+                TD_KEY_IS(cur + 1, fields[top->next_field].ascii_name, fields[top->next_field].name_len)) {
+                cur += fields[top->next_field].name_len + 2;
+                top->field = top->next_field;
+            } else if (TD_FIELD_BY_RAW_KEY(top->node, cur + 1, &key_end, &top->field)) {
+                cur = key_end + 1;
+            } else {
+                PyObject *key = TD_READ_STR();
+                if (unlikely(!key)) goto fail_string;
                 top->field = schema_field_lookup(top->node, key);
                 Py_DECREF(key);
-                if (top->field >= 0) {
-                    top->next_field = top->field + 1;
-                    expect = top->node->fields[top->field].node;
-                } else {
-                    expect = SchemaSkip;
-                }
-            } else {
-                if (unlikely(!_decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, key))) {
-                    Py_DECREF(key);
-                    goto failed_cleanup;
-                }
-                expect = top->node->children[0];
             }
+            if (top->field >= 0) {
+                top->next_field = fields[top->field].next_guess;
+                expect = fields[top->field].node;
+            } else {
+                expect = SchemaSkip;
+            }
+        } else {
+            PyObject *key = TD_READ_KEY();
+            if (unlikely(!key)) goto fail_string;
+            if (unlikely(!_decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, key))) {
+                Py_DECREF(key);
+                goto failed_cleanup;
+            }
+            expect = top->node->children[0];
         }
-    obj_colon:
         TD_SKIP_WS();
         if (likely(*cur == ':')) {
             cur++;
@@ -503,5 +531,6 @@ cleanup:
 #undef TD_UNTYPED
 #undef TD_SKIP_NUMBER
 #undef TD_KEY_IS
+#undef TD_FIELD_BY_RAW_KEY
 #undef TD_DIGIT
 #undef TD_SKIP_WS
