@@ -293,9 +293,43 @@ Traceback (most recent call last):
 ValueError: integer indent must be 2 or 4
 ```
 
+### Decoding into Dataclasses
+
+Pass `type=` to `loads` to decode straight into standard-library dataclasses and typed containers in a single pass, without building intermediate dicts and lists. The input can be `str`, `bytes` or `bytearray`.
+
+```python
+>>> from dataclasses import dataclass
+>>> import ssrjson
+>>> @dataclass
+... class User:
+...     name: str
+...     groups: list[str]
+...     email: str | None = None
+...
+>>> ssrjson.loads(b'[{"name":"alice","groups":["admin"]}]', type=list[User])
+[User(name='alice', groups=['admin'], email=None)]
+>>> ssrjson.loads("[1,2]", type=tuple[int, ...])
+(1, 2)
+>>> ssrjson.loads('[{"name":"bob","groups":["x",1]}]', type=list[User])
+Traceback (most recent call last):
+  ...
+ssrjson.JSONDecodeError: expected str, got int at $[0].groups[1], at position 29
+```
+
+Supported types, at the root and in fields: `Any`, `None`, `bool`, `int`, `float`, `str`, dataclasses, `list[T]`, `dict[str, T]`, fixed-length `tuple[A, B, ...]`, `tuple[T, ...]` and `T | None`. The `typing` spellings (`List[T]`, `Optional[T]`, ...) work too, and bare `list`, `dict` and `tuple` take any items. Omitting `type`, or passing `Any`, gives the same result as plain `loads`.
+
+* `int` accepts integer literals from `-2**63` to `2**64-1`. `float` also accepts integer literals and the non-finite values that plain `loads` reads. `true` and `false` are only accepted as `bool`.
+* A missing field takes its default or default factory; otherwise decoding fails. `email: str | None` accepts an explicit `null` but must be present, while `email: str | None = None` may be omitted.
+* Unknown fields are skipped, but their whole value must still be valid JSON. A repeated field is checked against its annotation every time, and the last value wins.
+* Inheritance, `slots=True` and `frozen=True` are supported. `ClassVar` and `init=False` fields ignore input of the same name; an `init=False` field gets its default or factory, or can be set in `__post_init__`.
+* Instances are created without calling a custom `__new__`, `__init__` or `__setattr__`. When an object closes, defaults and factories fill in missing fields, then `__post_init__` runs; their exceptions propagate, and their side effects stay even if later input is invalid.
+* Unsupported annotations, unions other than `T | None`, `InitVar` fields and base classes with an incompatible native layout raise `TypeError`. Invalid JSON and values of the wrong type raise `JSONDecodeError`.
+
+The first decode into a dataclass resolves its annotations with `typing.get_type_hints` and caches the result on the class as `__ssrjson_schema__`, so finish defining the fields before decoding. Model classes are trusted: resolving annotations and setting fields through descriptors can run their Python code.
+
 ### Other Arguments Supported by Python's json
 
-`object_hook` and `array_hook` can be used in `loads`, and work the same as `json.loads`.
+`loads` no longer accepts `object_hook` or `array_hook`, and raises `TypeError` even when they are `None`. Build objects with `type=SomeDataclass` instead of `object_hook`, and get tuples with `type=tuple[T, ...]` instead of `array_hook`.
 
 Arguments like `ensure_ascii`, `parse_float` provided by `json` module can be recognized but *ignored by design*. To treat passing these arguments as an error, call `ssrjson.strict_argparse(True)` once and it will take effect globally.
 
@@ -406,7 +440,7 @@ The case of `math.nan` is similar, but NaN has no sign: both positive and negati
 
 ### Free Threading
 
-ssrJSON experimentally supports free-threading (Python >= 3.14). You can find stable wheel releases on PyPI. When building from source, enable this feature by specifying `-DBUILD_FREE_THREADING=ON`. In that build, during encoding ssrJSON acquires locks on dict and list objects from outer to inner; if another thread attempts to lock those objects in a different order, a deadlock may occur — this is expected behavior. If you encounter unexpected crashes, please file an issue. Decoding is lock-free.
+ssrJSON experimentally supports free-threading (Python >= 3.14). You can find stable wheel releases on PyPI. When building from source, enable this feature by specifying `-DBUILD_FREE_THREADING=ON`. In that build, during encoding ssrJSON acquires locks on dict and list objects from outer to inner; if another thread attempts to lock those objects in a different order, a deadlock may occur — this is expected behavior. If you encounter unexpected crashes, please file an issue. Decoding is lock-free, except that the first decode into a dataclass compiles its schema under a process-wide lock.
 
 If you require a lock-free encoding variant, build from source with `-DFREE_THREADING_LOCKFREE=ON`. Compared with the lock-based version, the lock-free version achieves approximately a 13% improvement in single-threaded encoding performance. In that configuration, multi-threaded modifications of the same dict/list can cause the program to crash; users are responsible for ensuring there are no race conditions. Lock-free builds are not distributed on PyPI.
 

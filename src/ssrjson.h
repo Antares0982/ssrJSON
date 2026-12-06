@@ -430,15 +430,15 @@ __extension__ typedef unsigned __int128 u128;
 /*==============================================================================
  * KHash
  *============================================================================*/
-#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
-force_inline void *ssrjson_wrapped_kcalloc(size_t num, size_t size) {
+force_inline void *ssrjson_calloc(size_t num, size_t size) {
     void *ret = SSRJSON_MALLOC(num * size);
     if (unlikely(!ret)) { return NULL; }
     memset(ret, 0, num * size);
     return ret;
 }
 
-#    define kcalloc(N, Z) ssrjson_wrapped_kcalloc((N), (Z))
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+#    define kcalloc(N, Z) ssrjson_calloc((N), (Z))
 #    define kmalloc(Z) SSRJSON_MALLOC((Z))
 #    define krealloc(P, Z) SSRJSON_REALLOC((P), (Z))
 #    define kfree(P) SSRJSON_FREE((P))

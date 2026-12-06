@@ -23,6 +23,7 @@
 #ifndef SSRJSON_DECODE_H
 #define SSRJSON_DECODE_H
 #include "pyutils.h"
+#include "schema.h"
 #include "simd/memcmp.h"
 #include "simd/simd_impl.h"
 #include "ssrjson.h"
@@ -378,13 +379,19 @@ force_inline bool decode_null(decode_obj_stack_ptr_t *decode_obj_writer_addr,
                               decode_obj_stack_ptr_t *decode_obj_stack_addr,
                               decode_obj_stack_ptr_t *decode_obj_stack_end_addr);
 
+/* New container from the values on the object stack, consumed even on failure. */
+force_inline PyObject *decode_build_list(PyObject **items, usize len);
+force_inline PyObject *decode_build_tuple(PyObject **items, usize len);
+/* items holds key, value, key, value, ... */
+force_inline PyObject *decode_build_dict(PyObject **items, usize dict_len);
+
 force_inline bool decode_arr(decode_obj_stack_ptr_t *decode_obj_writer_addr,
                              decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize arr_len, PyObject *array_hook);
+                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize arr_len);
 
 force_inline bool decode_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr,
                              decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize dict_len, PyObject *object_hook);
+                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize dict_len);
 
 
 #if PY_MINOR_VERSION >= 12
