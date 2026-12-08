@@ -62,7 +62,7 @@ force_inline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
             *cur_addr = p + 1;
             return true;
         }
-        if (c == _Slash) {
+        if (likely(c == _Slash)) {
             EscapeInfo escape = do_decode_escape(p, end);
             if (unlikely(escape.escape_val == _DECODE_UNICODE_ERR)) break;
             p += escape.escape_size;

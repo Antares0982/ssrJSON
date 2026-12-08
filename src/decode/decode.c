@@ -194,7 +194,7 @@ force_inline PyObject *decode_build_dict(PyObject **items, usize dict_len) {
         PyObject *val = items[2 * j + 1];
         assert(PyUnicode_Check(key));
         assert(((PyASCIIObject *)key)->hash != -1);
-        int retcode = _PyDict_SetItem_KnownHash(dict, key, val, ((PyASCIIObject *)key)->hash); // this may fail
+        int retcode = _PyDict_SetItem_KnownHash(dict, key, val, ssrjson_pyascii_cast(key)->hash); // this may fail
         if (unlikely(retcode)) goto fail;
         Py_DECREF(key);
         Py_DecRef_NoCheck(val);

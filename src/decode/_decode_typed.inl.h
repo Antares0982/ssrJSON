@@ -198,7 +198,7 @@ read_number:
         Py_CLEAR(value);
         // the reader only turns integer literals outside [-2**63, 2**64-1] into float
         for (const src_t *p = val_start + (*val_start == '-'); p < cur; p++) {
-            if (!TD_DIGIT(*p)) {
+            if (unlikely(!TD_DIGIT(*p))) {
                 got = "float";
                 goto type_error;
             }

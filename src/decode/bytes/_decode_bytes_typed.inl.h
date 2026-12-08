@@ -59,7 +59,7 @@ force_inline bool typed_skip_bytes_str(const u8 **cur_addr, const u8 *end) {
             p += escape.escape_size;
             continue;
         }
-        if (c < 0x80) {
+        if (unlikely(c < 0x80)) {
             PyErr_SetString(
                     JSONDecodeError, p >= end ? "Unexpected end of string" : "Invalid control character in string");
             break;
