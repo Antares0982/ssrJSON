@@ -47,6 +47,8 @@
 #include "str/_decode_str_root.inl.h"
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
+//
+#include "str/_decode_str_typed.inl.h"
 
 #undef COMPILE_READ_UCS_LEVEL
 #undef COMPILE_UCS_LEVEL
@@ -66,6 +68,8 @@
 #include "str/_decode_str_root.inl.h"
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
+//
+#include "str/_decode_str_typed.inl.h"
 
 #undef COMPILE_READ_UCS_LEVEL
 #undef COMPILE_UCS_LEVEL
@@ -85,6 +89,8 @@
 #include "str/_decode_str_root.inl.h"
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
+//
+#include "str/_decode_str_typed.inl.h"
 
 #undef COMPILE_READ_UCS_LEVEL
 #undef COMPILE_UCS_LEVEL
@@ -104,6 +110,8 @@
 #include "str/_decode_str_root.inl.h"
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
+//
+#include "str/_decode_str_typed.inl.h"
 
 #undef COMPILE_READ_UCS_LEVEL
 #undef COMPILE_UCS_LEVEL

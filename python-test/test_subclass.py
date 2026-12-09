@@ -351,7 +351,7 @@ class TestLoadsStrSubclass:
         for s in cases:
             expected = json.loads(s)
             assert ssrjson.loads(SubStr(s)) == expected
-            assert ssrjson.loads(SubStr(s), object_hook=lambda d: d) == expected
+            assert ssrjson.loads(SubStr(s), type=type(expected)) == expected
         assert ssrjson.loads(E.A) == {"k": [1, 2]}
 
 
@@ -367,5 +367,5 @@ class TestLoadsBytearraySubclass:
 
         ba = BA(b'["real", {"k": [1]}]')
         assert ssrjson.loads(ba) == ["real", {"k": [1]}]
-        assert ssrjson.loads(ba, object_hook=lambda d: d) == ["real", {"k": [1]}]
+        assert ssrjson.loads(ba, type=list) == ["real", {"k": [1]}]
         assert calls == []

@@ -1,7 +1,10 @@
 import json
 import os
 import sys
+import textwrap
 import threading
+import types
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
@@ -293,3 +296,109 @@ class TestFreeThreading:
             t.join()
 
         assert not bad, f"inconsistent reads: {bad[:3]}"
+
+    def test_concurrent_first_compile(self):
+        text = '{"b": [{"a": {"b": [], "n": 2}, "s": "x"}, {}], "n": 1}'
+        for _ in range(5):
+            # fresh classes each round; B finds A through the module globals
+            @dataclass
+            class B:
+                a: "_ConcurrentA | None" = None
+                s: str = ""
+
+            @dataclass
+            class A:
+                b: list[B]
+                n: int = 0
+
+            globals()["_ConcurrentA"] = A
+            expected = A([B(A([], 2), "x"), B()], 1)
+
+            def worker():
+                assert ssrjson.loads(text, type=A) == expected  # pylint: disable=cell-var-from-loop
+
+            self._run_in_threads(threads=8, loops=50, worker=worker)
+            schema = A.__dict__["__ssrjson_schema__"]
+            ssrjson.loads(text, type=A)
+            assert A.__dict__["__ssrjson_schema__"] is schema
+
+    def test_compile_races_publish(self):
+        # one thread publishes a schema while another's get_type_hints copies the same class dicts
+        text = '{"b": [{"v": 1}], "leaf": {"v": 2}}'
+        for _ in range(300):
+
+            @dataclass
+            class Leaf:
+                v: int
+
+            @dataclass
+            class Base:
+                b: list[Leaf] = field(default_factory=list)
+
+            @dataclass
+            class Top(Base):
+                leaf: Leaf | None = None
+
+            expected = Top([Leaf(1)], Leaf(2))
+
+            def worker(top=Top, expected=expected):
+                assert ssrjson.loads(text, type=top) == expected
+
+            self._run_in_threads(threads=8, loops=1, worker=worker)
+
+    def test_annotation_imports_module_compiling_in_import(self, tmp_path, monkeypatch):
+        # X's annotation imports a module whose top level, run by another thread, calls loads(type=...)
+        importing, evaluating = threading.Event(), threading.Event()
+        sync = types.SimpleNamespace(importing=importing, evaluating=evaluating)
+        monkeypatch.setitem(sys.modules, "_ssrjson_test_sync", sync)
+        monkeypatch.syspath_prepend(str(tmp_path))
+        (tmp_path / "_ssrjson_test_importer.py").write_text(
+            textwrap.dedent("""
+                from dataclasses import dataclass
+                import ssrjson
+                from _ssrjson_test_sync import importing, evaluating
+
+                importing.set()
+                evaluating.wait(10)
+
+                @dataclass
+                class Y:
+                    a: int
+
+                Y_VALUE = ssrjson.loads('{"a": 2}', type=Y)
+            """)
+        )
+
+        @dataclass
+        class X:
+            v: "load_annotation()"
+
+            def load_annotation():
+                importing.wait(10)
+                evaluating.set()
+                import _ssrjson_test_importer  # noqa: F401
+
+                return int
+
+        results = {}
+
+        def import_module():
+            import _ssrjson_test_importer
+
+            results["y"] = _ssrjson_test_importer.Y_VALUE
+
+        def compile_x():
+            results["x"] = ssrjson.loads('{"v": 1}', type=X)
+
+        threads = [
+            threading.Thread(target=f, daemon=True) for f in (import_module, compile_x)
+        ]
+        try:
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(10)
+            assert not any(t.is_alive() for t in threads), "deadlocked"
+            assert results["x"].v == 1 and results["y"].a == 2
+        finally:
+            sys.modules.pop("_ssrjson_test_importer", None)

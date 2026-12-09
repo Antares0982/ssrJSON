@@ -4,8 +4,6 @@ import subprocess
 import sys
 import struct
 
-SSRJSON_FILE = "ssrjson.pyd"
-ASAN_DLL = "clang_rt.asan_dynamic-x86_64.dll"
 IS_GIL_ENABLED = not hasattr(sys, "_is_gil_enabled") or sys._is_gil_enabled()  # pylint: disable=protected-access
 
 
@@ -51,13 +49,6 @@ def build(build_dir: str, build_type: str, asan: bool) -> None:
     subprocess.run(configure_cmd, check=True, env=env)
     build_cmd = ["cmake", "--build", build_dir, "--config", build_type]
     subprocess.run(build_cmd, check=True)
-    copy_src = os.path.join(build_dir, build_type, SSRJSON_FILE)
-    copy_to = os.path.join(build_dir, SSRJSON_FILE)
-    os.rename(copy_src, copy_to)
-    if asan:
-        copy_src = os.path.join(build_dir, build_type, ASAN_DLL)
-        copy_to = os.path.join(build_dir, ASAN_DLL)
-        os.rename(copy_src, copy_to)
 
 
 def find_exe() -> str:
@@ -89,7 +80,8 @@ def main() -> int:
     build_dir: str = args.build_dir
     asan = bool(args.asan)
     build(build_dir, build_type, asan)
-    test(build_dir)
+    # the Visual Studio generator puts the extension and its helper in a per-config directory
+    test(os.path.join(build_dir, build_type))
     return 0
 
 

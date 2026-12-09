@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- Add `loads(s, *, type=...)` to decode `str`, `bytes` or `bytearray` straight into standard-library dataclasses and `list`, `dict[str, ...]`, `tuple` and `T | None` annotations in a single pass
+
+### API Changes
+
+- Remove `object_hook` and `array_hook` from `loads`; passing either raises `TypeError`, even when the value is `None` or strict argument parsing is off. Use `type=SomeDataclass` and `type=tuple[T, ...]` instead
+
 ## 0.0.26
 
 ### Python Compatibility

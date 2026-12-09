@@ -1,5 +1,7 @@
 # pylint: skip-file
-from typing import Any, Dict
+from typing import Any, Dict, TypeVar, overload
+
+_T = TypeVar("_T")
 
 __all__ = [
     # Classes
@@ -44,17 +46,28 @@ def dumps_to_bytes(
     indent: int | None = None,
     is_write_cache: bool = __default_value,
 ) -> bytes: ...
+@overload
 def loads(
-    s: str | bytes,
+    s: str | bytes | bytearray,
     *,
+    type: type[_T],
     cls: Any = None,  # invalid
-    object_hook: Any = None,
     parse_float: Any = None,  # invalid
     parse_int: Any = None,  # invalid
     parse_constant: Any = None,  # invalid
     object_pairs_hook: Any = None,  # invalid
-    array_hook: Any = None,
-): ...
+) -> _T: ...
+@overload
+def loads(
+    s: str | bytes | bytearray,
+    *,
+    type: Any = ...,
+    cls: Any = None,  # invalid
+    parse_float: Any = None,  # invalid
+    parse_int: Any = None,  # invalid
+    parse_constant: Any = None,  # invalid
+    object_pairs_hook: Any = None,  # invalid
+) -> Any: ...
 def get_current_features() -> Dict[str, str]: ...
 def suppress_api_warning() -> None: ...
 def strict_argparse(v: bool) -> None: ...

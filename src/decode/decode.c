@@ -162,68 +162,69 @@ force_inline bool _decoder_push_obj(decode_obj_stack_ptr_t *decode_obj_writer_ad
     return true;
 }
 
+force_inline PyObject *decode_build_list(PyObject **items, usize len) {
+    PyObject *list = PyList_New(len);
+    if (unlikely(!list)) {
+        for (usize j = 0; j < len; j++) { Py_DECREF(items[j]); }
+        return NULL;
+    }
+    for (usize j = 0; j < len; j++) {
+        assert(items[j]);
+        PyList_SET_ITEM(list, j, items[j]); // this never fails
+    }
+    return list;
+}
+
+force_inline PyObject *decode_build_tuple(PyObject **items, usize len) {
+    PyObject *tuple = PyTuple_New(len);
+    if (unlikely(!tuple)) {
+        for (usize j = 0; j < len; j++) { Py_DECREF(items[j]); }
+        return NULL;
+    }
+    for (usize j = 0; j < len; j++) { PyTuple_SET_ITEM(tuple, j, items[j]); }
+    return tuple;
+}
+
+force_inline PyObject *decode_build_dict(PyObject **items, usize dict_len) {
+    PyObject *dict = _PyDict_NewPresized((Py_ssize_t)dict_len);
+    usize j = 0;
+    if (unlikely(!dict)) goto fail;
+    for (; j < dict_len; j++) {
+        PyObject *key = items[2 * j];
+        PyObject *val = items[2 * j + 1];
+        assert(PyUnicode_Check(key));
+        assert(((PyASCIIObject *)key)->hash != -1);
+        int retcode = _PyDict_SetItem_KnownHash(dict, key, val, ssrjson_pyascii_cast(key)->hash); // this may fail
+        if (unlikely(retcode)) goto fail;
+        Py_DECREF(key);
+        Py_DecRef_NoCheck(val);
+    }
+    return dict;
+fail:
+    Py_XDECREF(dict);
+    // pairs before j are already released
+    for (usize k = j * 2; k < dict_len * 2; k++) { Py_DECREF(items[k]); }
+    return NULL;
+}
+
 force_inline bool decode_arr(decode_obj_stack_ptr_t *decode_obj_writer_addr,
                              decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize arr_len, PyObject *array_hook) {
-    assert(arr_len >= 0);
-    PyObject *list = PyList_New(arr_len);
-    return_if_unlikely(!list);
+                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize arr_len) {
     decode_obj_stack_ptr_t list_val_start = (*decode_obj_writer_addr) - arr_len;
     assert(list_val_start >= (*decode_obj_stack_addr));
-    for (usize j = 0; j < arr_len; j++) {
-        PyObject *val = list_val_start[j];
-        assert(val);
-        PyList_SET_ITEM(list, j, val); // this never fails
-    }
-    (*decode_obj_writer_addr) -= arr_len;
-    if (unlikely(array_hook)) {
-        PyObject *hooked_arr = PyObject_CallOneArg(array_hook, list);
-        Py_DECREF(list);
-        if (unlikely(!hooked_arr)) { return false; }
-        return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, hooked_arr);
-    }
+    PyObject *list = decode_build_list(list_val_start, arr_len);
+    (*decode_obj_writer_addr) = list_val_start;
+    return_if_unlikely(!list);
     return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, list);
 }
 
 force_inline bool decode_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr,
                              decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize dict_len, PyObject *object_hook) {
-    PyObject *dict = _PyDict_NewPresized((Py_ssize_t)dict_len);
-    return_if_unlikely(!dict);
+                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize dict_len) {
     decode_obj_stack_ptr_t dict_val_start = (*decode_obj_writer_addr) - dict_len * 2;
-    decode_obj_stack_ptr_t dict_val_view = dict_val_start;
-    for (usize j = 0; j < dict_len; j++) {
-        PyObject *key = *dict_val_view++;
-        assert(PyUnicode_Check(key));
-        PyObject *val = *dict_val_view++;
-        assert(((PyASCIIObject *)key)->hash != -1);
-        int retcode = _PyDict_SetItem_KnownHash(dict, key, val, ((PyASCIIObject *)key)->hash); // this may fail
-        if (likely(0 == retcode)) {
-            Py_DECREF(key);
-            Py_DecRef_NoCheck(val);
-        } else {
-            // we already decrefed some objects, have to manually handle all refcnt here
-            Py_DECREF(dict);
-            // also need to clean up the rest k-v pairs
-            for (usize k = j * 2; k < dict_len * 2; k++) { Py_DECREF(dict_val_start[k]); }
-            // move decode_obj_writer to the first key addr, avoid double decref
-            (*decode_obj_writer_addr) = dict_val_start;
-            return false;
-        }
-    }
-    (*decode_obj_writer_addr) -= dict_len * 2;
-    if (unlikely(object_hook)) {
-        PyObject *hooked_obj = PyObject_CallOneArg(object_hook, dict);
-        Py_DECREF(dict);
-
-        if (unlikely(!hooked_obj)) { return false; }
-        if (unlikely(!hooked_obj)) {
-            PyErr_Format(PyExc_TypeError, "object_hook must return a dict not a %s", Py_TYPE(hooked_obj)->tp_name);
-            Py_DECREF(hooked_obj);
-            return false;
-        }
-        return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, hooked_obj);
-    }
+    PyObject *dict = decode_build_dict(dict_val_start, dict_len);
+    (*decode_obj_writer_addr) = dict_val_start;
+    return_if_unlikely(!dict);
     return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, dict);
 }
 
@@ -261,11 +262,10 @@ force_inline bool decode_nan(decode_obj_stack_ptr_t *decode_obj_writer_addr,
 }
 
 force_inline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, PyObject *kwnames, PyObject **s_out,
-                                          PyObject **object_hook_out, PyObject **array_hook_out) {
+                                          PyObject **type_out) {
     assert(kwnames);
     PyObject *s;
-    PyObject *object_hook;
-    PyObject *array_hook;
+    PyObject *type;
     //
     const bool nonstrict_argparse = _NonstrictArgparse;
     bool invalid_arg_checked = _InvalidArgChecked;
@@ -275,12 +275,13 @@ force_inline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, P
     assert(nkwargs <= nargs);
     //
     s = npargs ? args[0] : NULL;
-    object_hook = NULL;
-    array_hook = NULL;
+    type = NULL;
     //
     const char *func_name = "loads";
     const char *_s_str = "s";
     const usize _s_str_len = strlen(_s_str);
+    const char *_type_str = "type";
+    const usize _type_str_len = strlen(_type_str);
     const char *_oh_str = "object_hook";
     const usize _oh_str_len = strlen(_oh_str);
     const char *_ah_str = "array_hook";
@@ -298,11 +299,8 @@ force_inline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, P
         usize char_count;
         parse_ascii(kwname, &is_ascii, &char_data, &char_count);
         if (likely(is_ascii)) {
-            if (char_count == _oh_str_len && memcmp(char_data, _oh_str, _oh_str_len) == 0) {
-                object_hook = args[npargs + i];
-                continue;
-            } else if (char_count == _ah_str_len && memcmp(char_data, _ah_str, _ah_str_len) == 0) {
-                array_hook = args[npargs + i];
+            if (char_count == _type_str_len && memcmp(char_data, _type_str, _type_str_len) == 0) {
+                type = args[npargs + i];
                 continue;
             } else if (char_count == _s_str_len && memcmp(char_data, _s_str, _s_str_len) == 0) {
                 if (unlikely(s)) {
@@ -312,6 +310,16 @@ force_inline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, P
                 }
                 s = args[npargs + i];
                 continue;
+            } else if (char_count == _oh_str_len && memcmp(char_data, _oh_str, _oh_str_len) == 0) {
+                // rejected even when None or in non-strict mode, so old callers fail loudly instead of losing the hook
+                PyErr_SetString(
+                        PyExc_TypeError,
+                        "loads() no longer accepts 'object_hook'; decode into a dataclass with type=... instead");
+                return false;
+            } else if (char_count == _ah_str_len && memcmp(char_data, _ah_str, _ah_str_len) == 0) {
+                PyErr_SetString(PyExc_TypeError, "loads() no longer accepts 'array_hook'; decode arrays as tuples with "
+                                                 "type=tuple[T, ...] instead");
+                return false;
             }
         }
         // unknown argument
@@ -331,8 +339,7 @@ force_inline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, P
         return false;
     }
     *s_out = s;
-    *object_hook_out = (object_hook && !Py_IsNone(object_hook)) ? object_hook : NULL;
-    *array_hook_out = (array_hook && !Py_IsNone(array_hook)) ? array_hook : NULL;
+    *type_out = type;
     return true;
 }
 
@@ -345,43 +352,13 @@ force_inline PyObject *make_compact_unicode_copy(PyObject *s) {
     return PyUnicode_FromKindAndData(PyUnicode_KIND(s), PyUnicode_DATA(s), PyUnicode_GET_LENGTH(s));
 }
 
-PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *args, Py_ssize_t nargsf,
-                                             PyObject *kwnames) {
+force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
     PyObject *ret;
-    PyObject *s;
-    PyObject *object_hook = NULL;
-    PyObject *array_hook = NULL;
     DecoderBuffers *decoder_context;
 #if !SSRJSON_GIL_ENABLED
     decode_cache_t *decoder_key_cache_arr;
 #endif
     DecoderTLSData *tls_data_ptr;
-    //
-    usize npargs = PyVectorcall_NARGS(nargsf);
-    //
-    if (!kwnames) {
-        // positional-only args except `s' are not allowed even in nonstrict mode
-        if (unlikely(npargs != 1)) {
-            if (npargs > 1) {
-                PyErr_Format(PyExc_TypeError, "loads() takes 1 positional argument but %d were given", (int)npargs);
-            } else {
-                PyErr_SetString(PyExc_TypeError, "loads() missing 1 required positional argument: 's'");
-            }
-            return NULL;
-        }
-        s = args[0];
-    } else if (!decode_argparse_with_kw(args, npargs, kwnames, &s, &object_hook, &array_hook)) {
-        return NULL;
-    }
-    //
-    if (unlikely(object_hook && !PyCallable_Check(object_hook))) {
-        PyErr_SetString(PyExc_TypeError, "object_hook must be callable");
-        return NULL;
-    }
-    if (unlikely(array_hook && !PyCallable_Check(array_hook))) {
-        PyErr_SetString(PyExc_TypeError, "array_hook must be callable");
-        return NULL;
-    }
 #if !SSRJSON_GIL_ENABLED
     decoder_key_cache_arr = get_tls_decoder_key_cache();
     if (unlikely(!decoder_key_cache_arr)) {
@@ -390,7 +367,7 @@ PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *ar
     }
 #endif
 #if SSRJSON_GIL_ENABLED
-    const bool use_default_ctx = likely(!object_hook && !array_hook && !_DefaultDecoderCtxInUse);
+    const bool use_default_ctx = likely(!_DefaultDecoderCtxInUse);
     if (use_default_ctx) {
         decoder_context = &_DefaultDecoderCtx;
         _DefaultDecoderCtxInUse = true;
@@ -465,23 +442,19 @@ PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *ar
         int pyunicode_kind = ascii_head->state.ascii ? 0 : ascii_head->state.kind;
         switch (pyunicode_kind) {
             case SSRJSON_STRING_TYPE_ASCII: {
-                ret = decode_ascii(
-                        decoder_context, in_unicode, object_hook, array_hook DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+                ret = decode_ascii(decoder_context, in_unicode, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
                 break;
             }
             case SSRJSON_STRING_TYPE_LATIN1: {
-                ret = decode_ucs1(
-                        decoder_context, in_unicode, object_hook, array_hook DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+                ret = decode_ucs1(decoder_context, in_unicode, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
                 break;
             }
             case SSRJSON_STRING_TYPE_UCS2: {
-                ret = decode_ucs2(
-                        decoder_context, in_unicode, object_hook, array_hook DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+                ret = decode_ucs2(decoder_context, in_unicode, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
                 break;
             }
             case SSRJSON_STRING_TYPE_UCS4: {
-                ret = decode_ucs4(
-                        decoder_context, in_unicode, object_hook, array_hook DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+                ret = decode_ucs4(decoder_context, in_unicode, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
                 break;
             }
             default: {
@@ -500,8 +473,7 @@ PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *ar
             ret = NULL;
             goto done;
         }
-        ret = ssrjson_decode_bytes(
-                decoder_context, buffer, length, object_hook, array_hook DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        ret = ssrjson_decode_bytes(decoder_context, buffer, length, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
         goto done;
     }
     //
@@ -509,8 +481,7 @@ PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *ar
 #if SSRJSON_GIL_ENABLED || SSRJSON_FREE_THREADING_LOCKFREE
         char *buffer = PyByteArray_AS_STRING(s);
         Py_ssize_t length = PyByteArray_GET_SIZE(s);
-        ret = ssrjson_decode_bytes(
-                decoder_context, buffer, length, object_hook, array_hook DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        ret = ssrjson_decode_bytes(decoder_context, buffer, length, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
 #else
         // Another thread may resize the bytearray while it is read; copy its storage while holding the
         // object's critical section, which every resize also takes (same as bytearray.copy()).
@@ -523,8 +494,8 @@ PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *ar
             ret = NULL;
             goto done;
         }
-        ret = ssrjson_decode_bytes(decoder_context, PyBytes_AS_STRING(snapshot), PyBytes_GET_SIZE(snapshot),
-                                   object_hook, array_hook, decoder_key_cache_arr);
+        ret = ssrjson_decode_bytes(decoder_context, PyBytes_AS_STRING(snapshot), PyBytes_GET_SIZE(snapshot), schema,
+                                   decoder_key_cache_arr);
         Py_DECREF(snapshot);
 #endif
         goto done;
@@ -566,6 +537,34 @@ done:;
     if (unlikely(!ret && !PyErr_Occurred())) {
         PyErr_SetString(JSONDecodeError, "Failed to decode JSON: unknown error");
     }
+    return ret;
+}
+
+PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *args, Py_ssize_t nargsf,
+                                             PyObject *kwnames) {
+    PyObject *s;
+    PyObject *type = NULL;
+    SchemaNode *schema = NULL;
+    //
+    usize npargs = PyVectorcall_NARGS(nargsf);
+    //
+    if (!kwnames) {
+        // positional-only args except `s' are not allowed even in nonstrict mode
+        if (unlikely(npargs != 1)) {
+            if (npargs > 1) {
+                PyErr_Format(PyExc_TypeError, "loads() takes 1 positional argument but %d were given", (int)npargs);
+            } else {
+                PyErr_SetString(PyExc_TypeError, "loads() missing 1 required positional argument: 's'");
+            }
+            return NULL;
+        }
+        s = args[0];
+    } else if (!decode_argparse_with_kw(args, npargs, kwnames, &s, &type)) {
+        return NULL;
+    }
+    if (type && unlikely(ssrjson_schema_resolve(type, &schema) < 0)) return NULL;
+    PyObject *ret = decode_impl(s, schema);
+    Py_XDECREF(schema);
     return ret;
 }
 

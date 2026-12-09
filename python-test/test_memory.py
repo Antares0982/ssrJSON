@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
+import dataclasses
 import gc
 import sys
+import typing
 
 import pytest
 import ssrjson
@@ -96,6 +98,15 @@ class Unsupported:
     pass
 
 
+@dataclasses.dataclass
+class TypedFixture:
+    a: list[float]
+    b: bool
+    c: None
+    d: str
+    e: list[int] = dataclasses.field(default_factory=list)
+
+
 class TestMemory:
     @pytest.mark.skipif(psutil is None, reason="psutil not installed")
     @pytest.mark.skipif(asan_loaded, reason="libasan loaded")
@@ -111,6 +122,33 @@ class TestMemory:
         for _ in range(10000):
             val = ssrjson.loads(FIXTURE)
             assert val
+        gc.collect()
+        assert proc.memory_info().rss - mem <= MAX_INCREASE
+
+    @pytest.mark.skipif(psutil is None, reason="psutil not installed")
+    @pytest.mark.skipif(asan_loaded, reason="libasan loaded")
+    def test_memory_loads_typed(self):
+        """
+        loads(type=...) memory leak, including errors after the schema is built
+        """
+        proc = psutil.Process()
+        gc.collect()
+        fixture = FIXTURE.replace("{", '{"x": [1, {"y": null}], ', 1)
+        val = ssrjson.loads(fixture, type=TypedFixture)
+        assert val
+        mem = proc.memory_info().rss
+        for _ in range(10000):
+            val = ssrjson.loads(fixture, type=TypedFixture)
+            assert val
+            val = ssrjson.loads(fixture.encode(), type=dict[str, typing.Any])
+            assert val
+            try:
+                ssrjson.loads(
+                    '[{"a": [1], "b": true, "c": null, "d": 1}]',
+                    type=list[TypedFixture],
+                )
+            except ssrjson.JSONDecodeError:
+                pass
         gc.collect()
         assert proc.memory_info().rss - mem <= MAX_INCREASE
 
