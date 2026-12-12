@@ -59,6 +59,26 @@ python -m ssrjson_benchmark
 
 This will generate a PDF report of the results. If you choose to, you may submit this report to the benchmark repository, allowing others to view the performance metrics of ssrJSON on your device.
 
+### Typed decoding vs. msgspec
+
+Across 14 documents, the median speedup of [`ssrjson.loads(data, type=T)`](#decoding-into-dataclasses) over msgspec was **1.40× with a hot cache** and **1.38× with a cold cache**. Both libraries decoded into the same dataclasses and typed containers. The benchmark reused a `msgspec.json.Decoder(type=T)` as the 1× baseline.
+
+![Distribution of typed decoding throughput relative to msgspec across 14 documents, with hot and cold caches](https://raw.githubusercontent.com/Antares0982/ssrJSON/main/pics/typed_loads_summary.v0.0.27.svg)
+
+**Decoding all fields for 1,000 users.** With a hot cache, ssrJSON achieved nearly the same speedup for `str` (1.41×) and `bytes` (1.42×).
+
+![Hot cache, all fields of users.json decoded into a list of User dataclasses](https://raw.githubusercontent.com/Antares0982/ssrJSON/main/pics/users.json_typed_loads_hot.v0.0.27.svg)
+
+**Reading selected fields from a Twitter search response.** With a cold cache, ssrJSON reached 2.33× the throughput of msgspec for `str`. The two were nearly tied for `bytes` (1.01×).
+
+![Cold cache, selected fields of twitter.min.json decoded into a Search dataclass](https://raw.githubusercontent.com/Antares0982/ssrJSON/main/pics/twitter.min.json_typed_loads_cold.v0.0.27.svg)
+
+The [benchmark](https://github.com/Nambers/ssrJSON-benchmark#typed-loads) ran ssrJSON 0.0.27 and msgspec 0.21.1 on CPython 3.14.10, pinned to one Intel Core i7-13700K performance core. To reproduce the charts, run the following with a version of `ssrjson-benchmark` that supports typed loads.
+
+```bash
+python -m ssrjson_benchmark full --only typed_loads --runs 3 --locality both --gen-markdown
+```
+
 ### SIMD Acceleration
 
 ssrJSON is designed for modern hardware and extensively leverages SIMD instruction sets to accelerate encoding and decoding processes. This includes operations such as memory copying, integer type conversions, JSON encoding, and UTF-8 encoding. ssrJSON supports x86-64 and AArch64, Windows x86 (32-bit), Linux i686, and little-endian Linux ARMv7 hard-float. The 32-bit targets use the scalar backend; x86-64 automatically falls back to scalar when SSE4.2 is unavailable. ARMv7 does not require NEON.
@@ -318,7 +338,6 @@ ssrjson.JSONDecodeError: expected str, got int at $[0].groups[1], at position 29
 
 Supported types, at the root and in fields: `Any`, `None`, `bool`, `int`, `float`, `str`, dataclasses, `list[T]`, `dict[str, T]`, fixed-length `tuple[A, B, ...]`, `tuple[T, ...]` and `T | None`. The `typing` spellings (`List[T]`, `Optional[T]`, ...) work too, and bare `list`, `dict` and `tuple` take any items. Omitting `type`, or passing `Any`, gives the same result as plain `loads`.
 
-* `int` accepts integer literals from `-2**63` to `2**64-1`. `float` also accepts integer literals and the non-finite values that plain `loads` reads. `true` and `false` are only accepted as `bool`.
 * A missing field takes its default or default factory; otherwise decoding fails. `email: str | None` accepts an explicit `null` but must be present, while `email: str | None = None` may be omitted.
 * Unknown fields are skipped, but their whole value must still be valid JSON. A repeated field is checked against its annotation every time, and the last value wins.
 * Inheritance, `slots=True` and `frozen=True` are supported. `ClassVar` and `init=False` fields ignore input of the same name; an `init=False` field gets its default or factory, or can be set in `__post_init__`.

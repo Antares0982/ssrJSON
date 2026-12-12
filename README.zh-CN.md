@@ -58,6 +58,26 @@ python -m ssrjson_benchmark
 
 运行结束后会生成一份包含测试结果的 PDF 报告。你可以把这份报告 PR 到 [ssrjson-benchmark](https://github.com/Nambers/ssrJSON-benchmark) 仓库，让其他人也看到 ssrJSON 在你设备上的性能表现。
 
+### 带类型解码与 msgspec 的对比
+
+在 14 份文档上，[`ssrjson.loads(data, type=T)`](#解码为-dataclass) 相对 msgspec 的加速比中位数为 **1.40 倍（热缓存）** 和 **1.38 倍（冷缓存）**。两个库使用相同的 dataclass 和带类型的容器，测试以预先创建并复用的 `msgspec.json.Decoder(type=T)` 为 1 倍基准。
+
+![14 份文档在热缓存和冷缓存下的带类型解码吞吐量分布，以 msgspec 为 1 倍基准](https://raw.githubusercontent.com/Antares0982/ssrJSON/main/pics/typed_loads_summary.v0.0.27.svg)
+
+**完整解码 1,000 个用户的所有字段**。热缓存下，两种输入的加速比接近，`str` 为 1.41 倍，`bytes` 为 1.42 倍。
+
+![热缓存下将 users.json 的全部字段解码为 User 列表](https://raw.githubusercontent.com/Antares0982/ssrJSON/main/pics/users.json_typed_loads_hot.v0.0.27.svg)
+
+**从 Twitter 搜索响应中提取部分字段**。冷缓存下，输入为 `str` 时，ssrJSON 的吞吐量是 msgspec 的 2.33 倍。输入为 `bytes` 时，两者几乎持平（1.01 倍）。
+
+![冷缓存下将 twitter.min.json 的部分字段解码为 Search 对象](https://raw.githubusercontent.com/Antares0982/ssrJSON/main/pics/twitter.min.json_typed_loads_cold.v0.0.27.svg)
+
+[测试](https://github.com/Nambers/ssrJSON-benchmark#typed-loads)使用 ssrJSON 0.0.27、msgspec 0.21.1 和 CPython 3.14.10，固定在 Intel Core i7-13700K 的同一个性能核上。安装支持带类型解码测试的 `ssrjson-benchmark` 后，运行以下命令即可复测并生成图表。
+
+```bash
+python -m ssrjson_benchmark full --only typed_loads --runs 3 --locality both --gen-markdown
+```
+
 ### SIMD 加速
 
 ssrJSON 面向现代硬件设计，在编码与解码过程中大量使用 SIMD 指令集来加速内存复制、整数类型转换、JSON 编码和 UTF-8 编码等操作。目前支持 x86-64、AArch64、Windows x86 32 位、Linux i686，以及小端 Linux ARMv7 hard-float。32 位平台使用 scalar 后端；x86-64 在缺少 SSE4.2 时自动回退到 scalar。ARMv7 不要求 NEON。
@@ -108,7 +128,7 @@ JSON 解码的主要瓶颈在于创建 Python 对象的速度。为此，ssrJSON
 
 ## 局限性
 
-请注意，ssrJSON 目前仍处于 beta 阶段，一些常用 feature 尚未实现。欢迎你贡献力量，一起打造一个高性能的 Python JSON 库。
+请注意，ssrJSON 目前仍处于 beta 阶段。欢迎你贡献力量，一起打造一个高性能的 Python JSON 库。
 
 为了保持稳定性，ssrJSON 会尽量少添加很少被使用的 feature ，原因有二：
 
@@ -315,7 +335,6 @@ ssrjson.JSONDecodeError: expected str, got int at $[0].groups[1], at position 29
 
 根类型和字段都支持：`Any`、`None`、`bool`、`int`、`float`、`str`、dataclass、`list[T]`、`dict[str, T]`、定长 `tuple[A, B, ...]`、`tuple[T, ...]` 和 `T | None`。`typing` 中的写法（`List[T]`、`Optional[T]` 等）同样可用；不带参数的 `list`、`dict`、`tuple` 接受任意元素。省略 `type` 或传入 `Any` 时，结果与普通 `loads` 相同。
 
-* `int` 接受 `-2**63` 到 `2**64-1` 范围内的整数字面量。`float` 也接受整数字面量，以及普通 `loads` 支持的非有限数值。`true` 和 `false` 只能解码为 `bool`。
 * 缺失的字段使用声明的默认值或默认工厂，否则解码失败。`email: str | None` 允许显式传入 `null`，但字段必须出现；写成 `email: str | None = None` 才允许省略。
 * 未知字段会被跳过，但其整个值仍须是合法的 JSON。重复出现的字段每次都按注解校验，最后一次的值生效。
 * 支持继承、`slots=True` 和 `frozen=True`。`ClassVar` 和 `init=False` 字段忽略同名输入；`init=False` 字段使用声明的默认值或工厂，也可以在 `__post_init__` 中赋值。
