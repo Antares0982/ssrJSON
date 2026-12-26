@@ -35,13 +35,13 @@
 /* Deeper documents move the frames to one allocation of the full recursion limit. */
 #define TD_INLINE_FRAMES 32
 
-#define TD_SKIP_WS()                                             \
-    do {                                                         \
-        while (TD_IS_SPACE(cur)) {                               \
-            if (*cur == ' ') TD_FN(fast_skip_spaces)(&cur, end); \
-            else                                                 \
-                cur++;                                           \
-        }                                                        \
+#define TD_SKIP_WS()                           \
+    do {                                       \
+        while (TD_IS_SPACE(cur)) {             \
+            if (*cur == ' ') TD_SKIP_SPACES(); \
+            else                               \
+                cur++;                         \
+        }                                      \
     } while (0)
 
 #define TD_UNTYPED(_node_) schema_kind_is_untyped((_node_)->kind)

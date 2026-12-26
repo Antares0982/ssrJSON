@@ -21,16 +21,16 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_READ_UCS_LEVEL
+#    ifndef CTX_R
 #        include "decode/shared.h"
 #        include "simd/impl.h"
-#        define COMPILE_READ_UCS_LEVEL 2
+#        define CTX_R 2
 #    endif
 #endif
 
-#include "compile_context/r_in.inl.h"
+#include "ctx/enter.h"
 
-finline bool verify_escape_hex(const src_t *src, const src_t *src_end, int offset) {
+finline bool r_fn(verify_escape_hex)(const src_t *src, const src_t *src_end, int offset) {
     if (unlikely(src + 4 + offset > src_end)) {
         PyErr_SetString(JsonDecodeError, "Unexpected ending when reading escaped sequence in string");
         return false;
@@ -44,7 +44,7 @@ finline bool verify_escape_hex(const src_t *src, const src_t *src_end, int offse
             return false;
         }
     }
-#elif COMPILE_READ_UCS_LEVEL == 2
+#elif CTX_R == 2
     typedef union {
         u64 u64_value;
         vec_u16_64_a vec;
@@ -61,7 +61,7 @@ finline bool verify_escape_hex(const src_t *src, const src_t *src_end, int offse
         PyErr_SetString(JsonDecodeError, "Invalid escape sequence in string");
         return false;
     }
-#elif COMPILE_READ_UCS_LEVEL == 4
+#elif CTX_R == 4
     vec_u32_128_a to_verify = *(vec_u32_128_u *)(src + offset); //load_128((void *)(decode_src_info->src + offset));
     const vec_u32_128_a verify_mask = broadcast_u32_128(0xffffff00);
     if (unlikely(!testz2_128(to_verify, verify_mask))) {
@@ -80,7 +80,7 @@ extern const u8 HexConvTable[256];
  
  This requires the string has 4-byte zero padding.
  */
-finline bool to_hex(const src_t *cur, u16 *val) {
+finline bool r_fn(to_hex)(const src_t *cur, u16 *val) {
     u16 c0, c1, c2, c3, t0, t1;
     assert(cur[0] <= U8MAX);
     assert(cur[1] <= U8MAX);
@@ -97,7 +97,7 @@ finline bool to_hex(const src_t *cur, u16 *val) {
 }
 
 /** Read 'true' literal, '*cur' should be 't'. */
-finline bool _read_true(const src_t **restrict ptr, const src_t *restrict end) {
+finline bool r_fn(_read_true)(const src_t **restrict ptr, const src_t *restrict end) {
     src_t *cur = (src_t *)*ptr;
     ssr_align(sizeof(src_t) * 4) static const src_t t[4] = {'t', 'r', 'u', 'e'};
     if (likely(end >= cur + 4 && memcmp(cur, t, 4 * sizeof(src_t)) == 0)) {
@@ -108,7 +108,7 @@ finline bool _read_true(const src_t **restrict ptr, const src_t *restrict end) {
 }
 
 /** Read 'false' literal, '*cur' should be 'f'. */
-finline bool _read_false(const src_t **restrict ptr, const src_t *restrict end) {
+finline bool r_fn(_read_false)(const src_t **restrict ptr, const src_t *restrict end) {
     // the first 'f' is already checked
     src_t *cur = (src_t *)*ptr;
     ssr_align(sizeof(src_t) * 4) static const src_t t[4] = {'a', 'l', 's', 'e'};
@@ -120,7 +120,7 @@ finline bool _read_false(const src_t **restrict ptr, const src_t *restrict end) 
 }
 
 /** Read 'null' literal, '*cur' should be 'n'. */
-finline bool _read_null(const src_t **restrict ptr, const src_t *restrict end) {
+finline bool r_fn(_read_null)(const src_t **restrict ptr, const src_t *restrict end) {
     src_t *cur = (src_t *)*ptr;
     ssr_align(sizeof(src_t) * 4) static const src_t t[4] = {'n', 'u', 'l', 'l'};
     if (likely(end >= cur + 4 && memcmp(cur, t, 4 * sizeof(src_t)) == 0)) {
@@ -131,7 +131,7 @@ finline bool _read_null(const src_t **restrict ptr, const src_t *restrict end) {
 }
 
 /** Read 'Infinity' literal (ignoring case). */
-finline bool _read_inf(const src_t **ptr, const src_t *end) {
+finline bool r_fn(_read_inf)(const src_t **ptr, const src_t *end) {
 #if SSRJSON_SCALAR
     static const char literal[] = "INFINITY";
     if (end - *ptr < 8) return false;
@@ -160,7 +160,7 @@ finline bool _read_inf(const src_t **ptr, const src_t *end) {
 }
 
 /** Read 'NaN' literal (ignoring case). */
-finline bool _read_nan(const src_t **restrict ptr, const src_t *restrict end) {
+finline bool r_fn(_read_nan)(const src_t **restrict ptr, const src_t *restrict end) {
 #if SSRJSON_SCALAR
     static const char literal[] = "NAN";
     if (end - *ptr < 3) return false;
@@ -188,10 +188,10 @@ finline bool _read_nan(const src_t **restrict ptr, const src_t *restrict end) {
 }
 
 /** Read 'Infinity' or 'NaN' literal (ignoring case). */
-finline PyObject *loads_inf_or_nan(bool sign, const src_t **ptr, const src_t *end) {
-    if (_read_inf(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_HUGE_VAL) : fabs(Py_HUGE_VAL)); }
-    if (_read_nan(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_NAN) : fabs(Py_NAN)); }
+finline PyObject *r_fn(loads_inf_or_nan)(bool sign, const src_t **ptr, const src_t *end) {
+    if (r_fn(_read_inf)(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_HUGE_VAL) : fabs(Py_HUGE_VAL)); }
+    if (r_fn(_read_nan)(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_NAN) : fabs(Py_NAN)); }
     return NULL;
 }
 
-#include "compile_context/r_out.inl.h"
+#include "ctx/leave.h"

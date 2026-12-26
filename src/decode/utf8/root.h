@@ -27,8 +27,6 @@
 #include "decode/ucs/ascii.h"
 #include "decode/ucs/entry.h"
 #include "decode/ucs/tools.h"
-//
-#include "simd/compile_feature_check.h"
 
 #define READ_ROOT_IMPL loads_bytes_root_pretty
 #define DECODE_READ_PRETTY 1
@@ -43,7 +41,5 @@
 #undef READ_ROOT_IMPL
 
 #include "typed.inl.h"
-
-#undef _CompileVectorBits
 
 #endif // SSRJSON_DECODE_DECODE_BYTES_ROOT_WRAP_H

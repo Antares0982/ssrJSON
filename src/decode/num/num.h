@@ -27,16 +27,16 @@
 #include "decode/ucs/tools.h"
 #include "float_utils.h"
 
-#define COMPILE_READ_UCS_LEVEL 1
+#define CTX_R 1
 #include "num.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
+#define CTX_R 2
 #include "num.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
+#define CTX_R 4
 #include "num.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
 #endif // SSRJSON_DECODE_DECODE_FLOAT_WRAP_H

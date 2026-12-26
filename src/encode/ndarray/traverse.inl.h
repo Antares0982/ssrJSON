@@ -21,25 +21,33 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_INDENT_LEVEL
+#    ifndef CTX_I
 #        include "common.h"
 #        include "encode/indent.h"
+#        define CTX_I 2
+#        define CTX_W 1
+#        include "reserve_cnt.inl.h"
 #    endif
 #endif
 
-// macro push
-#define COMPILE_WRITE_UCS_LEVEL 1
-#include "compile_context/iw_in.inl.h"
+#ifndef CTX_I
+#    error "CTX_I is not defined"
+#endif
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
+
+#include "ctx/enter.h"
 
 /*==============================================================================
- * Per-type traverse functions (multi-include _ndarray_traverse_impl.inl.h)
+ * Per-type traverse functions (multi-include traverse_elem.inl.h)
  *============================================================================*/
 
 // bool expands to _Bool in C, so pre-define the fn name to keep "bool" literal in it.
-#define _ndarray_traverse_fn cat2(_ndarray_traverse_bool, __INDENT_NAME)
+#define _ndarray_traverse_fn cat2(_ndarray_traverse_bool, CTX_I_TAG)
 #define NDARRAY_SUFFIX bool
 #define NDARRAY_ELEM_T u8
-#define NDARRAY_WRITE_ELEM _write_unicode_bool_numpy_u8
+#define NDARRAY_WRITE_ELEM write_unicode_bool_numpy_u8
 #include "traverse_elem.inl.h"
 
 #define NDARRAY_SUFFIX i8
@@ -97,21 +105,19 @@
 #define NDARRAY_WRITE_ELEM ndarray_write_f64_elem
 #include "traverse_elem.inl.h"
 
-#include "reserve_cnt.inl.h"
-
-finline bool get_ndarray_reserve_cnt(const PyArrayInterface *array, ssize base_nested_depth, NDATypes ndatype,
-                                     bool is_in_obj, usize *out) {
+finline bool i_fn(get_ndarray_reserve_cnt)(const PyArrayInterface *array, ssize base_nested_depth, NDATypes ndatype,
+                                           bool is_in_obj, usize *out) {
     int nd = array->nd;
     ssize *shape = array->shape;
     usize ret = 0;
     // write \n and indent for list
-    if (COMPILE_INDENT_LEVEL > 0 && !is_in_obj) { ret += COMPILE_INDENT_LEVEL * base_nested_depth + 1; }
+    if (CTX_I > 0 && !is_in_obj) { ret += CTX_I * base_nested_depth + 1; }
     const usize padding = 10; // reserve some extra padding for safety
     assert(padding >= 3);     // for writing bool, we write 8 bytes at once
     assert(padding >= ssrjson_dtoa_write_length - ssrjson_dtoa_output_maxlen);
     assert(padding >= ssrjson_ftoa_write_length - ssrjson_ftoa_output_maxlen);
     usize cnt;
-    if (unlikely(!get_ndarray_reserve_cnt_internal(nd, shape, base_nested_depth + 1, ndatype, is_in_obj, &cnt)))
+    if (unlikely(!i_fn(get_ndarray_reserve_cnt_internal)(nd, shape, base_nested_depth + 1, ndatype, is_in_obj, &cnt)))
         return false;
     if (unlikely(size_add(cnt, ret + padding, out))) {
         PyErr_NoMemory();
@@ -120,33 +126,33 @@ finline bool get_ndarray_reserve_cnt(const PyArrayInterface *array, ssize base_n
     return true;
 }
 
-finline nofail u8 *ndarray_traverse_dispatch(u8 *writer, const PyArrayInterface *array, ssize base_nested_depth,
-                                             NDATypes ndatype) {
+finline nofail u8 *i_fn(ndarray_traverse_dispatch)(u8 *writer, const PyArrayInterface *array, ssize base_nested_depth,
+                                                   NDATypes ndatype) {
     switch (ndatype) {
         case NDA_f64:
-            return make_i_name(_ndarray_traverse_f64)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_f64)(writer, array, base_nested_depth);
         case NDA_f32:
-            return make_i_name(_ndarray_traverse_f32)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_f32)(writer, array, base_nested_depth);
         case NDA_f16:
-            return make_i_name(_ndarray_traverse_f16)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_f16)(writer, array, base_nested_depth);
         case NDA_i64:
-            return make_i_name(_ndarray_traverse_i64)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_i64)(writer, array, base_nested_depth);
         case NDA_i32:
-            return make_i_name(_ndarray_traverse_i32)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_i32)(writer, array, base_nested_depth);
         case NDA_i16:
-            return make_i_name(_ndarray_traverse_i16)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_i16)(writer, array, base_nested_depth);
         case NDA_i8:
-            return make_i_name(_ndarray_traverse_i8)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_i8)(writer, array, base_nested_depth);
         case NDA_u64:
-            return make_i_name(_ndarray_traverse_u64)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_u64)(writer, array, base_nested_depth);
         case NDA_u32:
-            return make_i_name(_ndarray_traverse_u32)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_u32)(writer, array, base_nested_depth);
         case NDA_u16:
-            return make_i_name(_ndarray_traverse_u16)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_u16)(writer, array, base_nested_depth);
         case NDA_u8:
-            return make_i_name(_ndarray_traverse_u8)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_u8)(writer, array, base_nested_depth);
         case NDA_bool:
-            return make_i_name(_ndarray_traverse_bool)(writer, array, base_nested_depth);
+            return i_fn(_ndarray_traverse_bool)(writer, array, base_nested_depth);
         default:
             unreachable();
             return writer;
@@ -160,8 +166,8 @@ finline nofail u8 *ndarray_traverse_dispatch(u8 *writer, const PyArrayInterface 
  * Returns updated writer on success, NULL on error (PyErr set).
  *============================================================================*/
 
-fnoinline u8 *u8_buffer_append_ndarray(u8 *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, PyObject *obj,
-                                       bool is_in_obj) {
+fnoinline u8 *i_fn(u8_buffer_append_ndarray)(u8 *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
+                                             PyObject *obj, bool is_in_obj) {
     PyObject *capsule_obj = get_ndarray_array_struct(obj);
     if (unlikely(!capsule_obj)) { return NULL; }
     if (unlikely(!PyCapsule_IsValid(capsule_obj, NULL))) {
@@ -213,7 +219,7 @@ fnoinline u8 *u8_buffer_append_ndarray(u8 *writer, EncodeUBufInfo *u_buf_info, s
     }
 
     usize reserve_cnt;
-    if (unlikely(!get_ndarray_reserve_cnt(array, cur_nested_depth, ndatype, is_in_obj, &reserve_cnt))) {
+    if (unlikely(!i_fn(get_ndarray_reserve_cnt)(array, cur_nested_depth, ndatype, is_in_obj, &reserve_cnt))) {
         Py_DECREF(capsule_obj);
         return NULL;
     }
@@ -227,18 +233,16 @@ fnoinline u8 *u8_buffer_append_ndarray(u8 *writer, EncodeUBufInfo *u_buf_info, s
     u8 *const writer_before_traverse = writer;
 #endif
 
-#if COMPILE_INDENT_LEVEL > 0
-    if (!is_in_obj) { writer = ndarray_write_indent(writer, cur_nested_depth); }
+#if CTX_I > 0
+    if (!is_in_obj) { writer = iw_fn(write_unicode_indent)(writer, cur_nested_depth); }
 #else
     (void)is_in_obj;
 #endif
 
-    writer = ndarray_traverse_dispatch(writer, array, cur_nested_depth, ndatype);
+    writer = i_fn(ndarray_traverse_dispatch)(writer, array, cur_nested_depth, ndatype);
     assert(writer <= writer_before_traverse + reserve_cnt);
     Py_DECREF(capsule_obj);
     return writer;
 }
 
-// macro pop
-#include "compile_context/iw_out.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#include "ctx/leave.h"

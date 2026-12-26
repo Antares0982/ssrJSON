@@ -32,10 +32,11 @@
 #include "encode/utf8/shared.h"
 #include "simd/ssse3/common.h"
 //
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 1
-#define _CompileVectorBits 256
-#include "compile_context/srw_in.inl.h"
+#define CTX_R 4
+#define CTX_W 1
+#define CTX_BITS 256
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 finline vec_u8_128_a __ucs4_encode_2bytes_utf8_avx2_impl(vec_a y) {
     /* abcdefgh|12300000|00000000|00000000 -> gh123[mmm]|abcdef[mm] */
@@ -209,7 +210,7 @@ ascii:;
                                   signed_cmpgt(vec, broadcast(0x7f));
         vec_a m = high_mask(m_not_ascii, len);
         // excess bytes written: 8 - max_json_bytes_per_unicode = 2
-        avx2_trailing_cvt(src, src_end, writer);
+        rw_fn(avx2_trailing_cvt)(src, src_end, writer);
         if (likely(testz(m))) {
             writer += len;
             goto finished;
@@ -344,7 +345,7 @@ ascii:;
         const vec_a m_not_ascii = signed_cmpgt(broadcast(0), vec) | signed_cmpgt(vec, broadcast(0x7f));
         vec_a m = high_mask(m_not_ascii, len);
         // excess bytes written: 8 - max_utf8_bytes_per_ucs4 = 4
-        avx2_trailing_cvt(src, src_end, writer);
+        rw_fn(avx2_trailing_cvt)(src, src_end, writer);
         if (likely(testz(m))) {
             writer += len;
             goto finished;
@@ -421,9 +422,9 @@ finished:;
     return writer;
 }
 
-#include "compile_context/srw_out.inl.h"
-#undef _CompileVectorBits
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#include "ctx/leave.h"
+#undef CTX_BITS
+#undef CTX_W
+#undef CTX_R
 
 #endif // SSRJSON_SIMD_AVX2_ENCODE_BYTES_UCS4_H

@@ -22,11 +22,11 @@
 
 #include "float_utils.h"
 //
-#include "compile_context/r_in.inl.h"
+#include "ctx/enter.h"
 
 /** Set a bigint with floating point number string. */
-finline void bigint_set_buf(bigint *big, u64 sig, i32 *exp, const src_t *sig_cut, const src_t *sig_end,
-                            const src_t *dot_pos) {
+finline void r_fn(bigint_set_buf)(bigint *big, u64 sig, i32 *exp, const src_t *sig_cut, const src_t *sig_end,
+                                  const src_t *dot_pos) {
 
     if (unlikely(!sig_cut)) {
         /* no digit cut, set significant part only */
@@ -76,14 +76,14 @@ finline void bigint_set_buf(bigint *big, u64 sig, i32 *exp, const src_t *sig_cut
     }
 }
 
-void bigint_set_buf_noinline(bigint *big, u64 sig, i32 *exp, const src_t *sig_cut, const src_t *sig_end,
-                             const src_t *dot_pos)
+void r_fn(bigint_set_buf_noinline)(bigint *big, u64 sig, i32 *exp, const src_t *sig_cut, const src_t *sig_end,
+                                   const src_t *dot_pos)
 #if BIGINT_IMPL
 {
-    bigint_set_buf(big, sig, exp, sig_cut, sig_end, dot_pos);
+    r_fn(bigint_set_buf)(big, sig, exp, sig_cut, sig_end, dot_pos);
 }
 #else
         ;
 #endif // BIGINT_IMPL
 
-#include "compile_context/r_out.inl.h"
+#include "ctx/leave.h"

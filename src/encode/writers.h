@@ -25,22 +25,16 @@
 
 #include "shared.h"
 
-// Macros push
-#include "simd/compile_feature_check.h"
-
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_W 1
 #include "writers.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_W 2
 #include "writers.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_W 4
 #include "writers.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-
-// Macros pop
-#undef _CompileVectorBits
+#undef CTX_W
 
 #endif // ENCODE_WRITER_WRAP_H

@@ -25,17 +25,17 @@
 
 #include "shared.h"
 
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_W 1
 #include "reserve.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_W 2
 #include "reserve.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_W 4
 #include "reserve.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
 
 #endif // RESERVE_IMPL_H

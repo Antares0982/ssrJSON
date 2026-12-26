@@ -24,16 +24,19 @@
 #    ifndef COMPILE_CONTEXT_ENCODE
 #        define COMPILE_CONTEXT_ENCODE
 #    endif
-#    ifndef COMPILE_WRITE_UCS_LEVEL
+#    ifndef CTX_W
 #        include "shared.h"
-#        define COMPILE_WRITE_UCS_LEVEL 1
-#        include "simd/compile_feature_check.h"
+#        define CTX_W 1
 #    endif
 #endif
 
-#include "compile_context/w_in.inl.h"
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
 
-finline nofail dst_t *write_unicode_bool(dst_t *writer, bool is_false) {
+#include "ctx/enter.h"
+
+finline nofail dst_t *w_fn(write_unicode_bool)(dst_t *writer, bool is_false) {
     static const dst_t true_buf[8] = {'t', 'r', 'u', 'e', ',', 0, 0, 0};
     static const dst_t false_buf[8] = {'f', 'a', 'l', 's', 'e', ',', 0, 0};
     const dst_t *copy_from = is_false ? false_buf : true_buf;
@@ -42,11 +45,11 @@ finline nofail dst_t *write_unicode_bool(dst_t *writer, bool is_false) {
     return writer;
 }
 
-finline nofail dst_t *write_unicode_bool_numpy(dst_t *writer, bool is_true) {
-    return write_unicode_bool(writer, !is_true);
+finline nofail dst_t *w_fn(write_unicode_bool_numpy)(dst_t *writer, bool is_true) {
+    return w_fn(write_unicode_bool)(writer, !is_true);
 }
 
-finline nofail dst_t *write_unicode_null(dst_t *writer) {
+finline nofail dst_t *w_fn(write_unicode_null)(dst_t *writer) {
     // ucs case       -> 1, 2, 4
     // expected bytes -> 5,10,20
     // written bytes  -> 8,16,24/32
@@ -58,66 +61,66 @@ finline nofail dst_t *write_unicode_null(dst_t *writer) {
     *writer++ = 'l';
     *writer++ = ',';
     dst_t *writer2 = writer;
-#if COMPILE_WRITE_UCS_LEVEL < 4
+#if CTX_W < 4
     *writer2++ = 0;
     *writer2++ = 0;
     *writer2++ = 0;
-#else // COMPILE_WRITE_UCS_LEVEL == 4
+#else // CTX_W == 4
     *writer2++ = 0;
-#    if SSRJSON_SIMD_NEON || _CompileVectorBits >= 256
+#    if SSRJSON_SIMD_NEON || SIMD_BITS >= 256
     *writer2++ = 0;
     *writer2++ = 0;
 #    endif
-#endif // COMPILE_WRITE_UCS_LEVEL
+#endif // CTX_W
     return writer;
 }
 
-finline nofail dst_t *write_unicode_empty_arr(dst_t *writer) {
+finline nofail dst_t *w_fn(write_unicode_empty_arr)(dst_t *writer) {
     // reserve count = 4
     *writer++ = '[';
     *writer++ = ']';
     *writer++ = ',';
-#if COMPILE_WRITE_UCS_LEVEL != 4
+#if CTX_W != 4
     *writer = 0;
 #endif
     return writer;
 }
 
-finline nofail dst_t *write_unicode_arr_begin(dst_t *writer) {
+finline nofail dst_t *w_fn(write_unicode_arr_begin)(dst_t *writer) {
     // reserve count = 1
     *writer++ = '[';
     return writer;
 }
 
-finline nofail dst_t *write_unicode_empty_obj(dst_t *writer) {
+finline nofail dst_t *w_fn(write_unicode_empty_obj)(dst_t *writer) {
     // reserve count = 4
     *writer++ = '{';
     *writer++ = '}';
     *writer++ = ',';
-#if COMPILE_WRITE_UCS_LEVEL != 4
+#if CTX_W != 4
     *writer = 0;
 #endif
     return writer;
 }
 
-finline nofail dst_t *write_unicode_obj_begin(dst_t *writer) {
+finline nofail dst_t *w_fn(write_unicode_obj_begin)(dst_t *writer) {
     // reserve count = 1
     *writer++ = '{';
     return writer;
 }
 
-finline nofail dst_t *write_unicode_obj_end(dst_t *writer) {
+finline nofail dst_t *w_fn(write_unicode_obj_end)(dst_t *writer) {
     // reserve count = 2
     *writer++ = '}';
     *writer++ = ',';
     return writer;
 }
 
-finline nofail dst_t *write_unicode_arr_end(dst_t *writer) {
+finline nofail dst_t *w_fn(write_unicode_arr_end)(dst_t *writer) {
     // reserve count = 2
     *writer++ = ']';
     *writer++ = ',';
     return writer;
 }
 
-#include "compile_context/w_out.inl.h"
+#include "ctx/leave.h"

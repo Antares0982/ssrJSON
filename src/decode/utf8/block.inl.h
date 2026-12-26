@@ -21,32 +21,35 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_WRITE_UCS_LEVEL
+#    ifndef CTX_W
 #        include "decode/shared.h"
 #        include "shared.h"
 #        include "simd128.h"
-#        define COMPILE_WRITE_UCS_LEVEL 1
-#        include "simd/compile_feature_check.h"
+#        define CTX_W 1
 #    endif
 #endif
 
-#include "compile_context/sw_in.inl.h"
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
+
+#include "ctx/enter.h"
 
 #define _MinScalarBudget 32
 #define _MaxScalarBudget 256
 
-#if COMPILE_WRITE_UCS_LEVEL == 1
+#if CTX_W == 1
 #    define cvt_ascii_to_dst cvt_to_dst_u8_u8_128
 #    define _PromoteAbove 0xc3
-#elif COMPILE_WRITE_UCS_LEVEL == 2
+#elif CTX_W == 2
 #    define cvt_ascii_to_dst cvt_to_dst_u8_u16_128
 #    define _PromoteAbove 0xef
 #else
 #    define cvt_ascii_to_dst cvt_to_dst_u8_u32_128
 #endif
 
-finline int decode_bytes_block_scalar(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end, bool *is_ascii_addr,
-                                      const u8 *limit) {
+finline int w_fn(decode_bytes_block_scalar)(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end,
+                                            bool *is_ascii_addr, const u8 *limit) {
     const u8 *src = *src_addr;
     dst_t *dst = *dst_addr;
     int ret;
@@ -81,7 +84,7 @@ finline int decode_bytes_block_scalar(dst_t **dst_addr, const u8 **src_addr, con
         /* Source padding terminates unbounded runs. */
         run_start = src;
         uni = byte_load_4(src);
-#if COMPILE_WRITE_UCS_LEVEL == 1
+#if CTX_W == 1
         while (utf8_is_seq_2(uni)) {
             u16 u = to_b2_unicode(uni);
             if (unlikely(u >= 0x100)) break;
@@ -93,7 +96,7 @@ finline int decode_bytes_block_scalar(dst_t **dst_addr, const u8 **src_addr, con
             *is_ascii_addr = false;
             continue;
         }
-#elif COMPILE_WRITE_UCS_LEVEL == 2
+#elif CTX_W == 2
         while (utf8_is_seq_3(uni, tmp)) {
             *dst++ = (dst_t)to_b3_unicode(uni);
             src += 3;
@@ -126,8 +129,8 @@ finline int decode_bytes_block_scalar(dst_t **dst_addr, const u8 **src_addr, con
         }
         if (src != run_start) continue;
 #endif
-#if COMPILE_WRITE_UCS_LEVEL != 4
-#    if COMPILE_WRITE_UCS_LEVEL == 1
+#if CTX_W != 4
+#    if CTX_W == 1
         if (likely(utf8_is_seq_2(uni) || utf8_is_seq_3(uni, tmp) || utf8_is_seq_4(uni, tmp)))
 #    else
         if (likely(utf8_is_seq_4(uni, tmp)))
@@ -149,9 +152,9 @@ done:;
 }
 
 /* Requires padded source and destination buffers. */
-finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end, bool *is_ascii_addr) {
+finline int w_fn(decode_bytes_block)(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end, bool *is_ascii_addr) {
 #if SSRJSON_SCALAR
-    return decode_bytes_block_scalar(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
+    return w_fn(decode_bytes_block_scalar)(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
 #else
     const u8 *src = *src_addr;
     dst_t *dst = *dst_addr;
@@ -170,10 +173,10 @@ finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *
             continue;
         }
 
-#    if COMPILE_WRITE_UCS_LEVEL != 4
+#    if CTX_W != 4
         if (unlikely(utf8_any_byte_above_128(in, _PromoteAbove))) break;
 #    endif
-#    if COMPILE_WRITE_UCS_LEVEL == 1
+#    if CTX_W == 1
         *is_ascii_addr = false;
 #    endif
 
@@ -184,9 +187,9 @@ finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *
                 const vec_u8_128_a sh = _UTF8_SHUF_SWAP2;
                 vec_u16_128_a composed = utf8_compose_upto2_128(shuffle_128(in, sh));
                 if (unlikely(utf8_seq2x8_has_error_128(in))) goto invalid_block;
-#    if COMPILE_WRITE_UCS_LEVEL == 1
+#    if CTX_W == 1
                 *(vec_u8_64_u *)dst = cvt_u16_to_u8_128(composed);
-#    elif COMPILE_WRITE_UCS_LEVEL == 2
+#    elif CTX_W == 2
                 *(vec_u16_128_u *)dst = composed;
 #    else
                 cvt_to_dst_u16_u32_128(dst, composed);
@@ -196,7 +199,7 @@ finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *
                 budget = _MinScalarBudget;
                 continue;
             }
-#    if COMPILE_WRITE_UCS_LEVEL == 4
+#    if CTX_W == 4
             if ((eocp & _UTF8_EOCP_ALL) == _UTF8_EOCP_SEQ4X4) {
                 const vec_u8_128_a sh = _UTF8_SHUF_REV4;
                 vec_u32_128_a composed = utf8_compose_4_128(shuffle_128(in, sh));
@@ -208,12 +211,12 @@ finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *
                 continue;
             }
 #    endif
-#    if COMPILE_WRITE_UCS_LEVEL != 1
+#    if CTX_W != 1
             if ((eocp & _UTF8_EOCP_LOW12) == _UTF8_EOCP_SEQ3X4) {
                 const vec_u8_128_a sh = _UTF8_SHUF_REV3;
                 vec_u32_128_a composed = utf8_compose_upto3_128(shuffle_128(in, sh));
                 if (unlikely(utf8_seq3x4_has_error_128(in, composed))) goto invalid_block;
-#        if COMPILE_WRITE_UCS_LEVEL == 2
+#        if CTX_W == 2
                 *(vec_u16_64_u *)dst = cvt_u32_to_u16_128(composed);
 #        else
                 *(vec_u32_128_u *)dst = composed;
@@ -224,7 +227,7 @@ finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *
                 continue;
             }
 #    endif
-#    if COMPILE_WRITE_UCS_LEVEL != 4 && SSRJSON_SIMD_X64
+#    if CTX_W != 4 && SSRJSON_SIMD_X64
             if (__builtin_popcount(get_bitmask_from_u8_128(in)) >= 12 && !utf8_any_byte_above_128(in, 0xdf)) {
                 /* Validate before indexing the shuffle table. */
                 u32 m12;
@@ -236,7 +239,7 @@ finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *
                 /* Six code points fit twelve bytes. */
                 assert(idx < 64);
                 composed = utf8_compose_upto2_128(shuffle_128(in, *(const vec_u8_128_u *)Utf8ToUcsShuffle[idx]));
-#        if COMPILE_WRITE_UCS_LEVEL == 1
+#        if CTX_W == 1
                 *(vec_u8_64_u *)dst = cvt_u16_to_u8_128(composed);
 #        else
                 *(vec_u16_128_u *)dst = composed;
@@ -250,7 +253,7 @@ finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *
         }
 
         {
-            int ret = decode_bytes_block_scalar(&dst, &src, src_end, is_ascii_addr, src + budget);
+            int ret = w_fn(decode_bytes_block_scalar)(&dst, &src, src_end, is_ascii_addr, src + budget);
             if (budget < _MaxScalarBudget) budget *= 2;
             if (ret != DECODE_LOOPSTATE_CONTINUE) {
                 *src_addr = src;
@@ -262,7 +265,7 @@ finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *
 
     *src_addr = src;
     *dst_addr = dst;
-    return decode_bytes_block_scalar(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
+    return w_fn(decode_bytes_block_scalar)(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
 
 invalid_block:;
     PyErr_SetString(JsonDecodeError, "Invalid UTF-8 encoding in string");
@@ -279,4 +282,4 @@ invalid_block:;
 #    undef _PromoteAbove
 #endif
 
-#include "compile_context/sw_out.inl.h"
+#include "ctx/leave.h"

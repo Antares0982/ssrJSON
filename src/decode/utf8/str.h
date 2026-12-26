@@ -33,27 +33,27 @@
 #include "simd/impl.h"
 #include "simd/memcpy.h"
 #include "ssrjson.h"
-//
-#include "simd/compile_feature_check.h"
 
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_W 1
 #include "block.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_W 2
 #include "block.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_W 4
 #include "block.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_READ_UCS_LEVEL 1
-#include "compile_context/sr_in.inl.h"
+#define CTX_BITS SIMD_BITS
+#define CTX_R 1
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 #if !SSRJSON_SCALAR
 finline anymask_t get_bytes_stop_anymask(vec_a x) {
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     return get_escape_bitmask(x) | unsigned_cmpge_bitmask(x, broadcast(0x80));
 #    elif SSRJSON_SIMD_X64
     /* psubusb marks bytes above 0x7f. */
@@ -126,7 +126,7 @@ decode_loop_u8:;
                 goto done_u8;
             }
             case DECODE_LOOPSTATE_ESCAPE: {
-                EscapeInfo escape_info = do_decode_escape(src, src_end);
+                EscapeInfo escape_info = r_fn(do_decode_escape)(src, src_end);
                 ON_ESCAPE_FAIL_CHECK(escape_info);
                 int escape_status_code = process_escape_ascii_u8(
                         escape_info, &u8writer, &u16writer, &u32writer, &u8size, &is_ascii, temp_buffer);
@@ -176,7 +176,7 @@ decode_loop_u16:;
                 goto done_u16;
             }
             case DECODE_LOOPSTATE_ESCAPE: {
-                EscapeInfo escape_info = do_decode_escape(src, src_end);
+                EscapeInfo escape_info = r_fn(do_decode_escape)(src, src_end);
                 ON_ESCAPE_FAIL_CHECK(escape_info);
                 int escape_status_code = process_escape_ascii_u16(
                         escape_info, &u16writer, &u32writer, &u16size, u8size, temp_buffer);
@@ -219,7 +219,7 @@ decode_loop_u32:;
                 goto done_u32;
             }
             case DECODE_LOOPSTATE_ESCAPE: {
-                EscapeInfo escape_info = do_decode_escape(src, src_end);
+                EscapeInfo escape_info = r_fn(do_decode_escape)(src, src_end);
                 ON_ESCAPE_FAIL_CHECK(escape_info);
                 process_escape_ascii_u32(escape_info, &u32writer);
                 continue;
@@ -310,9 +310,9 @@ simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer, co
     return loads_bytes(ptr, write_buffer, src_end, false kc_arg);
 }
 
-#include "compile_context/sr_out.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#include "ctx/leave.h"
+#undef CTX_R
 //
-#undef _CompileVectorBits
+#undef CTX_BITS
 
 #endif // SSRJSON_DECODE_DECODE_BYTES_STR_WRAP_H

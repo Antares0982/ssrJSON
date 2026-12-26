@@ -23,16 +23,16 @@
 #ifdef SSRJSON_CLANGD_CHECKING
 #    include "decode/shared.h"
 #    include "tools.h"
-#    ifndef COMPILE_READ_UCS_LEVEL
-#        define COMPILE_READ_UCS_LEVEL 1
+#    ifndef CTX_R
+#        define CTX_R 1
 #    endif
 #endif
 
-#include "compile_context/r_in.inl.h"
+#include "ctx/enter.h"
 
 /* noinline this to reduce binary size */
 
-finline EscapeInfo do_decode_escape(const src_t *const src, const src_t *src_end) {
+finline EscapeInfo r_fn(do_decode_escape)(const src_t *const src, const src_t *src_end) {
     // escape
     EscapeInfo ret;
 #define RETURN_ESCAPE(_val_, _size_) \
@@ -52,7 +52,7 @@ finline EscapeInfo do_decode_escape(const src_t *const src, const src_t *src_end
         // clang-format on
         case 'u': {
             u16 hi;
-            if (unlikely(!verify_escape_hex(src, src_end, 2) || !to_hex(src + 2, &hi))) {
+            if (unlikely(!r_fn(verify_escape_hex)(src, src_end, 2) || !r_fn(to_hex)(src + 2, &hi))) {
                 if (!PyErr_Occurred()) { PyErr_SetString(JsonDecodeError, "Invalid escape sequence in string"); }
                 RETURN_DECODE_ERR;
             }
@@ -69,7 +69,7 @@ finline EscapeInfo do_decode_escape(const src_t *const src, const src_t *src_end
                     PyErr_SetString(JsonDecodeError, "No low surrogate in string");
                     RETURN_DECODE_ERR;
                 }
-                if (unlikely(!verify_escape_hex(src, src_end, 8) || !to_hex(src + 8, &lo))) {
+                if (unlikely(!r_fn(verify_escape_hex)(src, src_end, 8) || !r_fn(to_hex)(src + 8, &lo))) {
                     if (!PyErr_Occurred()) { PyErr_SetString(JsonDecodeError, "Invalid escaped sequence in string"); }
                     RETURN_DECODE_ERR;
                 }
@@ -90,8 +90,8 @@ finline EscapeInfo do_decode_escape(const src_t *const src, const src_t *src_end
 #undef RETURN_ESCAPE
 }
 
-simd_noinline EscapeInfo do_decode_escape_noinline(const src_t *const src, const src_t *src_end) {
-    return do_decode_escape(src, src_end);
+simd_noinline EscapeInfo r_fn(do_decode_escape_noinline)(const src_t *const src, const src_t *src_end) {
+    return r_fn(do_decode_escape)(src, src_end);
 }
 
-#include "compile_context/r_out.inl.h"
+#include "ctx/leave.h"

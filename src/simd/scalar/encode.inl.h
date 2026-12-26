@@ -22,17 +22,18 @@
 
 #ifdef SSRJSON_CLANGD_CHECKING
 #    include "ssrjson.h"
-#    define COMPILE_READ_UCS_LEVEL 1
-#    define COMPILE_WRITE_UCS_LEVEL 1
+#    define CTX_BITS 0
+#    define CTX_R 1
+#    define CTX_W 1
 #endif
-#include "compile_context/srw_in.inl.h"
+#include "ctx/enter.h"
 extern const dst_t ControlEscapeTable[256 * 8];
 extern const ssize ControlJumpTable[256];
 
-finline dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
+finline dst_t *srw_fn(encode_unicode_impl)(dst_t *dst, const src_t *src, usize len) {
     for (usize i = 0; i < len; ++i) {
         src_t ch = src[i];
-#if COMPILE_READ_UCS_LEVEL == 1
+#if CTX_R == 1
         if (ControlEscapeTable[ch * 8 + 1]) {
 #else
         if (ch < CH_CTRL_MAX || ch == CH_QUOTE || ch == CH_SLASH) {
@@ -45,4 +46,4 @@ finline dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
     return dst;
 }
 
-#include "compile_context/srw_out.inl.h"
+#include "ctx/leave.h"

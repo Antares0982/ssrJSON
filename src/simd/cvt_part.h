@@ -26,8 +26,8 @@
 #ifdef SSRJSON_CLANGD_CHECKING
 #    include "impl.h"
 #    include "ssrjson.h"
-#    ifndef _CompileVectorBits
-#        define _CompileVectorBits 512
+#    ifndef SIMD_BITS
+#        define SIMD_BITS 512
 #    endif
 #endif
 
@@ -187,7 +187,7 @@ finline void __partial_cvt_8_u16_u8(u8 *restrict *dst_addr, const u16 *restrict 
 }
 
 finline void __partial_cvt_8_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
-#if _CompileVectorBits >= 256
+#if SIMD_BITS >= 256
     vec_u32_256_a x = *(vec_u32_256_u *)*src_addr;
     cvt_to_dst_u32_u8_256(*dst_addr, x);
     *dst_addr += 8;
@@ -214,7 +214,7 @@ finline void __partial_cvt_8_u16_u16(u16 *restrict *dst_addr, const u16 *restric
 }
 
 finline void __partial_cvt_8_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
-#if _CompileVectorBits >= 256
+#if SIMD_BITS >= 256
     vec_u32_256_a y = *(vec_u32_256_u *)*src_addr;
     cvt_to_dst_u32_u16_256(*dst_addr, y);
     *dst_addr += 8;
@@ -226,7 +226,7 @@ finline void __partial_cvt_8_u32_u16(u16 *restrict *dst_addr, const u32 *restric
 }
 
 finline void __partial_cvt_8_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
-#if _CompileVectorBits >= 256
+#if SIMD_BITS >= 256
     vec_u8_128_a x;
     memcpy(&x, *src_addr, 8);
     vec_u32_256_a y = cvt_u8_to_u32_256(x);
@@ -240,7 +240,7 @@ finline void __partial_cvt_8_u8_u32(u32 *restrict *dst_addr, const u8 *restrict 
 }
 
 finline void __partial_cvt_8_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
-#if _CompileVectorBits >= 256
+#if SIMD_BITS >= 256
     vec_u16_128_a x = *(vec_u16_128_u *)*src_addr;
     vec_u32_256_a y = cvt_u16_to_u32_256(x);
     *(vec_u32_256_u *)*dst_addr = y;
@@ -264,7 +264,7 @@ finline void __partial_cvt_16_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *
 }
 
 finline void __partial_cvt_16_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
-#if _CompileVectorBits >= 256
+#if SIMD_BITS >= 256
     cvt_to_dst_u16_u8_256(*dst_addr, *(vec_u16_256_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
@@ -275,7 +275,7 @@ finline void __partial_cvt_16_u16_u8(u8 *restrict *dst_addr, const u16 *restrict
 }
 
 finline void __partial_cvt_16_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
-#if _CompileVectorBits >= 512
+#if SIMD_BITS >= 512
     cvt_to_dst_u32_u8_512(*dst_addr, *(vec_u32_512_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
@@ -286,7 +286,7 @@ finline void __partial_cvt_16_u32_u8(u8 *restrict *dst_addr, const u32 *restrict
 }
 
 finline void __partial_cvt_16_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
-#if _CompileVectorBits >= 256
+#if SIMD_BITS >= 256
     *(vec_u16_256_u *)*dst_addr = cvt_u8_to_u16_256(*(vec_u8_128_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
@@ -302,7 +302,7 @@ finline void __partial_cvt_16_u16_u16(u16 *restrict *dst_addr, const u16 *restri
 }
 
 finline void __partial_cvt_16_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
-#if _CompileVectorBits >= 512
+#if SIMD_BITS >= 512
     cvt_to_dst_u32_u16_512(*dst_addr, *(vec_u32_512_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
@@ -313,7 +313,7 @@ finline void __partial_cvt_16_u32_u16(u16 *restrict *dst_addr, const u32 *restri
 }
 
 finline void __partial_cvt_16_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
-#if _CompileVectorBits >= 512
+#if SIMD_BITS >= 512
     *(vec_u32_512_u *)*dst_addr = cvt_u8_to_u32_512(*(vec_u8_128_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
@@ -324,7 +324,7 @@ finline void __partial_cvt_16_u8_u32(u32 *restrict *dst_addr, const u8 *restrict
 }
 
 finline void __partial_cvt_16_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
-#if _CompileVectorBits >= 512
+#if SIMD_BITS >= 512
     *(vec_u32_512_u *)*dst_addr = cvt_u16_to_u32_512(*(vec_u16_256_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
@@ -346,7 +346,7 @@ finline void __partial_cvt_32_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *
 }
 
 finline void __partial_cvt_32_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
-#if _CompileVectorBits >= 512
+#if SIMD_BITS >= 512
     cvt_to_dst_u16_u8_512(*dst_addr, *(vec_u16_512_u *)*src_addr);
     *dst_addr += 32;
     *src_addr += 32;
@@ -362,7 +362,7 @@ finline void __partial_cvt_32_u32_u8(u8 *restrict *dst_addr, const u32 *restrict
 }
 
 finline void __partial_cvt_32_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
-#if _CompileVectorBits >= 512
+#if SIMD_BITS >= 512
     *(vec_u16_512_u *)*dst_addr = cvt_u8_to_u16_512(*(vec_u8_256_u *)*src_addr);
     *dst_addr += 32;
     *src_addr += 32;

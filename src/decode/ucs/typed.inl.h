@@ -21,24 +21,25 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_UCS_LEVEL
+#    ifndef CTX_U
 #        define COMPILE_CONTEXT_DECODE
 #        include "ascii.h"
 #        include "decode/num/float_utils.h"
 #        include "decode/num/num.h"
 #        include "decode/shared.h"
-#        define COMPILE_UCS_LEVEL 0
-#        define COMPILE_READ_UCS_LEVEL 1
-#        include "simd/compile_feature_check.h"
+#        define CTX_U 0
+#        define CTX_R 1
+#        define CTX_BITS SIMD_BITS
 #    endif
 #endif
 
-#include "compile_context/sr_in.inl.h"
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
-finline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
-                                          bool *need_dealloc);
+finline bool u_fn(check_and_reserve_str_buffer)(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
+                                                bool *need_dealloc);
 
-#define TYPED_SKIP_STR make_ucs_name(typed_skip_str)
+#define TYPED_SKIP_STR u_fn(typed_skip_str)
 
 /* Validate a string without building it, as decode_str would; cur at the opening quote. */
 finline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
@@ -63,7 +64,7 @@ finline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
             return true;
         }
         if (likely(c == CH_SLASH)) {
-            EscapeInfo escape = do_decode_escape(p, end);
+            EscapeInfo escape = r_fn(do_decode_escape)(p, end);
             if (unlikely(escape.escape_val == DEC_UNICODE_ERR)) break;
             p += escape.escape_size;
             continue;
@@ -75,20 +76,21 @@ finline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
     return false;
 }
 
-#define TYPED_IMPL make_ucs_name(loads_typed)
+#define TYPED_IMPL u_fn(loads_typed)
 #define TD_RESERVE_BUFFER(_len, _head_addr, _dealloc_addr) \
-    check_and_reserve_str_buffer(decoder_context, (_len), (_head_addr), (_dealloc_addr))
+    u_fn(check_and_reserve_str_buffer)(decoder_context, (_len), (_head_addr), (_dealloc_addr))
 #define TD_FREE_BUFFER(_head, _dealloc)                                 \
     do {                                                                \
         if (_dealloc) SSRJSON_FREE((void *)((u8 *)(_head) - TAIL_PAD)); \
     } while (0)
-#define TD_FN(_f) _f
+#define TD_FN(_f) r_fn(_f)
+#define TD_SKIP_SPACES() sr_fn(fast_skip_spaces)(&cur, end)
 #define TD_IS_SPACE(_ptr) (*(_ptr) <= U8MAX && char_is_space(*(_ptr)))
-#define TD_READ_KEY() (cur++, decode_str(&cur, end, string_buffer_head, true kc_arg))
-#if COMPILE_UCS_LEVEL == 0
+#define TD_READ_KEY() (cur++, u_fn(decode_str)(&cur, end, string_buffer_head, true kc_arg))
+#if CTX_U == 0
 #    define TD_READ_STR() (cur++, decode_str_ascii_not_key(&cur, end, string_buffer_head kc_arg))
 #else
-#    define TD_READ_STR() (cur++, decode_str(&cur, end, string_buffer_head, false kc_arg))
+#    define TD_READ_STR() (cur++, u_fn(decode_str)(&cur, end, string_buffer_head, false kc_arg))
 #endif
 #define TD_SKIP_STR() TYPED_SKIP_STR(&cur, end)
 
@@ -98,10 +100,11 @@ finline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
 #undef TD_RESERVE_BUFFER
 #undef TD_FREE_BUFFER
 #undef TD_FN
+#undef TD_SKIP_SPACES
 #undef TD_IS_SPACE
 #undef TD_READ_KEY
 #undef TD_READ_STR
 #undef TD_SKIP_STR
 #undef TYPED_SKIP_STR
 
-#include "compile_context/sr_out.inl.h"
+#include "ctx/leave.h"

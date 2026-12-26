@@ -28,167 +28,167 @@
 #include "shared.h"
 #include "simd/detect.h"
 #include "simd/impl.h"
-//
-#include "simd/compile_feature_check.h"
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_BITS SIMD_BITS
+
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_str_raw.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 1
+#define CTX_W 2
 #include "ucs_str_raw.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 1
+#define CTX_W 4
 #include "ucs_str_raw.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 2
+#define CTX_W 2
 #include "ucs_str_raw.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 2
+#define CTX_W 4
 #include "ucs_str_raw.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 4
+#define CTX_W 4
 #include "ucs_str_raw.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
 
-#define COMPILE_INDENT_LEVEL 0
+#define CTX_I 0
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 1
+#define CTX_W 2
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 1
+#define CTX_W 4
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 2
+#define CTX_W 2
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 2
+#define CTX_W 4
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 4
+#define CTX_W 4
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
 
 
-#define COMPILE_INDENT_LEVEL 2
+#define CTX_I 2
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 1
+#define CTX_W 2
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 1
+#define CTX_W 4
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 2
+#define CTX_W 2
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 2
+#define CTX_W 4
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 4
+#define CTX_W 4
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 4
+#define CTX_I 4
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 1
+#define CTX_W 2
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 1
+#define CTX_W 4
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 2
+#define CTX_W 2
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 2
+#define CTX_W 4
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 4
+#define CTX_W 4
 #include "ucs_str_put.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
 
-#undef _CompileVectorBits
+#undef CTX_BITS
 
 #endif // SSRJSON_ENCODE_UNICODE_IMPL_WRAP_H

@@ -20,24 +20,28 @@
  SOFTWARE.
  *============================================================================*/
 
-#undef SSRJSON_COMPILE_CONTEXT_SR
-//
-#include "r_out.inl.h"
-#include "s_out.inl.h"
-//
-#undef READ_BATCH_COUNT
-//
-#undef make_sr_name
-//
-#undef make_s_ucs_name
-//
-#undef vec_a
-#undef vec_u
-//
+#ifndef SSRJSON_CTX_SIMD_ACTIVE
+#    error "ctx/simd_leave.h without matching ctx/simd_enter.h"
+#endif
+#undef SSRJSON_CTX_SIMD_ACTIVE
+
+/* Width-only SIMD primitives */
+#undef broadcast_u8
+#undef broadcast_u16
+#undef broadcast_u32
+#undef setzero
+#undef cvt_u16_to_u32
+#undef cvt_u8_to_u16
+#undef cvt_u8_to_u32
+#undef rshift_u16
+#undef rshift_u32
+#undef lshift_u16
+#undef lshift_u32
+#undef get_bitmask_from_u8
+#undef testz
+
+/* Width + reader SIMD primitives */
 #undef CHECK_ESCAPE_LT512_USE_SIGNED_SATURATED_MINUS
-//
-#undef vec4_a
-//
 #undef get_bitmask_from
 #undef get_escape_mask
 #undef escape_mask_to_bitmask
@@ -68,12 +72,11 @@
 #undef get_low_mask
 #undef low_mask
 #undef maskz_loadu
-#undef fast_skip_spaces
 #undef checkmax
 #undef unsigned_max
 #undef unsigned_max4
-#undef CheckerMasks
-//
+
+/* Any-mask dispatch aliases */
 #undef anymask_t
 #undef get_escape_anymask
 #undef testz_escape_mask
@@ -82,6 +85,6 @@
 #undef escape_anymask_to_done_count_track_max
 #undef joined4_escape_anymask_to_done_count
 #undef joined4_escape_anymask_to_done_count_track_max
-//
-#undef __check_vector_max_char_internal
-#undef check_vector_max_char
+
+/* Width + reader + writer SIMD primitives */
+#undef cvt_to_dst

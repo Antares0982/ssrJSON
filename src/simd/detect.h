@@ -86,6 +86,21 @@
 #endif
 
 
+#if SSRJSON_SCALAR
+#    define SIMD_BITS 0
+#    define SIMD_WIDTH_TAG scalar
+#elif USING_AVX512
+#    define SIMD_BITS 512
+#    define SIMD_WIDTH_TAG 512
+#elif USING_AVX2
+#    define SIMD_BITS 256
+#    define SIMD_WIDTH_TAG 256
+#else
+#    define SIMD_BITS 128
+#    define SIMD_WIDTH_TAG 128
+#endif
+#define simd_cur(x) cat2(x, SIMD_WIDTH_TAG)
+
 #if BUILD_MULTI_LIB
 #    ifndef SIMD_FEATURE_NAME
 #        error "SIMD_FEATURE_NAME is not defined"

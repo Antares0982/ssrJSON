@@ -24,61 +24,71 @@
 #    ifndef COMPILE_CONTEXT_ENCODE
 #        define COMPILE_CONTEXT_ENCODE
 #    endif
-#    ifndef COMPILE_INDENT_LEVEL
+#    ifndef CTX_I
 #        include "encode/utf8/str.h"
 #        include "indent.h"
 #        include "py_compat.h"
 #        include "shared.h"
 #        include "simd/detect.h"
 #        include "simd/impl.h"
-#        define COMPILE_INDENT_LEVEL 0
-#        define COMPILE_READ_UCS_LEVEL 1
-#        define COMPILE_WRITE_UCS_LEVEL 1
-#        include "simd/compile_feature_check.h"
+#        define CTX_BITS SIMD_BITS
+#        define CTX_I 0
+#        define CTX_R 1
+#        define CTX_W 1
 #        include "ucs_str_raw.inl.h"
 #    endif
 #endif
 
-/* Macro IN */
-#include "compile_context/sirw_in.inl.h"
+#ifndef CTX_I
+#    error "CTX_I is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
 
-finline dst_t *u_buf_apd_key_rsv_idt(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info, usize cur_nested_depth) {
+/* Macro IN */
+#include "ctx/enter.h"
+
+finline dst_t *irw_fn(u_buf_apd_key_rsv_idt)(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info,
+                                             usize cur_nested_depth) {
     // write_unicode_indent and '"' writes `get_indent_char_count() + 1` unicodes
     // max_json_bytes_per_unicode * len is the written count when every character needs to be escaped
     // excess `ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode` unicodes written
     // in encode_unicode_impl (see comments in AVX2 impl of encode_unicode_impl)
     // when indent level > 0, more 4 unicodes are written, else 2 unicodes
-    const usize excess_count_before = get_indent_char_count(cur_nested_depth, COMPILE_INDENT_LEVEL) + 1;
+    const usize excess_count_before = get_indent_char_count(cur_nested_depth, CTX_I) + 1;
     const usize excess_count_in_encoding = max_of((ENCODE_READ_PADDING / sizeof(src_t)), 8) -
                                            max_json_bytes_per_unicode;
-    usize excess_count_after = (COMPILE_INDENT_LEVEL > 0) ? 4 : 2;
+    usize excess_count_after = (CTX_I > 0) ? 4 : 2;
     excess_count_after = max_of(excess_count_after, excess_count_in_encoding);
 
-    writer = u_buf_reserve_str(writer, u_buf_info, len, excess_count_before + excess_count_after);
-    if (likely(writer)) writer = write_unicode_indent(writer, cur_nested_depth);
+    writer = w_fn(u_buf_reserve_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
+    if (likely(writer)) writer = iw_fn(write_unicode_indent)(writer, cur_nested_depth);
     return writer;
 }
 
-finline dst_t *u_buf_apd_key(const src_t *str_data, usize len, dst_t *writer, EncodeUBufInfo *u_buf_info,
-                             usize cur_nested_depth, ct_arg bool is_compact) {
-    static_assert(
-            COMPILE_READ_UCS_LEVEL <= COMPILE_WRITE_UCS_LEVEL, "COMPILE_READ_UCS_LEVEL <= COMPILE_WRITE_UCS_LEVEL");
-    writer = u_buf_apd_key_rsv_idt(writer, len, u_buf_info, cur_nested_depth);
+finline dst_t *irw_fn(u_buf_apd_key)(const src_t *str_data, usize len, dst_t *writer, EncodeUBufInfo *u_buf_info,
+                                     usize cur_nested_depth, ct_arg bool is_compact) {
+    static_assert(CTX_R <= CTX_W, "CTX_R <= CTX_W");
+    writer = irw_fn(u_buf_apd_key_rsv_idt)(writer, len, u_buf_info, cur_nested_depth);
     if (likely(writer)) {
-        writer = u_buf_apd_key_impl(writer, str_data, len, is_compact);
-#if COMPILE_INDENT_LEVEL > 0
+        writer = rw_fn(u_buf_apd_key_impl)(writer, str_data, len, is_compact);
+#if CTX_I > 0
         *writer++ = ' ';
-#    if COMPILE_WRITE_UCS_LEVEL < 4
+#    if CTX_W < 4
         *writer = 0;
-#    endif // COMPILE_WRITE_UCS_LEVEL < 4
-#endif     // COMPILE_INDENT_LEVEL > 0
+#    endif // CTX_W < 4
+#endif     // CTX_I > 0
         assert(check_unicode_writer_valid(writer, u_buf_info));
     }
     return writer;
 }
 
-finline dst_t *u_buf_apd_str_rsv_idt(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info, usize cur_nested_depth,
-                                     ct_arg bool is_in_obj) {
+finline dst_t *irw_fn(u_buf_apd_str_rsv_idt)(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info,
+                                             usize cur_nested_depth, ct_arg bool is_in_obj) {
     const usize excess_count_in_encoding = max_of((ENCODE_READ_PADDING / sizeof(src_t)), 8) -
                                            max_json_bytes_per_unicode;
     usize excess_count_after = 2;
@@ -90,31 +100,30 @@ finline dst_t *u_buf_apd_str_rsv_idt(dst_t *writer, usize len, EncodeUBufInfo *u
         // in encode_unicode_impl (see comments in AVX2 impl of encode_unicode_impl)
         // '"' and ',': 2 unicodes
         const usize excess_count_before = 1;
-        return u_buf_reserve_str(writer, u_buf_info, len, excess_count_before + excess_count_after);
+        return w_fn(u_buf_reserve_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
     } else {
         // write_unicode_indent and '"' writes `get_indent_char_count() + 1` unicodes
         // max_json_bytes_per_unicode * len is the written count when every character needs to be escaped
         // excess `ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode` unicodes written
         // in encode_unicode_impl (see comments in AVX2 impl of encode_unicode_impl)
         // '"' and ',': 2 unicodes
-        const usize excess_count_before = get_indent_char_count(cur_nested_depth, COMPILE_INDENT_LEVEL) + 1;
-        writer = u_buf_reserve_str(writer, u_buf_info, len, excess_count_before + excess_count_after);
-        if (likely(writer)) writer = write_unicode_indent(writer, cur_nested_depth);
+        const usize excess_count_before = get_indent_char_count(cur_nested_depth, CTX_I) + 1;
+        writer = w_fn(u_buf_reserve_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
+        if (likely(writer)) writer = iw_fn(write_unicode_indent)(writer, cur_nested_depth);
         return writer;
     }
 }
 
-finline dst_t *u_buf_apd_str(dst_t *writer, const src_t *str_data, usize len, EncodeUBufInfo *u_buf_info,
-                             usize cur_nested_depth, ct_arg bool is_in_obj, ct_arg bool is_compact) {
-    static_assert(
-            COMPILE_READ_UCS_LEVEL <= COMPILE_WRITE_UCS_LEVEL, "COMPILE_READ_UCS_LEVEL <= COMPILE_WRITE_UCS_LEVEL");
+finline dst_t *irw_fn(u_buf_apd_str)(dst_t *writer, const src_t *str_data, usize len, EncodeUBufInfo *u_buf_info,
+                                     usize cur_nested_depth, ct_arg bool is_in_obj, ct_arg bool is_compact) {
+    static_assert(CTX_R <= CTX_W, "CTX_R <= CTX_W");
     //
-    writer = u_buf_apd_str_rsv_idt(writer, len, u_buf_info, cur_nested_depth, is_in_obj);
+    writer = irw_fn(u_buf_apd_str_rsv_idt)(writer, len, u_buf_info, cur_nested_depth, is_in_obj);
     if (likely(writer)) {
-        writer = u_buf_apd_str_impl(writer, str_data, len, is_compact);
+        writer = rw_fn(u_buf_apd_str_impl)(writer, str_data, len, is_compact);
         assert(check_unicode_writer_valid(writer, u_buf_info));
     }
     return writer;
 }
 
-#include "compile_context/sirw_out.inl.h"
+#include "ctx/leave.h"

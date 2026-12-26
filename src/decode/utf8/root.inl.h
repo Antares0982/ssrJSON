@@ -34,12 +34,8 @@
 #        include "shared.h"
 #        include "simd/impl.h"
 #        define DECODE_READ_PRETTY 1
-#        include "simd/compile_feature_check.h"
 #    endif
 #endif
-
-//
-#include "compile_context/s_in.inl.h"
 
 #define SKIP_CONSECUTIVE_SPACES(_u8ptr)                  \
     do {                                                 \
@@ -92,7 +88,7 @@ arr_begin:
 
 arr_val_begin:
 #if DECODE_READ_PRETTY
-    if (*cur == ' ') { fast_skip_spaces_u8(&cur, end); }
+    if (*cur == ' ') { simd_cur(fast_skip_spaces_u8)(&cur, end); }
 
 #endif
     if (*cur == '{') {
@@ -199,7 +195,7 @@ arr_val_end:
     if (char_is_space(*cur)) {
         // unlikely case, we expect a "," or "]" but not found right after the value
         cur++;
-        if (*cur == ' ') fast_skip_spaces_u8(&cur, end);
+        if (*cur == ' ') simd_cur(fast_skip_spaces_u8)(&cur, end);
         if (char_is_space(*cur)) { SKIP_CONSECUTIVE_SPACES(cur); }
         goto arr_val_end;
     }
@@ -229,7 +225,7 @@ obj_begin:
 
 obj_key_begin:
 #if DECODE_READ_PRETTY
-    if (*cur == ' ') { fast_skip_spaces_u8(&cur, end); }
+    if (*cur == ' ') { simd_cur(fast_skip_spaces_u8)(&cur, end); }
 #endif
 
     if (likely(*cur == '"')) {
@@ -267,7 +263,7 @@ obj_key_end:
     if (char_is_space(*cur)) {
         // unlikely case, we expect a colon here
         cur++;
-        if (*cur == ' ') fast_skip_spaces_u8(&cur, end);
+        if (*cur == ' ') simd_cur(fast_skip_spaces_u8)(&cur, end);
         if (char_is_space(*cur)) { SKIP_CONSECUTIVE_SPACES(cur); }
         goto obj_key_end;
     }
@@ -336,7 +332,7 @@ obj_val_begin:
         //   the ": " or ":" is read out, this is an unlikely case
         cur++;
 #if DECODE_READ_PRETTY
-        if (*cur == ' ') fast_skip_spaces_u8(&cur, end);
+        if (*cur == ' ') simd_cur(fast_skip_spaces_u8)(&cur, end);
 #endif
         if (char_is_space(*cur)) {
             // handle unlikely cases
@@ -376,7 +372,7 @@ obj_val_end:
     if (char_is_space(*cur)) {
         // unlikely case
         cur++;
-        if (*cur == ' ') fast_skip_spaces_u8(&cur, end);
+        if (*cur == ' ') simd_cur(fast_skip_spaces_u8)(&cur, end);
         if (char_is_space(*cur)) { SKIP_CONSECUTIVE_SPACES(cur); }
         goto obj_val_end;
     }
@@ -401,7 +397,7 @@ obj_end:
 doc_end:
     /* check invalid contents after json document */
     if (unlikely(cur < end)) {
-        if (*cur == ' ') fast_skip_spaces_u8(&cur, end);
+        if (*cur == ' ') simd_cur(fast_skip_spaces_u8)(&cur, end);
         if (char_is_space(*cur)) { SKIP_CONSECUTIVE_SPACES(cur); }
         // while (char_is_space(*cur)) cur++;
         if (unlikely(cur < end)) goto fail_garbage;
@@ -478,4 +474,3 @@ failed_cleanup:
 }
 
 #undef SKIP_CONSECUTIVE_SPACES
-#include "compile_context/s_out.inl.h"

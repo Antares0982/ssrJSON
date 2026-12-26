@@ -27,31 +27,40 @@
 #        include "shared.h"
 #        include "simd/detect.h"
 #        include "simd/impl.h"
-#        define COMPILE_READ_UCS_LEVEL 1
-#        define COMPILE_WRITE_UCS_LEVEL 1
-#        undef USING_AVX512
-#        define USING_AVX512 0
-#        include "simd/compile_feature_check.h"
+#        define CTX_BITS SIMD_BITS
+#        define CTX_R 1
+#        define CTX_W 1
 #    endif
 #endif
 
-/* Macro IN */
-#include "compile_context/srw_in.inl.h"
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
 
-fnoinline nofail dst_t *encode_unicode_noinline(dst_t *writer, const src_t *str_data, usize len) {
-    return encode_unicode_impl(writer, str_data, len);
+/* Macro IN */
+#include "ctx/enter.h"
+
+fnoinline nofail dst_t *rw_fn(encode_unicode_noinline)(dst_t *writer, const src_t *str_data, usize len) {
+    return srw_fn(encode_unicode_impl)(writer, str_data, len);
 }
 
 // call u_buf_apd_key_rsv_idt before calling this.
-finline nofail dst_t *u_buf_apd_key_impl(dst_t *writer, const src_t *str_data, usize len, ct_arg bool is_compact) {
+finline nofail dst_t *rw_fn(u_buf_apd_key_impl)(dst_t *writer, const src_t *str_data, usize len,
+                                                ct_arg bool is_compact) {
     *writer++ = '"';
 #if !SSRJSON_SCALAR
     if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
-        writer = encode_scalar(writer, str_data, len);
+        writer = rw_fn(encode_scalar)(writer, str_data, len);
     } else
 #endif
     {
-        writer = encode_unicode_noinline(writer, str_data, len);
+        writer = rw_fn(encode_unicode_noinline)(writer, str_data, len);
     }
     *writer++ = '"';
     *writer++ = ':';
@@ -59,19 +68,20 @@ finline nofail dst_t *u_buf_apd_key_impl(dst_t *writer, const src_t *str_data, u
 }
 
 // call u_buf_apd_str_rsv_idt before calling this.
-finline nofail dst_t *u_buf_apd_str_impl(dst_t *writer, const src_t *str_data, usize len, ct_arg bool is_compact) {
+finline nofail dst_t *rw_fn(u_buf_apd_str_impl)(dst_t *writer, const src_t *str_data, usize len,
+                                                ct_arg bool is_compact) {
     *writer++ = '"';
 #if !SSRJSON_SCALAR
     if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
-        writer = encode_scalar(writer, str_data, len);
+        writer = rw_fn(encode_scalar)(writer, str_data, len);
     } else
 #endif
     {
-        writer = encode_unicode_noinline(writer, str_data, len);
+        writer = rw_fn(encode_unicode_noinline)(writer, str_data, len);
     }
     *writer++ = '"';
     *writer++ = ',';
     return writer;
 }
 
-#include "compile_context/srw_out.inl.h"
+#include "ctx/leave.h"

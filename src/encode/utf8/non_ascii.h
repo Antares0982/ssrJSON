@@ -27,10 +27,6 @@
 #include "ssrjson.h"
 #include "str.h"
 
-#include "simd/compile_feature_check.h"
-//
-#include "compile_context/s_in.inl.h"
-
 finline bool write_cache_impl(const void *src_voidp, int src_pykind, usize len, const u8 **utf8_cache_out,
                               usize *utf8_length_out, ct_arg bool is_key, ct_arg bool is_compact) {
     /* Callers already reserved the JSON string. */
@@ -42,8 +38,8 @@ finline bool write_cache_impl(const void *src_voidp, int src_pykind, usize len, 
     switch (src_pykind) {
         case 1: {
             static_assert(max_utf8_bytes_per_ucs1 <= 4, "UTF-8 expansion bound");
-            static_assert(__excess_bytes_write_ucs1_raw_utf8_trailing <= SIZE_MAX / 4, "UTF-8 padding bound");
-            usize size = len * max_utf8_bytes_per_ucs1 + __excess_bytes_write_ucs1_raw_utf8_trailing;
+            static_assert(simd_cur(__excess_bytes_write_ucs1_raw_utf8_trailing) <= SIZE_MAX / 4, "UTF-8 padding bound");
+            usize size = len * max_utf8_bytes_per_ucs1 + simd_cur(__excess_bytes_write_ucs1_raw_utf8_trailing);
             new_buffer = pymem_malloc_wrapped(size);
             ret_if(!new_buffer);
             writer = cast(u8 *, new_buffer);
@@ -52,8 +48,8 @@ finline bool write_cache_impl(const void *src_voidp, int src_pykind, usize len, 
         }
         case 2: {
             static_assert(max_utf8_bytes_per_ucs2 <= 4, "UTF-8 expansion bound");
-            static_assert(__excess_bytes_write_ucs2_raw_utf8_trailing <= SIZE_MAX / 4, "UTF-8 padding bound");
-            usize size = len * max_utf8_bytes_per_ucs2 + __excess_bytes_write_ucs2_raw_utf8_trailing;
+            static_assert(simd_cur(__excess_bytes_write_ucs2_raw_utf8_trailing) <= SIZE_MAX / 4, "UTF-8 padding bound");
+            usize size = len * max_utf8_bytes_per_ucs2 + simd_cur(__excess_bytes_write_ucs2_raw_utf8_trailing);
             new_buffer = pymem_malloc_wrapped(size);
             ret_if(!new_buffer);
             writer = cast(u8 *, new_buffer);
@@ -63,8 +59,8 @@ finline bool write_cache_impl(const void *src_voidp, int src_pykind, usize len, 
         }
         case 4: {
             static_assert(max_utf8_bytes_per_ucs4 <= 4, "UTF-8 expansion bound");
-            static_assert(__excess_bytes_write_ucs4_raw_utf8_trailing <= SIZE_MAX / 4, "UTF-8 padding bound");
-            usize size = len * max_utf8_bytes_per_ucs4 + __excess_bytes_write_ucs4_raw_utf8_trailing;
+            static_assert(simd_cur(__excess_bytes_write_ucs4_raw_utf8_trailing) <= SIZE_MAX / 4, "UTF-8 padding bound");
+            usize size = len * max_utf8_bytes_per_ucs4 + simd_cur(__excess_bytes_write_ucs4_raw_utf8_trailing);
             new_buffer = pymem_malloc_wrapped(size);
             ret_if(!new_buffer);
             writer = cast(u8 *, new_buffer);
@@ -185,8 +181,5 @@ finline u8 *b_buf_apd_nonascii_str_no_write_cache(u8 *writer, const void *src_vo
         return writer;
     }
 }
-
-#include "compile_context/s_out.inl.h"
-#undef _CompileVectorBits
 
 #endif // SSRJSON_ENCODE_NON_ASCII_H

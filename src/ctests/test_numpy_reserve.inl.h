@@ -20,19 +20,31 @@
  SOFTWARE.
  *============================================================================*/
 
-#include "compile_context/iw_in.inl.h"
-#include "encode/ndarray/reserve_cnt.inl.h"
+#ifdef SSRJSON_CLANGD_CHECKING
+#    ifndef CTX_I
+#        include "encode/ndarray/common.h"
+#        include "test.h"
+#        define CTX_I 0
+#        include "encode/ndarray/reserve_cnt.inl.h"
+#    endif
+#endif
 
-static usize test_get_ndarray_reserve_cnt_reference(int nd, ssize *shape, usize cur_nested_depth, NDATypes ndatype,
-                                                    bool is_in_obj) {
+#ifndef CTX_I
+#    error "CTX_I is not defined"
+#endif
+
+#include "ctx/enter.h"
+
+static usize i_fn(test_get_ndarray_reserve_cnt_reference)(int nd, ssize *shape, usize cur_nested_depth,
+                                                          NDATypes ndatype, bool is_in_obj) {
     if (nd == 1) {
-#if COMPILE_INDENT_LEVEL > 0
+#if CTX_I > 0
         usize length = shape[0];
         if (!length) { return 3; }
         // pre indent size (with '\n')
-        usize cnt = (cur_nested_depth * COMPILE_INDENT_LEVEL + 1) * (length + 1);
+        usize cnt = (cur_nested_depth * CTX_I + 1) * (length + 1);
         // elements
-        cnt += length * (get_elem_write_size(ndatype) + 1 + COMPILE_INDENT_LEVEL); // comma and extra indent
+        cnt += length * (get_elem_write_size(ndatype) + 1 + CTX_I); // comma and extra indent
         // brackets and last comma, also remove comma of last element
         cnt += 3 - 1;
         return cnt;
@@ -43,23 +55,23 @@ static usize test_get_ndarray_reserve_cnt_reference(int nd, ssize *shape, usize 
                1; // elements with comma, plus brackets and last comma, also remove comma of last element
 #endif
     } else {
-#if COMPILE_INDENT_LEVEL > 0
+#if CTX_I > 0
         usize length = shape[0];
         if (!length) { return 3; }
-        usize inner_cnt = test_get_ndarray_reserve_cnt_reference(
+        usize inner_cnt = i_fn(test_get_ndarray_reserve_cnt_reference)(
                 nd - 1, shape + 1, cur_nested_depth + 1, ndatype, is_in_obj);
         usize cnt = inner_cnt * length; // inner arrays with comma
         // each indent between two inner arrays
-        cnt += ((cur_nested_depth + 1) * COMPILE_INDENT_LEVEL + 1) * (length - 1);
+        cnt += ((cur_nested_depth + 1) * CTX_I + 1) * (length - 1);
         // first bracket, the '\n' and indent after it
-        cnt += ((cur_nested_depth + 1) * COMPILE_INDENT_LEVEL + 1) + 1;
+        cnt += ((cur_nested_depth + 1) * CTX_I + 1) + 1;
         // last bracket, last indent and comma, also remove comma of last inner array
-        cnt += (cur_nested_depth * COMPILE_INDENT_LEVEL + 1) + 2 - 1;
+        cnt += (cur_nested_depth * CTX_I + 1) + 2 - 1;
         return cnt;
 #else
         usize length = shape[0];
         if (!length) { return 3; }
-        usize inner_cnt = test_get_ndarray_reserve_cnt_reference(
+        usize inner_cnt = i_fn(test_get_ndarray_reserve_cnt_reference)(
                 nd - 1, shape + 1, cur_nested_depth + 1, ndatype, is_in_obj);
         usize cnt = inner_cnt * length; // inner arrays with comma
         // first bracket
@@ -79,7 +91,7 @@ static usize test_get_ndarray_reserve_cnt_reference(int nd, ssize *shape, usize 
 #endif
 #define TEST_NDARRAY_RESERVE_MAX_DIM_SIZE 16
 
-int test_ndarray_reserve_cnt(void) {
+int i_fn(test_ndarray_reserve_cnt)(void) {
     usize result;
     usize unit_sizes[] = {1, 2, 4};
     for (usize i = 0; i < count_of(unit_sizes); i++) {
@@ -121,21 +133,21 @@ int test_ndarray_reserve_cnt(void) {
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
     ssize huge[] = {SSR_SSIZE_MAX, SSR_SSIZE_MAX};
-    CHECK(!get_ndarray_reserve_cnt_internal(2, huge, 1, NDA_u64, false, &result));
+    CHECK(!i_fn(get_ndarray_reserve_cnt_internal)(2, huge, 1, NDA_u64, false, &result));
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
     huge[1] = 1;
-    CHECK(!get_ndarray_reserve_cnt_internal(2, huge, 1, NDA_u64, false, &result));
+    CHECK(!i_fn(get_ndarray_reserve_cnt_internal)(2, huge, 1, NDA_u64, false, &result));
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
-    CHECK(!get_1darray_reserve_cnt(1, SSR_SSIZE_MAX, NDA_u64, &result));
+    CHECK(!i_fn(get_1darray_reserve_cnt)(1, SSR_SSIZE_MAX, NDA_u64, &result));
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
     ssize deep_shape[MAX_NDARRAY_DIMENSION];
     for (int i = 0; i < MAX_NDARRAY_DIMENSION; i++) deep_shape[i] = 1;
-    CHECK(get_ndarray_reserve_cnt_internal(
+    CHECK(i_fn(get_ndarray_reserve_cnt_internal)(
             MAX_NDARRAY_DIMENSION, deep_shape, SSRJSON_ENCODE_MAX_RECURSION + 1, NDA_u64, false, &result));
-    CHECK(result == test_get_ndarray_reserve_cnt_reference(
+    CHECK(result == i_fn(test_get_ndarray_reserve_cnt_reference)(
                             MAX_NDARRAY_DIMENSION, deep_shape, SSRJSON_ENCODE_MAX_RECURSION + 1, NDA_u64, false));
     NDATypes all_types[] = {
             NDA_f64, NDA_f32, NDA_f16, NDA_i64, NDA_i32, NDA_i16, NDA_i8, NDA_u64, NDA_u32, NDA_u16, NDA_u8, NDA_bool};
@@ -151,13 +163,13 @@ int test_ndarray_reserve_cnt(void) {
         NDATypes ndatype = all_types[rand() % num_types];
         bool is_in_obj = rand() & 1;
 
-        usize expected = test_get_ndarray_reserve_cnt_reference(nd, shape, depth, ndatype, is_in_obj);
+        usize expected = i_fn(test_get_ndarray_reserve_cnt_reference)(nd, shape, depth, ndatype, is_in_obj);
         usize actual;
-        CHECK(get_ndarray_reserve_cnt_internal(nd, shape, depth, ndatype, is_in_obj, &actual));
+        CHECK(i_fn(get_ndarray_reserve_cnt_internal)(nd, shape, depth, ndatype, is_in_obj, &actual));
 
         if (expected != actual) {
-            printf("\n  FAIL: indent=%d nd=%d depth=%zu ndatype=%d is_in_obj=%d shape=[", COMPILE_INDENT_LEVEL, nd,
-                   depth, (int)ndatype, is_in_obj);
+            printf("\n  FAIL: indent=%d nd=%d depth=%zu ndatype=%d is_in_obj=%d shape=[", CTX_I, nd, depth,
+                   (int)ndatype, is_in_obj);
             for (int i = 0; i < nd; i++) {
                 if (i > 0) printf(",");
                 printf("%zd", shape[i]);
@@ -173,4 +185,4 @@ int test_ndarray_reserve_cnt(void) {
 #undef TEST_NDARRAY_RESERVE_MAX_ND
 #undef TEST_NDARRAY_RESERVE_MAX_DIM_SIZE
 
-#include "compile_context/iw_out.inl.h"
+#include "ctx/leave.h"

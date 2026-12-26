@@ -24,39 +24,45 @@
 #define SSRJSON_DECODE_STR_DECODE_STR_COPY_H
 
 #include "str_loop.h"
-//
-#include "simd/compile_feature_check.h"
 
-#define COMPILE_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_BITS SIMD_BITS
+
+#define CTX_U 1
+#define CTX_R 1
+#define CTX_W 1
 #include "str_copy.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_W 2
 #include "str_copy.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_W 4
 #include "str_copy.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_U 2
+#define CTX_R 2
+#define CTX_W 2
 #include "str_copy.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_W 4
 #include "str_copy.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_U 4
+#define CTX_R 4
+#define CTX_W 4
 #include "str_copy.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#undef _CompileVectorBits
+#undef CTX_BITS
 
 #endif // SSRJSON_DECODE_STR_DECODE_STR_COPY_H

@@ -115,8 +115,8 @@ DECLARE_TEST(test_long_cvt)
 DECLARE_TEST(test_utf8_shuffle_index_bound)
 
 /* ndarray reserve count tests (not SIMD-dependent, per indent level) */
-int test_ndarray_reserve_cnt_indent0(void);
-int test_ndarray_reserve_cnt_indent2(void);
-int test_ndarray_reserve_cnt_indent4(void);
+int test_ndarray_reserve_cnt_i0(void);
+int test_ndarray_reserve_cnt_i2(void);
+int test_ndarray_reserve_cnt_i4(void);
 
 #endif // SSRJSON_CTESTS_TEST_H

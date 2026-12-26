@@ -262,7 +262,7 @@ template, and `#undef` them after inclusion:
 
 | Macro | Valid Values | Meaning |
 |---|---|---|
-| `CTX_BITS` | `128`, `256`, `512` (or `SIMD_BITS` on non-scalar) | SIMD register width in bits |
+| `CTX_BITS` | `0` (scalar), `128`, `256`, `512` (or `SIMD_BITS`) | SIMD register width in bits (`0` = scalar) |
 | `CTX_R` | `1`, `2`, `4` | Source element byte width (`src_t` = `u8`/`u16`/`u32`) |
 | `CTX_W` | `1`, `2`, `4` | Destination element byte width (`dst_t` = `u8`/`u16`/`u32`) |
 | `CTX_I` | `0`, `2`, `4` | Indentation width (`i0`/`i2`/`i4`) |
@@ -279,19 +279,20 @@ template, and `#undef` them after inclusion:
      `#define`s or `#undef`s input axis macros inside the template body.
    - Opens context with `#include "ctx/enter.h"` (plus `#include "ctx/simd_enter.h"`
      inside SIMD kernels that use short vector op aliases).
-   - Closes context at EOF with `#include "ctx/leave.h"` (and `simd_leave.h` if
-     opened), which unconditionally `#undef`s every derived macro.
+   - Closes context at EOF with `#include "ctx/leave.h"`, which unconditionally
+     `#undef`s every derived macro (and automatically closes `ctx/simd_enter.h`
+     when active).
 3. **Regular `.c`/`.h` files never open `ctx/` scopes:** to call a width-suffixed
    SIMD helper using the current TU's ISA width, use `simd_cur(fn)` directly.
 
 ### 6.3 Symbol Mangling (Hybrid Policy)
 
-- **Suffix order is globally fixed:** `<r>_<w>_<u>_<i>_<bits>` (omitting unused
+- **Suffix order is globally fixed:** `<r>_<u>_<w>_<i>_<bits>` (omitting unused
   axes). For example: `enc_ucs_put_key_u8_u16_i2`, `enc_ucs_write_indent_u16_i4`.
 - **Business/algorithm functions use explicit mangling macros** provided by
-  `ctx/enter.h` (`s_fn`, `r_fn`, `w_fn`, `i_fn`, `u_fn`, `rw_fn`, `sr_fn`,
-  `srw_fn`, `iw_fn`, `iu_fn`, `irw_fn`, `uw_fn`). Never maintain a central list
-  of `#define my_func make_name(my_func)` aliases for domain functions.
+  `ctx/enter.h` (`s_fn`, `r_fn`, `w_fn`, `i_fn`, `u_fn`, `rw_fn`, `uw_fn`,
+  `sr_fn`, `su_fn`, `srw_fn`, `iw_fn`, `iu_fn`, `irw_fn`). Never maintain a
+  central list of `#define my_func make_name(my_func)` aliases for domain functions.
 - **High-frequency SIMD primitives** (`vec_a`, `vec_u`, `vec2_a`, `vec4_a`,
   `broadcast`, `cmpeq`, `testz`, `cvt_to_dst`, `get_escape_anymask`, etc.) are
   aliased via `ctx/simd_enter.h` / `ctx/simd_leave.h` to keep tight vector loops

@@ -21,15 +21,15 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_READ_UCS_LEVEL
-#        define COMPILE_READ_UCS_LEVEL 1
+#    ifndef CTX_R
+#        define CTX_R 1
 #    endif
 #endif
 
-#include "compile_context/r_in.inl.h"
+#include "ctx/enter.h"
 
-finline bool cmpeq_2chars(const src_t *src, const src_t *_template, const src_t *end) {
+finline bool r_fn(cmpeq_2chars)(const src_t *src, const src_t *_template, const src_t *end) {
     return src + 2 <= end && 0 == memcmp(src, _template, 2 * sizeof(src_t));
 }
 
-#include "compile_context/r_out.inl.h"
+#include "ctx/leave.h"

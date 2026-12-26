@@ -23,17 +23,17 @@
 #include "encode/ndarray/common.h"
 #include "test.h"
 
-#define COMPILE_WRITE_UCS_LEVEL 1
-#define COMPILE_INDENT_LEVEL 0
+#define CTX_I 0
+#include "encode/ndarray/reserve_cnt.inl.h"
 #include "test_numpy_reserve.inl.h"
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 2
+#define CTX_I 2
+#include "encode/ndarray/reserve_cnt.inl.h"
 #include "test_numpy_reserve.inl.h"
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 4
+#define CTX_I 4
+#include "encode/ndarray/reserve_cnt.inl.h"
 #include "test_numpy_reserve.inl.h"
-#undef COMPILE_INDENT_LEVEL
-
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_I

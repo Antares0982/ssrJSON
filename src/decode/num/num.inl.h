@@ -21,27 +21,27 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_READ_UCS_LEVEL
+#    ifndef CTX_R
 #        include "bigint.h"
 #        include "decode/ucs/tools.h"
 #        include "float_utils.h"
-#        define COMPILE_READ_UCS_LEVEL 1
+#        define CTX_R 1
 #    endif
 #endif
 
-#include "compile_context/r_in.inl.h"
+#include "ctx/enter.h"
 
-finline bool digi_is_digit(src_t d) { return d <= U8MAX && _digi_is_digit((u8)d); }
+finline bool r_fn(digi_is_digit)(src_t d) { return d <= U8MAX && _digi_is_digit((u8)d); }
 
-finline bool digi_is_digit_or_fp(src_t d) { return d <= U8MAX && _digi_is_digit_or_fp((u8)d); }
+finline bool r_fn(digi_is_digit_or_fp)(src_t d) { return d <= U8MAX && _digi_is_digit_or_fp((u8)d); }
 
-finline bool digi_is_exp(src_t d) { return d <= U8MAX && _digi_is_exp((u8)d); }
+finline bool r_fn(digi_is_exp)(src_t d) { return d <= U8MAX && _digi_is_exp((u8)d); }
 
-finline bool digi_is_sign(src_t d) { return d <= U8MAX && _digi_is_sign((u8)d); }
+finline bool r_fn(digi_is_sign)(src_t d) { return d <= U8MAX && _digi_is_sign((u8)d); }
 
-finline bool digi_is_fp(src_t d) { return d <= U8MAX && _digi_is_fp((u8)d); }
+finline bool r_fn(digi_is_fp)(src_t d) { return d <= U8MAX && _digi_is_fp((u8)d); }
 
-#define DIGI_IS_NONZERO make_r_name(digi_is_nonzero)
+#define DIGI_IS_NONZERO r_fn(digi_is_nonzero)
 
 ////////////////
 finline bool DIGI_IS_NONZERO(src_t d) { return d <= U8MAX && _digi_is_nonzero((u8)d); }
@@ -58,7 +58,7 @@ finline bool DIGI_IS_NONZERO(src_t d) { return d <= U8MAX && _digi_is_nonzero((u
     number is infinite, the return value is based on flag.
  3. This function (with inline attribute) may generate a lot of instructions.
  */
-simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end) {
+simd_noinline PyObject *r_fn(loads_number)(const src_t **ptr, const src_t *buffer_end) {
 #define return_err(_end, _msg)                                                  \
     do {                                                                        \
         PyErr_Format(JsonDecodeError, "%s, at position %zu", _msg, _end - hdr); \
@@ -125,7 +125,7 @@ simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end)
     /* begin with a leading zero or non-digit */
     if (unlikely(!DIGI_IS_NONZERO(*cur))) { /* 0 or non-digit char */
         if (unlikely(*cur != '0')) {        /* non-digit char */
-            PyObject *number_obj = loads_inf_or_nan(sign, &cur, buffer_end);
+            PyObject *number_obj = r_fn(loads_inf_or_nan)(sign, &cur, buffer_end);
             if (likely(number_obj)) {
                 *end = cur;
                 return number_obj;
@@ -134,23 +134,23 @@ simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end)
             return NULL;
         }
         /* begin with 0 */
-        if (likely(!digi_is_digit_or_fp(*++cur))) return_0();
+        if (likely(!r_fn(digi_is_digit_or_fp)(*++cur))) return_0();
         if (likely(*cur == '.')) {
             dot_pos = cur++;
-            if (unlikely(!digi_is_digit(*cur))) { return_err(cur, "no digit after decimal point"); }
+            if (unlikely(!r_fn(digi_is_digit)(*cur))) { return_err(cur, "no digit after decimal point"); }
             while (unlikely(*cur == '0')) cur++;
-            if (likely(digi_is_digit(*cur))) {
+            if (likely(r_fn(digi_is_digit)(*cur))) {
                 /* first non-zero digit after decimal point */
                 sig = (u64)(*cur - '0'); /* read first digit */
                 cur--;
                 goto digi_frac_1; /* continue read fraction part */
             }
         }
-        if (unlikely(digi_is_digit(*cur))) { return_err(cur - 1, "number with leading zero is not allowed"); }
-        if (unlikely(digi_is_exp(*cur))) { /* 0 with any exponent is still 0 */
-            cur += (usize)1 + digi_is_sign(cur[1]);
-            if (unlikely(!digi_is_digit(*cur))) { return_err(cur, "no digit after exponent sign"); }
-            while (digi_is_digit(*++cur));
+        if (unlikely(r_fn(digi_is_digit)(*cur))) { return_err(cur - 1, "number with leading zero is not allowed"); }
+        if (unlikely(r_fn(digi_is_exp)(*cur))) { /* 0 with any exponent is still 0 */
+            cur += (usize)1 + r_fn(digi_is_sign)(cur[1]);
+            if (unlikely(!r_fn(digi_is_digit)(*cur))) { return_err(cur, "no digit after exponent sign"); }
+            while (r_fn(digi_is_digit)(*++cur));
         }
         return_f64_bin(0);
     }
@@ -175,7 +175,7 @@ simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end)
 
 
             cur += 19; /* skip continuous 19 digits */
-    if (!digi_is_digit_or_fp(*cur)) {
+    if (!r_fn(digi_is_digit_or_fp)(*cur)) {
         /* this number is an integer consisting of 19 digits */
         if (sign && (sig > ((u64)1 << 63))) { /* overflow */
             return_f64(normalized_u64_to_f64(sig));
@@ -186,15 +186,15 @@ simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end)
 
 
     /* process first non-digit character */
-#define expr_sepr(i)                                   \
-    digi_sepr_##i : if (likely(!digi_is_fp(cur[i]))) { \
-        cur += i;                                      \
-        return_i64(sig);                               \
-    }                                                  \
-    dot_pos = cur + i;                                 \
-    if (likely(cur[i] == '.')) goto digi_frac_##i;     \
-    cur += i;                                          \
-    sig_end = cur;                                     \
+#define expr_sepr(i)                                         \
+    digi_sepr_##i : if (likely(!r_fn(digi_is_fp)(cur[i]))) { \
+        cur += i;                                            \
+        return_i64(sig);                                     \
+    }                                                        \
+    dot_pos = cur + i;                                       \
+    if (likely(cur[i] == '.')) goto digi_frac_##i;           \
+    cur += i;                                                \
+    sig_end = cur;                                           \
     goto digi_exp_more;
     repeat_incr_in_1_18(expr_sepr)
 #undef expr_sepr
@@ -207,9 +207,9 @@ simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end)
             repeat_incr_in_1_18(expr_frac)
 #undef expr_frac
 
-                    cur += 20;                    /* skip 19 digits and 1 decimal point */
-    if (!digi_is_digit(*cur)) goto digi_frac_end; /* fraction part end */
-    goto digi_frac_more;                          /* read more digits in fraction part */
+                    cur += 20;                          /* skip 19 digits and 1 decimal point */
+    if (!r_fn(digi_is_digit)(*cur)) goto digi_frac_end; /* fraction part end */
+    goto digi_frac_more;                                /* read more digits in fraction part */
 
 
     /* significant part end */
@@ -221,8 +221,8 @@ simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end)
 
 
             /* read more digits in integral part */
-            digi_intg_more : if (digi_is_digit(*cur)) {
-        if (!digi_is_digit_or_fp(cur[1])) {
+            digi_intg_more : if (r_fn(digi_is_digit)(*cur)) {
+        if (!r_fn(digi_is_digit_or_fp)(cur[1])) {
             /* this number is an integer consisting of 20 digits */
             num = (u64)(*cur - '0');
             if ((sig < (U64_MAX / 10)) || (sig == (U64_MAX / 10) && num <= (U64_MAX % 10))) {
@@ -235,14 +235,14 @@ simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end)
         }
     }
 
-    if (digi_is_exp(*cur)) {
+    if (r_fn(digi_is_exp)(*cur)) {
         dot_pos = cur;
         goto digi_exp_more;
     }
 
     if (*cur == '.') {
         dot_pos = cur++;
-        if (!digi_is_digit(*cur)) { return_err(cur, "no digit after decimal point"); }
+        if (!r_fn(digi_is_digit)(*cur)) { return_err(cur, "no digit after decimal point"); }
     }
 
 
@@ -250,12 +250,12 @@ simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end)
 digi_frac_more:
     sig_cut = cur;        /* too large to fit in u64, excess digits need to be cut */
     sig += (*cur >= '5'); /* round */
-    while (digi_is_digit(*++cur));
+    while (r_fn(digi_is_digit)(*++cur));
     if (!dot_pos) {
         dot_pos = cur;
         if (*cur == '.') {
-            if (!digi_is_digit(*++cur)) { return_err(cur, "no digit after decimal point"); }
-            while (digi_is_digit(*cur)) cur++;
+            if (!r_fn(digi_is_digit)(*++cur)) { return_err(cur, "no digit after decimal point"); }
+            while (r_fn(digi_is_digit)(*cur)) cur++;
         }
     }
     exp_sig = (i64)(dot_pos - sig_cut);
@@ -270,7 +270,7 @@ digi_frac_more:
         sig_end = cur;
     }
 
-    if (digi_is_exp(*cur)) goto digi_exp_more;
+    if (r_fn(digi_is_exp)(*cur)) goto digi_exp_more;
     goto digi_exp_finish;
 
 
@@ -279,7 +279,7 @@ digi_frac_end:
     if (unlikely(dot_pos + 1 == cur)) { return_err(cur, "no digit after decimal point"); }
     sig_end = cur;
     exp_sig = -(i64)((u64)(cur - dot_pos) - 1);
-    if (likely(!digi_is_exp(*cur))) {
+    if (likely(!r_fn(digi_is_exp)(*cur))) {
         if (unlikely(exp_sig < F64_MIN_DEC_EXP - 19)) { return_f64_bin(0); /* underflow */ }
         exp = (i32)exp_sig;
         goto digi_finish;
@@ -291,13 +291,13 @@ digi_frac_end:
     /* read exponent part */
 digi_exp_more:
     exp_sign = (*++cur == '-');
-    cur += digi_is_sign(*cur);
-    if (unlikely(!digi_is_digit(*cur))) { return_err(cur, "no digit after exponent sign"); }
+    cur += r_fn(digi_is_sign)(*cur);
+    if (unlikely(!r_fn(digi_is_digit)(*cur))) { return_err(cur, "no digit after exponent sign"); }
     while (*cur == '0') cur++;
 
     /* read exponent literal */
     tmp = cur;
-    while (digi_is_digit(*cur)) { exp_lit = (i64)((u64)(*cur++ - '0') + (u64)exp_lit * 10); }
+    while (r_fn(digi_is_digit)(*cur)) { exp_lit = (i64)((u64)(*cur++ - '0') + (u64)exp_lit * 10); }
     if (unlikely(cur - tmp >= U64_SAFE_DIG)) {
         if (exp_sign) {
             return_f64_bin(0); /* underflow */
@@ -581,7 +581,7 @@ digi_finish:
         fp_upper.sig += 1; /* add half ulp */
 
         /* compare with bigint */
-        bigint_set_buf_noinline(&big_full, sig, &exp, sig_cut, sig_end, dot_pos);
+        r_fn(bigint_set_buf_noinline)(&big_full, sig, &exp, sig_cut, sig_end, dot_pos);
         bigint_set_u64(&big_comp, fp_upper.sig);
         if (exp >= 0) {
             bigint_mul_pow10(&big_full, +exp);
@@ -626,4 +626,4 @@ digi_finish:
 #undef digi_is_digit
 #undef loads_number
 //
-#include "compile_context/r_out.inl.h"
+#include "ctx/leave.h"

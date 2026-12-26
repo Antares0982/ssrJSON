@@ -23,10 +23,6 @@
 #ifndef SSRJSON_DECODE_STR_CACHE_KEY_H
 #define SSRJSON_DECODE_STR_CACHE_KEY_H
 #include "simd/cvt_long.h"
-//
-#include "simd/compile_feature_check.h"
-//
-#include "compile_context/s_in.inl.h"
 
 finline void get_cache_key_hash_and_size_ucs1(const void **hash_string_ptr_addr, usize *hash_string_u8size_addr,
                                               const u8 *src, usize count, usize tpsize, bool need_size_cvt,
@@ -42,7 +38,7 @@ finline void get_cache_key_hash_and_size_ucs2(const void **hash_string_ptr_addr,
     // complicated case when ucs level > 1
     if (need_size_cvt) {
 #if SSRJSON_SCALAR
-        make_s_name(long_cvt_u16_u8)(temp_buffer, src, count);
+        simd_cur(long_cvt_u16_u8)(temp_buffer, src, count);
 #else
         // do convert
         {
@@ -79,9 +75,9 @@ finline void get_cache_key_hash_and_size_ucs4(const void **hash_string_ptr_addr,
     // complicated case when ucs level > 1
     if (need_size_cvt) {
 #if SSRJSON_SCALAR
-        if (tpsize == 2) make_s_name(long_cvt_u32_u16)(temp_buffer, src, count);
+        if (tpsize == 2) simd_cur(long_cvt_u32_u16)(temp_buffer, src, count);
         else
-            make_s_name(long_cvt_u32_u8)(temp_buffer, src, count);
+            simd_cur(long_cvt_u32_u8)(temp_buffer, src, count);
 #else
         // do inplace zip
         if (tpsize == 2) {
@@ -125,8 +121,5 @@ finline void get_cache_key_hash_and_size_ucs4(const void **hash_string_ptr_addr,
         *hash_string_u8size_addr = count * 4;
     }
 }
-
-#include "compile_context/s_out.inl.h"
-#undef _CompileVectorBits
 
 #endif // SSRJSON_DECODE_STR_CACHE_KEY_H

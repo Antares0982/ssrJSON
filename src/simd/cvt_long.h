@@ -26,57 +26,57 @@
 #include "impl.h"
 
 #if SSRJSON_SCALAR
-#    define COMPILE_READ_UCS_LEVEL 1
-#    define COMPILE_WRITE_UCS_LEVEL 2
+#    define CTX_BITS 0
+#    define CTX_R 1
+#    define CTX_W 2
 #    include "simd/scalar/cvt.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 1
-#    define COMPILE_WRITE_UCS_LEVEL 4
+#    undef CTX_W
+#    undef CTX_R
+#    define CTX_R 1
+#    define CTX_W 4
 #    include "simd/scalar/cvt.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 2
-#    define COMPILE_WRITE_UCS_LEVEL 1
+#    undef CTX_W
+#    undef CTX_R
+#    define CTX_R 2
+#    define CTX_W 1
 #    include "simd/scalar/cvt.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 2
-#    define COMPILE_WRITE_UCS_LEVEL 4
+#    undef CTX_W
+#    undef CTX_R
+#    define CTX_R 2
+#    define CTX_W 4
 #    include "simd/scalar/cvt.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 4
-#    define COMPILE_WRITE_UCS_LEVEL 1
+#    undef CTX_W
+#    undef CTX_R
+#    define CTX_R 4
+#    define CTX_W 1
 #    include "simd/scalar/cvt.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 4
-#    define COMPILE_WRITE_UCS_LEVEL 2
+#    undef CTX_W
+#    undef CTX_R
+#    define CTX_R 4
+#    define CTX_W 2
 #    include "simd/scalar/cvt.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
+#    undef CTX_W
+#    undef CTX_R
+#    undef CTX_BITS
 
 #else
-#    include "compile_feature_check.h"
 #    include "cvt_part.h"
 #    include "cvt_part_back.h"
-#    undef _CompileVectorBits
 
-#    define _CompileVectorBits 128
+#    define CTX_BITS 128
 #    include "cvt_long_width.inl.h"
-#    undef _CompileVectorBits
+#    undef CTX_BITS
 
 #    ifdef SSRJSON_SIMD_AVX2_CVT_H
-#        define _CompileVectorBits 256
+#        define CTX_BITS 256
 #        include "cvt_long_width.inl.h"
-#        undef _CompileVectorBits
+#        undef CTX_BITS
 #    endif
 
 #    ifdef SSRJSON_SIMD_AVX512VLDQBW_CVT_H
-#        define _CompileVectorBits 512
+#        define CTX_BITS 512
 #        include "cvt_long_width.inl.h"
-#        undef _CompileVectorBits
+#        undef CTX_BITS
 #    endif
 
 #endif

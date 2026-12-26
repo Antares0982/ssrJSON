@@ -21,17 +21,27 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_READ_UCS_LEVEL
+#    ifndef CTX_R
 #        include "common.h"
 #        include "simd/detect.h"
 #        include "simd/mask_table.h"
 #        include "simd/vec.h"
-#        define COMPILE_READ_UCS_LEVEL 1
+#        define CTX_R 1
+#    endif
+#    ifndef CTX_BITS
+#        define CTX_BITS 512
 #    endif
 #endif
 
-#define _CompileVectorBits 512
-#include "compile_context/sr_in.inl.h"
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
+
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 /* High mask functions for AVX512 are not used. */
 
@@ -78,12 +88,12 @@ finline usize escape_bitmask_to_done_count_track_max(avx512_bitmask_t bitmask, v
 
 finline usize joined4_escape_bitmask_to_done_count(avx512_bitmask_t bitmask1, avx512_bitmask_t bitmask2,
                                                    avx512_bitmask_t bitmask3, avx512_bitmask_t bitmask4) {
-#if COMPILE_READ_UCS_LEVEL == 1
+#if CTX_R == 1
 #    define TZBITS u64_tz_bits
 #else
 #    define TZBITS u32_tz_bits
 #endif
-#define TOTALBITCOUNT (64 / COMPILE_READ_UCS_LEVEL)
+#define TOTALBITCOUNT (64 / CTX_R)
     assert(bitmask1 | bitmask2 | bitmask3 | bitmask4);
     if (bitmask1) return TOTALBITCOUNT * 0 + TZBITS(bitmask1);
     if (bitmask2) return TOTALBITCOUNT * 1 + TZBITS(bitmask2);
@@ -96,12 +106,12 @@ finline usize joined4_escape_bitmask_to_done_count(avx512_bitmask_t bitmask1, av
 finline usize joined4_escape_bitmask_to_done_count_track_max(avx512_bitmask_t bitmask1, avx512_bitmask_t bitmask2,
                                                              avx512_bitmask_t bitmask3, avx512_bitmask_t bitmask4,
                                                              vec_a *max_vec, vec4_a src_vecs) {
-#if COMPILE_READ_UCS_LEVEL == 1
+#if CTX_R == 1
 #    define TZBITS u64_tz_bits
 #else
 #    define TZBITS u32_tz_bits
 #endif
-#define TOTALBITCOUNT (64 / COMPILE_READ_UCS_LEVEL)
+#define TOTALBITCOUNT (64 / CTX_R)
     assert(bitmask1 | bitmask2 | bitmask3 | bitmask4);
     if (bitmask1) {
         usize cnt = TZBITS(bitmask1);
@@ -131,5 +141,4 @@ finline usize joined4_escape_bitmask_to_done_count_track_max(avx512_bitmask_t bi
 #undef TZBITS
 }
 
-#include "compile_context/sr_out.inl.h"
-#undef _CompileVectorBits
+#include "ctx/leave.h"

@@ -21,10 +21,20 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_READ_UCS_LEVEL
+#    ifndef CTX_R
 #        include "simd/vec.h"
-#        define COMPILE_READ_UCS_LEVEL 1
+#        define CTX_R 1
 #    endif
+#    ifndef CTX_BITS
+#        define CTX_BITS 256
+#    endif
+#endif
+
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
 #endif
 //
 #include "common.h"
@@ -33,8 +43,8 @@
 finline const void *read_tail_mask_table_8(ssize row);
 finline const void *read_head_mask_table_8(ssize row);
 
-#define _CompileVectorBits 256
-#include "compile_context/sr_in.inl.h"
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 finline vec_a get_high_mask(usize count) {
     const vec_a *mask_ptr = read_tail_mask_table_8(32 - count * sizeof(src_t));
@@ -79,13 +89,9 @@ finline u32 escape_mask_to_bitmask(vec_a mask) {
     return bitmask;
 }
 
-finline usize escape_mask_to_done_count(vec_a mask) {
-    return u32_tz_bits(escape_mask_to_bitmask(mask)) / COMPILE_READ_UCS_LEVEL;
-}
+finline usize escape_mask_to_done_count(vec_a mask) { return u32_tz_bits(escape_mask_to_bitmask(mask)) / CTX_R; }
 
-finline usize escape_mask_to_done_count_no_eq0(vec_a mask) {
-    return u32_tz_bits(get_bitmask_from_u8(mask)) / COMPILE_READ_UCS_LEVEL;
-}
+finline usize escape_mask_to_done_count_no_eq0(vec_a mask) { return u32_tz_bits(get_bitmask_from_u8(mask)) / CTX_R; }
 
 finline usize escape_mask_to_done_count_track_max(vec_a mask, vec_a *max_vec, vec_a src_vec) {
     usize ret = escape_mask_to_done_count(mask);
@@ -104,8 +110,8 @@ finline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, vec_a 
     bitmask[0] = bitmask1 | (bitmask2 << 32);
     bitmask[1] = bitmask3 | (bitmask4 << 32);
     assert(bitmask[0] | bitmask[1]);
-    if (bitmask[0]) return u64_tz_bits(bitmask[0]) / COMPILE_READ_UCS_LEVEL;
-    return 64 / COMPILE_READ_UCS_LEVEL + u64_tz_bits(bitmask[1]) / COMPILE_READ_UCS_LEVEL;
+    if (bitmask[0]) return u64_tz_bits(bitmask[0]) / CTX_R;
+    return 64 / CTX_R + u64_tz_bits(bitmask[1]) / CTX_R;
 }
 
 finline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4,
@@ -118,34 +124,33 @@ finline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mas
     bitmask3 = escape_mask_to_bitmask(mask3);
     bitmask4 = escape_mask_to_bitmask(mask4);
     if (bitmask1) {
-        cnt = u32_tz_bits(bitmask1) / COMPILE_READ_UCS_LEVEL;
+        cnt = u32_tz_bits(bitmask1) / CTX_R;
         vec_a part1 = low_mask(src_vecs.x[0], cnt);
         *max_vec = unsigned_max(part1, *max_vec);
-        return cnt + 0 * bitsize / COMPILE_READ_UCS_LEVEL;
+        return cnt + 0 * bitsize / CTX_R;
     }
     *max_vec = unsigned_max(src_vecs.x[0], *max_vec);
     if (bitmask2) {
-        cnt = u32_tz_bits(bitmask2) / COMPILE_READ_UCS_LEVEL;
+        cnt = u32_tz_bits(bitmask2) / CTX_R;
         vec_a part2 = low_mask(src_vecs.x[1], cnt);
         *max_vec = unsigned_max(part2, *max_vec);
-        return cnt + 1 * bitsize / COMPILE_READ_UCS_LEVEL;
+        return cnt + 1 * bitsize / CTX_R;
     }
     *max_vec = unsigned_max(src_vecs.x[1], *max_vec);
     if (bitmask3) {
-        cnt = u32_tz_bits(bitmask3) / COMPILE_READ_UCS_LEVEL;
+        cnt = u32_tz_bits(bitmask3) / CTX_R;
         vec_a part3 = low_mask(src_vecs.x[2], cnt);
         *max_vec = unsigned_max(part3, *max_vec);
-        return cnt + 2 * bitsize / COMPILE_READ_UCS_LEVEL;
+        return cnt + 2 * bitsize / CTX_R;
     }
     *max_vec = unsigned_max(src_vecs.x[2], *max_vec);
     {
         assert(bitmask4);
-        cnt = u32_tz_bits(bitmask4) / COMPILE_READ_UCS_LEVEL;
+        cnt = u32_tz_bits(bitmask4) / CTX_R;
         vec_a part4 = low_mask(src_vecs.x[3], cnt);
         *max_vec = unsigned_max(part4, *max_vec);
-        return cnt + 3 * bitsize / COMPILE_READ_UCS_LEVEL;
+        return cnt + 3 * bitsize / CTX_R;
     }
 }
 
-#include "compile_context/sr_out.inl.h"
-#undef _CompileVectorBits
+#include "ctx/leave.h"

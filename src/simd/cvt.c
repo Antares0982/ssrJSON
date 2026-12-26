@@ -22,61 +22,54 @@
 
 #include "cvt.h"
 #include "cvt_long.h"
-//
-#include "compile_feature_check.h"
-//
-#include "compile_context/s_in.inl.h"
 
 ssr_export void simd_sym(ssrjson_cvt_back_u8_u16)(u16 *write_start, const u8 *read_start, usize _len) {
     usize len = _len;
     const u8 *read_end = read_start + len;
     u16 *write_end = write_start + len;
-    make_s_name(long_back_cvt_u8_u16)(write_end, read_end, len);
+    simd_cur(long_back_cvt_u8_u16)(write_end, read_end, len);
 }
 
 ssr_export void simd_sym(ssrjson_cvt_back_u8_u32)(u32 *write_start, const u8 *read_start, usize _len) {
     usize len = _len;
     const u8 *read_end = read_start + len;
     u32 *write_end = write_start + len;
-    make_s_name(long_back_cvt_u8_u32)(write_end, read_end, len);
+    simd_cur(long_back_cvt_u8_u32)(write_end, read_end, len);
 }
 
 ssr_export void simd_sym(ssrjson_cvt_back_u16_u32)(u32 *write_start, const u16 *read_start, usize _len) {
     usize len = _len;
     const u16 *read_end = read_start + len;
     u32 *write_end = write_start + len;
-    make_s_name(long_back_cvt_u16_u32)(write_end, read_end, len);
+    simd_cur(long_back_cvt_u16_u32)(write_end, read_end, len);
 }
 
 ssr_export void simd_sym(ssrjson_cvt_u8_u16)(u16 *restrict write_start, const u8 *restrict read_start, usize _len) {
     usize len = _len;
-    make_s_name(long_cvt_u8_u16)(write_start, read_start, len);
+    simd_cur(long_cvt_u8_u16)(write_start, read_start, len);
 }
 
 ssr_export void simd_sym(ssrjson_cvt_u8_u32)(u32 *restrict write_start, const u8 *restrict read_start, usize _len) {
     usize len = _len;
-    make_s_name(long_cvt_u8_u32)(write_start, read_start, len);
+    simd_cur(long_cvt_u8_u32)(write_start, read_start, len);
 }
 
 ssr_export void simd_sym(ssrjson_cvt_u16_u32)(u32 *restrict write_start, const u16 *restrict read_start, usize _len) {
     usize len = _len;
-    make_s_name(long_cvt_u16_u32)(write_start, read_start, len);
+    simd_cur(long_cvt_u16_u32)(write_start, read_start, len);
 }
 
 ssr_export void simd_sym(ssrjson_cvt_u32_u16)(u16 *restrict write_start, const u32 *restrict read_start, usize _len) {
     usize len = _len;
-    make_s_name(long_cvt_u32_u16)(write_start, read_start, len);
+    simd_cur(long_cvt_u32_u16)(write_start, read_start, len);
 }
 
 ssr_export void simd_sym(ssrjson_cvt_u32_u8)(u8 *restrict write_start, const u32 *restrict read_start, usize _len) {
     usize len = _len;
-    make_s_name(long_cvt_u32_u8)(write_start, read_start, len);
+    simd_cur(long_cvt_u32_u8)(write_start, read_start, len);
 }
 
 ssr_export void simd_sym(ssrjson_cvt_u16_u8)(u8 *restrict write_start, const u16 *restrict read_start, usize _len) {
     usize len = _len;
-    make_s_name(long_cvt_u16_u8)(write_start, read_start, len);
+    simd_cur(long_cvt_u16_u8)(write_start, read_start, len);
 }
-
-#include "compile_context/s_out.inl.h"
-#undef _CompileVectorBits

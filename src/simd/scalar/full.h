@@ -23,50 +23,52 @@
 #ifndef SSRJSON_SCALAR_FULL_H
 #define SSRJSON_SCALAR_FULL_H
 
+#define CTX_BITS 0
 #if defined(COMPILE_CONTEXT_DECODE)
-#    define COMPILE_READ_UCS_LEVEL 1
+#    define CTX_R 1
 #    include "decode.inl.h"
 #    include "simd/decode_tools.inl.h"
-#    undef COMPILE_READ_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 2
+#    undef CTX_R
+#    define CTX_R 2
 #    include "decode.inl.h"
 #    include "simd/decode_tools.inl.h"
-#    undef COMPILE_READ_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 4
+#    undef CTX_R
+#    define CTX_R 4
 #    include "decode.inl.h"
 #    include "simd/decode_tools.inl.h"
-#    undef COMPILE_READ_UCS_LEVEL
+#    undef CTX_R
 #endif
 #if defined(COMPILE_CONTEXT_ENCODE)
-#    define COMPILE_READ_UCS_LEVEL 1
-#    define COMPILE_WRITE_UCS_LEVEL 1
+#    define CTX_R 1
+#    define CTX_W 1
 #    include "encode.inl.h"
-#    undef COMPILE_READ_UCS_LEVEL
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 1
-#    define COMPILE_WRITE_UCS_LEVEL 2
+#    undef CTX_R
+#    undef CTX_W
+#    define CTX_R 1
+#    define CTX_W 2
 #    include "encode.inl.h"
-#    undef COMPILE_READ_UCS_LEVEL
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 1
-#    define COMPILE_WRITE_UCS_LEVEL 4
+#    undef CTX_R
+#    undef CTX_W
+#    define CTX_R 1
+#    define CTX_W 4
 #    include "encode.inl.h"
-#    undef COMPILE_READ_UCS_LEVEL
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 2
-#    define COMPILE_WRITE_UCS_LEVEL 2
+#    undef CTX_R
+#    undef CTX_W
+#    define CTX_R 2
+#    define CTX_W 2
 #    include "encode.inl.h"
-#    undef COMPILE_READ_UCS_LEVEL
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 2
-#    define COMPILE_WRITE_UCS_LEVEL 4
+#    undef CTX_R
+#    undef CTX_W
+#    define CTX_R 2
+#    define CTX_W 4
 #    include "encode.inl.h"
-#    undef COMPILE_READ_UCS_LEVEL
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    define COMPILE_READ_UCS_LEVEL 4
-#    define COMPILE_WRITE_UCS_LEVEL 4
+#    undef CTX_R
+#    undef CTX_W
+#    define CTX_R 4
+#    define CTX_W 4
 #    include "encode.inl.h"
-#    undef COMPILE_READ_UCS_LEVEL
-#    undef COMPILE_WRITE_UCS_LEVEL
+#    undef CTX_R
+#    undef CTX_W
 #endif
+#undef CTX_BITS
 #endif

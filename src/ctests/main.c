@@ -192,9 +192,9 @@ bool run_c_tests(void) {
     RUN_TESTS(test_long_cvt);
     RUN_TESTS(test_utf8_shuffle_index_bound);
 
-    RUN_ONE_TEST(test_ndarray_reserve_cnt_indent0);
-    RUN_ONE_TEST(test_ndarray_reserve_cnt_indent2);
-    RUN_ONE_TEST(test_ndarray_reserve_cnt_indent4);
+    RUN_ONE_TEST(test_ndarray_reserve_cnt_i0);
+    RUN_ONE_TEST(test_ndarray_reserve_cnt_i2);
+    RUN_ONE_TEST(test_ndarray_reserve_cnt_i4);
 
     return show_test_counter(&counter);
 }

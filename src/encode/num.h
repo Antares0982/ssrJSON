@@ -26,25 +26,21 @@
 #include "shared.h"
 #include "simd/cvt_long.h"
 #include "simd/impl.h"
-//
-#include "simd/compile_feature_check.h"
-/* 
+/*
  * Some utility functions only related to *write*, like unicode buffer reserve, writing number
- * need macro: COMPILE_WRITE_UCS_LEVEL, value: 1, 2, or 4.
+ * need macro: CTX_W, value: 1, 2, or 4.
  */
 
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_W 1
 #include "num.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_W 2
 #include "num.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_W
 
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_W 4
 #include "num.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-
-#undef _CompileVectorBits
+#undef CTX_W
 
 #endif // ENCODE_UTILS_IMPL_WRAP_H

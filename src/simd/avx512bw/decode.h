@@ -26,16 +26,20 @@
 #include "common.h"
 #include "simd/sse2/decode.h"
 
-#define COMPILE_READ_UCS_LEVEL 1
-#include "decode.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#define CTX_BITS 512
 
-#define COMPILE_READ_UCS_LEVEL 2
+#define CTX_R 1
 #include "decode.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
+#define CTX_R 2
 #include "decode.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
+
+#define CTX_R 4
+#include "decode.inl.h"
+#undef CTX_R
+
+#undef CTX_BITS
 
 #endif // SSRJSON_SIMD_AVX512VLDQBW_DECODE_H

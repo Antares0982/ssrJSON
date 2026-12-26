@@ -30,10 +30,11 @@
 #include "common.h"
 #include "encode/utf8/shared.h"
 //
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 1
-#define _CompileVectorBits 128
-#include "compile_context/srw_in.inl.h"
+#define CTX_R 1
+#define CTX_W 1
+#define CTX_BITS 128
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 /* See AVX2 code for more details. */
 #define __readbefore_bytes_write_ucs1_trailing_128 (16)
@@ -114,9 +115,9 @@ restart:;
     return writer;
 }
 
-#include "compile_context/srw_out.inl.h"
-#undef _CompileVectorBits
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#include "ctx/leave.h"
+#undef CTX_BITS
+#undef CTX_W
+#undef CTX_R
 
 #endif // SSRJSON_SIMD_NEON_ENCODE_BYTES_UCS1_H

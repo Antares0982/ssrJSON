@@ -23,18 +23,28 @@
 #ifdef SSRJSON_CLANGD_CHECKING
 #    include "checker.h"
 #    include "common.h"
-#    ifndef COMPILE_READ_UCS_LEVEL
-#        define COMPILE_READ_UCS_LEVEL 1
+#    ifndef CTX_R
+#        define CTX_R 1
 #    endif
 #    ifndef SSRJSON_SIMD_SSE2_DECODE_H
 #        include "simd/decode_tools.inl.h"
 #    endif
+#    ifndef CTX_BITS
+#        define CTX_BITS 128
+#    endif
 #endif
 
-#define _CompileVectorBits 128
-#include "compile_context/sr_in.inl.h"
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
 
-finline void fast_skip_spaces(const src_t **cur_addr, const src_t *end) {
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
+
+finline void sr_fn(fast_skip_spaces)(const src_t **cur_addr, const src_t *end) {
     const vec_a template = broadcast(' ');
     const src_t *cur = *cur_addr;
     assert(*cur == ' ');
@@ -54,7 +64,7 @@ loop:;
         static const src_t two_spaces[2] = {' ', ' '};
         while (true)
             repeat_call_16({
-                if (cmpeq_2chars(cur, two_spaces, end)) cur += 2;
+                if (r_fn(cmpeq_2chars)(cur, two_spaces, end)) cur += 2;
                 else
                     break;
             }) if (*cur == ' ') cur++;
@@ -63,5 +73,4 @@ loop:;
     assert(*cur != ' ');
 }
 
-#include "compile_context/sr_out.inl.h"
-#undef _CompileVectorBits
+#include "ctx/leave.h"

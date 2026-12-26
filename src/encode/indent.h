@@ -24,59 +24,59 @@
 #define SSRJSON_ENCODE_INDENT_WRITER_H
 
 
-#define COMPILE_INDENT_LEVEL 0
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_I 0
+#define CTX_W 1
 #include "indent.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_W
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 0
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_I 0
+#define CTX_W 2
 #include "indent.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_W
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 0
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_I 0
+#define CTX_W 4
 #include "indent.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_W
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_I 2
+#define CTX_W 1
 #include "indent.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_W
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_I 2
+#define CTX_W 2
 #include "indent.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_W
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_I 2
+#define CTX_W 4
 #include "indent.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_W
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_I 4
+#define CTX_W 1
 #include "indent.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_W
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_I 4
+#define CTX_W 2
 #include "indent.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_W
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_I 4
+#define CTX_W 4
 #include "indent.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_W
+#undef CTX_I
 
 
 #endif // SSRJSON_ENCODE_INDENT_WRITER_H

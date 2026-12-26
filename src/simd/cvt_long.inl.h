@@ -26,60 +26,60 @@
 #        include "cvt_part.h"
 #        include "cvt_part_back.h"
 #    endif
-#    ifndef COMPILE_READ_UCS_LEVEL
-#        define COMPILE_READ_UCS_LEVEL 1
+#    ifndef CTX_R
+#        define CTX_R 1
 #    endif
-#    ifndef COMPILE_WRITE_UCS_LEVEL
-#        define COMPILE_WRITE_UCS_LEVEL 2
+#    ifndef CTX_W
+#        define CTX_W 2
 #    endif
-#    ifndef _CompileVectorBits
-#        define _CompileVectorBits 256
+#    ifndef CTX_BITS
+#        define CTX_BITS 256
 #    endif
 #endif
-#include "compile_context/srw_in.inl.h"
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
-finline void make_srw_name(__small_back_cvt)(dst_t **dst_addr, const src_t **src_addr, usize count,
-                                             ct_arg usize max_power2) {
+finline void srw_fn(__small_back_cvt)(dst_t **dst_addr, const src_t **src_addr, usize count, ct_arg usize max_power2) {
     assert((max_power2 & (max_power2 - 1)) == 0);
     assert(max_power2 > 0 && max_power2 <= 64 && count < max_power2);
-    if ((count & 1) && 1 < max_power2) make_rw_name(__partial_back_cvt_1)(dst_addr, src_addr);
-    if ((count & 2) && 2 < max_power2) make_rw_name(__partial_back_cvt_2)(dst_addr, src_addr);
-    if ((count & 4) && 4 < max_power2) make_rw_name(__partial_back_cvt_4)(dst_addr, src_addr);
-    if ((count & 8) && 8 < max_power2) make_rw_name(__partial_back_cvt_8)(dst_addr, src_addr);
-    if ((count & 16) && 16 < max_power2) make_rw_name(__partial_back_cvt_16)(dst_addr, src_addr);
-    if ((count & 32) && 32 < max_power2) make_rw_name(__partial_back_cvt_32)(dst_addr, src_addr);
+    if ((count & 1) && 1 < max_power2) rw_fn(__partial_back_cvt_1)(dst_addr, src_addr);
+    if ((count & 2) && 2 < max_power2) rw_fn(__partial_back_cvt_2)(dst_addr, src_addr);
+    if ((count & 4) && 4 < max_power2) rw_fn(__partial_back_cvt_4)(dst_addr, src_addr);
+    if ((count & 8) && 8 < max_power2) rw_fn(__partial_back_cvt_8)(dst_addr, src_addr);
+    if ((count & 16) && 16 < max_power2) rw_fn(__partial_back_cvt_16)(dst_addr, src_addr);
+    if ((count & 32) && 32 < max_power2) rw_fn(__partial_back_cvt_32)(dst_addr, src_addr);
 }
 
-finline void make_srw_name(__small_cvt)(dst_t *restrict *dst_addr, const src_t *restrict *src_addr, usize count,
-                                        ct_arg usize max_power2) {
+finline void srw_fn(__small_cvt)(dst_t *restrict *dst_addr, const src_t *restrict *src_addr, usize count,
+                                 ct_arg usize max_power2) {
     assert((max_power2 & (max_power2 - 1)) == 0);
     assert(max_power2 > 0 && max_power2 <= 64 && count < max_power2);
-    if ((count & 1) && 1 < max_power2) make_rw_name(__partial_cvt_1)(dst_addr, src_addr);
-    if ((count & 2) && 2 < max_power2) make_rw_name(__partial_cvt_2)(dst_addr, src_addr);
-    if ((count & 4) && 4 < max_power2) make_rw_name(__partial_cvt_4)(dst_addr, src_addr);
-    if ((count & 8) && 8 < max_power2) make_rw_name(__partial_cvt_8)(dst_addr, src_addr);
-    if ((count & 16) && 16 < max_power2) make_rw_name(__partial_cvt_16)(dst_addr, src_addr);
-    if ((count & 32) && 32 < max_power2) make_rw_name(__partial_cvt_32)(dst_addr, src_addr);
+    if ((count & 1) && 1 < max_power2) rw_fn(__partial_cvt_1)(dst_addr, src_addr);
+    if ((count & 2) && 2 < max_power2) rw_fn(__partial_cvt_2)(dst_addr, src_addr);
+    if ((count & 4) && 4 < max_power2) rw_fn(__partial_cvt_4)(dst_addr, src_addr);
+    if ((count & 8) && 8 < max_power2) rw_fn(__partial_cvt_8)(dst_addr, src_addr);
+    if ((count & 16) && 16 < max_power2) rw_fn(__partial_cvt_16)(dst_addr, src_addr);
+    if ((count & 32) && 32 < max_power2) rw_fn(__partial_cvt_32)(dst_addr, src_addr);
 }
 
-#if COMPILE_WRITE_UCS_LEVEL > COMPILE_READ_UCS_LEVEL
+#if CTX_W > CTX_R
 /* dst and src may overlap. */
-finline void long_back_cvt(dst_t *dst, const src_t *src, usize count) {
+finline void srw_fn(long_back_cvt)(dst_t *dst, const src_t *src, usize count) {
     // 16, 32 or 64
-    static const usize batch_bytes = _CompileVectorBits / 8;
-    static const usize batch_count = _CompileVectorBits / 8 / sizeof(src_t);
-    static const usize batch4_count = _CompileVectorBits / 8 / sizeof(src_t) * 4;
+    static const usize batch_bytes = CTX_BITS / 8;
+    static const usize batch_count = CTX_BITS / 8 / sizeof(src_t);
+    static const usize batch4_count = CTX_BITS / 8 / sizeof(src_t) * 4;
     // prealign dst. This can only be done when write ucs level > read ucs level (always true here)
     usize align_offset = cast(uptr, dst) & (batch_bytes - 1);
     assert((align_offset % sizeof(dst_t)) == 0);
     usize not_aligned_count = align_offset / sizeof(dst_t);
     not_aligned_count = not_aligned_count > count ? count : not_aligned_count;
     if (not_aligned_count) {
-        make_srw_name(__small_back_cvt)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
+        srw_fn(__small_back_cvt)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
         count -= not_aligned_count;
     }
     while (count >= batch4_count) {
-        dst = __builtin_assume_aligned(dst, _CompileVectorBits / 8);
+        dst = __builtin_assume_aligned(dst, CTX_BITS / 8);
         src -= batch4_count;
         dst -= batch4_count;
         count -= batch4_count;
@@ -89,23 +89,23 @@ finline void long_back_cvt(dst_t *dst, const src_t *src, usize count) {
         cvt_to_dst(dst + batch_count * 0, *(vec_u *)(src + batch_count * 0));
     }
     while (count >= batch_count) {
-        dst = __builtin_assume_aligned(dst, _CompileVectorBits / 8);
+        dst = __builtin_assume_aligned(dst, CTX_BITS / 8);
         src -= batch_count;
         dst -= batch_count;
         count -= batch_count;
         cvt_to_dst(dst, *(vec_u *)src);
     }
-    if (count) { make_srw_name(__small_back_cvt)(&dst, &src, count, batch_count); }
+    if (count) { srw_fn(__small_back_cvt)(&dst, &src, count, batch_count); }
 }
 #endif
 
-finline void long_cvt(dst_t *restrict dst, const src_t *restrict src, usize count) {
+finline void srw_fn(long_cvt)(dst_t *restrict dst, const src_t *restrict src, usize count) {
     // 16, 32 or 64
-    static const usize batch_bytes = _CompileVectorBits / 8;
-    static const usize batch_count = _CompileVectorBits / 8 / sizeof(src_t);
-    static const usize batch4_count = _CompileVectorBits / 8 / sizeof(src_t) * 4;
+    static const usize batch_bytes = CTX_BITS / 8;
+    static const usize batch_count = CTX_BITS / 8 / sizeof(src_t);
+    static const usize batch4_count = CTX_BITS / 8 / sizeof(src_t) * 4;
     //
-#if COMPILE_WRITE_UCS_LEVEL > COMPILE_READ_UCS_LEVEL
+#if CTX_W > CTX_R
     // prealign dst. This can only be done when write ucs level > read ucs level
     usize align_offset = cast(uptr, dst) & (batch_bytes - 1);
     assert((align_offset % sizeof(dst_t)) == 0);
@@ -114,14 +114,14 @@ finline void long_cvt(dst_t *restrict dst, const src_t *restrict src, usize coun
         not_aligned_count = batch_bytes / sizeof(dst_t) - not_aligned_count;
         assert(not_aligned_count);
         not_aligned_count = not_aligned_count > count ? count : not_aligned_count;
-        make_srw_name(__small_cvt)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
+        srw_fn(__small_cvt)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
         count -= not_aligned_count;
     }
 #endif
     //
     while (count >= batch4_count) {
-#if COMPILE_WRITE_UCS_LEVEL > COMPILE_READ_UCS_LEVEL
-        dst = __builtin_assume_aligned(dst, _CompileVectorBits / 8);
+#if CTX_W > CTX_R
+        dst = __builtin_assume_aligned(dst, CTX_BITS / 8);
 #endif
         cvt_to_dst(dst + batch_count * 0, *(vec_u *)(src + batch_count * 0));
         cvt_to_dst(dst + batch_count * 1, *(vec_u *)(src + batch_count * 1));
@@ -132,15 +132,15 @@ finline void long_cvt(dst_t *restrict dst, const src_t *restrict src, usize coun
         count -= batch4_count;
     }
     while (count >= batch_count) {
-#if COMPILE_WRITE_UCS_LEVEL > COMPILE_READ_UCS_LEVEL
-        dst = __builtin_assume_aligned(dst, _CompileVectorBits / 8);
+#if CTX_W > CTX_R
+        dst = __builtin_assume_aligned(dst, CTX_BITS / 8);
 #endif
         cvt_to_dst(dst, *(vec_u *)src);
         src += batch_count;
         dst += batch_count;
         count -= batch_count;
     }
-    if (count) { make_srw_name(__small_cvt)(&dst, &src, count, batch_count); }
+    if (count) { srw_fn(__small_cvt)(&dst, &src, count, batch_count); }
 }
 
-#include "compile_context/srw_out.inl.h"
+#include "ctx/leave.h"

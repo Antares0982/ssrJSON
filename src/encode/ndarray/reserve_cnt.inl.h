@@ -21,27 +21,29 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_INDENT_LEVEL
+#    ifndef CTX_I
 #        include "common.h"
-#        define COMPILE_INDENT_LEVEL 2
-#        define COMPILE_WRITE_UCS_LEVEL 1
-#        include "compile_context/iw_in.inl.h"
+#        define CTX_I 2
 #    endif
 #endif
 
-// Requires: iw context active, ndarray_common.h included.
+#ifndef CTX_I
+#    error "CTX_I is not defined"
+#endif
 
-finline bool get_1darray_reserve_cnt(usize cur_nested_depth, usize length, NDATypes ndatype, usize *out) {
+#include "ctx/enter.h"
+
+finline bool i_fn(get_1darray_reserve_cnt)(usize cur_nested_depth, usize length, NDATypes ndatype, usize *out) {
     if (!length) {
         *out = 3;
         return true;
     }
     // pre indent size (with '\n' added below)
-    usize indent = cur_nested_depth * COMPILE_INDENT_LEVEL;
+    usize indent = cur_nested_depth * CTX_I;
     // elements with comma and extra indent
-    usize element = get_elem_write_size(ndatype) + 1 + COMPILE_INDENT_LEVEL + (COMPILE_INDENT_LEVEL ? indent + 1 : 0);
+    usize element = get_elem_write_size(ndatype) + 1 + CTX_I + (CTX_I ? indent + 1 : 0);
     // brackets and last comma, also remove comma of last element
-    usize trailing = COMPILE_INDENT_LEVEL ? indent + 3 : 2;
+    usize trailing = CTX_I ? indent + 3 : 2;
     if (unlikely(size_mul_add_overflow(length, element, trailing, out))) {
         PyErr_NoMemory();
         return false;
@@ -49,13 +51,13 @@ finline bool get_1darray_reserve_cnt(usize cur_nested_depth, usize length, NDATy
     return true;
 }
 
-finline bool get_ndarray_reserve_cnt_internal(int nd, ssize *shape, usize cur_nested_depth, NDATypes ndatype,
-                                              bool is_in_obj, usize *out) {
-    if (nd == 1) return get_1darray_reserve_cnt(cur_nested_depth, shape[0], ndatype, out);
+finline bool i_fn(get_ndarray_reserve_cnt_internal)(int nd, ssize *shape, usize cur_nested_depth, NDATypes ndatype,
+                                                    bool is_in_obj, usize *out) {
+    if (nd == 1) return i_fn(get_1darray_reserve_cnt)(cur_nested_depth, shape[0], ndatype, out);
 
     struct {
         usize length;
-#if COMPILE_INDENT_LEVEL > 0
+#if CTX_I > 0
         usize depth;
 #endif
     } stack[MAX_NDARRAY_DIMENSION];
@@ -71,7 +73,7 @@ finline bool get_ndarray_reserve_cnt_internal(int nd, ssize *shape, usize cur_ne
             goto unwind;
         }
         stack[top].length = length;
-#if COMPILE_INDENT_LEVEL > 0
+#if CTX_I > 0
         stack[top].depth = cur_nested_depth;
 #endif
         top++;
@@ -81,22 +83,22 @@ finline bool get_ndarray_reserve_cnt_internal(int nd, ssize *shape, usize cur_ne
     }
 
     // base case: 1-d array
-    if (unlikely(!get_1darray_reserve_cnt(cur_nested_depth, shape[0], ndatype, &cnt))) return false;
+    if (unlikely(!i_fn(get_1darray_reserve_cnt)(cur_nested_depth, shape[0], ndatype, &cnt))) return false;
 unwind:
 
     // unwind: accumulate each outer dimension back
     while (top > 0) {
         top--;
         usize length = stack[top].length;
-#if COMPILE_INDENT_LEVEL > 0
+#if CTX_I > 0
         usize depth = stack[top].depth;
-        usize indent = (depth + 1) * COMPILE_INDENT_LEVEL + 1;
+        usize indent = (depth + 1) * CTX_I + 1;
         // inner arrays: cnt * length
         // indent between inner arrays: indent * (length - 1)
         // first bracket + '\n' + indent: indent + 1
-        // last bracket + indent + comma - last inner comma: depth * COMPILE_INDENT_LEVEL + 2
+        // last bracket + indent + comma - last inner comma: depth * CTX_I + 2
         if (unlikely(size_add(cnt, indent, &cnt))) goto overflow;
-        usize trailing = depth * COMPILE_INDENT_LEVEL + 3;
+        usize trailing = depth * CTX_I + 3;
 #else
         usize trailing = 2; // inner arrays + bracket + bracket + comma - last inner comma
 #endif
@@ -110,3 +112,5 @@ overflow:
     PyErr_NoMemory();
     return false;
 }
+
+#include "ctx/leave.h"

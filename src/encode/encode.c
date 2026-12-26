@@ -38,35 +38,31 @@
 #include "py_compat.h"
 #include "states.h"
 
-/* 
+/*
  * Some utility functions only related to *write*, like unicode buffer reserve, writing number
- * need macro: COMPILE_WRITE_UCS_LEVEL, value: 1, 2, or 4.
+ * need macro: CTX_W, value: 1, 2, or 4.
  */
 #include "num.h"
 
-/* 
+/*
  * Top-level encode functions for encoding container types: dict, list and tuple.
  * need macro:
- *      COMPILE_UCS_LEVEL, value: 0, 1, 2, or 4. COMPILE_UCS_LEVEL is the current writing level.
- *          This differs from COMPILE_WRITE_UCS_LEVEL: `0` stands for ascii. Since we always start from
+ *      CTX_U, value: 0, 1, 2, or 4. CTX_U is the current writing level.
+ *          This differs from CTX_W: `0` stands for ascii. Since we always start from
  *          writing ascii, `0` also defines the entrance of encoding containers. See `ssrjson_dumps_obj`
  *          for more details.
- *      COMPILE_INDENT_LEVEL, value: 0, 2, or 4.
+ *      CTX_I, value: 0, 2, or 4.
  */
 #include "ucs_obj.h"
 
 #include "encode/utf8/str.h"
 
-/* 
- * Top-level encode functions for encoding container types tp bytes.
+/*
+ * Top-level encode functions for encoding container types to bytes.
  * need macro:
- *      COMPILE_INDENT_LEVEL, value: 0, 2, or 4.
+ *      CTX_I, value: 0, 2, or 4.
  */
 #include "encode/utf8/obj.h"
-
-#include "simd/compile_feature_check.h"
-//
-#include "compile_context/s_in.inl.h"
 
 /* Encodes non-container types. */
 finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool to_bytes_obj, bool is_write_cache,
@@ -97,7 +93,7 @@ finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool t
     if (ct_if(to_bytes_obj)) {
         const void *src_voidp = get_src_voidp(unicode, is_ascii, is_compact);
         // pass `is_in_obj = true` to avoid unwanted indent check
-        dst_u8(writer) = b_buf_apd_str_indent0(
+        dst_u8(writer) = b_buf_apd_str_i0(
                 dst_u8(writer), src_voidp, len, unicode, is_ascii, is_write_cache, &_u_buf_info, 0, true, is_compact);
         success = !!writer;
         dst_u8(writer)--;
@@ -107,15 +103,14 @@ finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool t
             // pass `is_in_obj = true` to avoid unwanted indent check
             case 1: {
                 const u8 *src = get_src_voidp(unicode, is_ascii, is_compact);
-                dst_u8(writer) = u_buf_apd_str_u8_u8_indent0(
-                        dst_u8(writer), src, len, &_u_buf_info, 0, true, is_compact);
+                dst_u8(writer) = u_buf_apd_str_u8_u8_i0(dst_u8(writer), src, len, &_u_buf_info, 0, true, is_compact);
                 success = !!writer;
                 dst_u8(writer)--;
                 break;
             }
             case 2: {
                 const u16 *src = ct_if(is_compact) ? py_ucs2_data(unicode) : py_uni(unicode)->data.any;
-                dst_u16(writer) = u_buf_apd_str_u16_u16_indent0(
+                dst_u16(writer) = u_buf_apd_str_u16_u16_i0(
                         dst_u16(writer), src, len, &_u_buf_info, 0, true, is_compact);
                 success = !!writer;
                 dst_u16(writer)--;
@@ -123,7 +118,7 @@ finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool t
             }
             case 4: {
                 const u32 *src = ct_if(is_compact) ? py_ucs4_data(unicode) : py_uni(unicode)->data.any;
-                dst_u32(writer) = u_buf_apd_str_u32_u32_indent0(
+                dst_u32(writer) = u_buf_apd_str_u32_u32_i0(
                         dst_u32(writer), src, len, &_u_buf_info, 0, true, is_compact);
                 success = !!writer;
                 dst_u32(writer)--;
@@ -176,9 +171,6 @@ fnoinline PyObject *ssrjson_dumps_single_unicode_non_compact_to_str(PyObject *un
 fnoinline PyObject *ssrjson_dumps_single_unicode_non_compact_to_bytes(PyObject *unicode, bool is_write_cache) {
     return _ssrjson_dumps_single_unicode(unicode, true, is_write_cache, false);
 }
-
-#include "compile_context/s_out.inl.h"
-#undef _CompileVectorBits
 
 finline PyObject *create_empty_pybytes(usize size) {
     PyObject *bytes = PyObject_Malloc(PYBYTES_START_OFFSET + size + 1);
@@ -382,13 +374,13 @@ finline PyObject *ssrjson_dumps_single_ndarray(PyObject *obj, int indent_int, ct
     u8 *new_writer;
     switch (indent_int) {
         case 0:
-            new_writer = u8_buffer_append_ndarray_indent0(writer, &_u_buf_info, 0, obj, true);
+            new_writer = u8_buffer_append_ndarray_i0(writer, &_u_buf_info, 0, obj, true);
             break;
         case 2:
-            new_writer = u8_buffer_append_ndarray_indent2(writer, &_u_buf_info, 0, obj, true);
+            new_writer = u8_buffer_append_ndarray_i2(writer, &_u_buf_info, 0, obj, true);
             break;
         case 4:
-            new_writer = u8_buffer_append_ndarray_indent4(writer, &_u_buf_info, 0, obj, true);
+            new_writer = u8_buffer_append_ndarray_i4(writer, &_u_buf_info, 0, obj, true);
             break;
         default:
             unreachable();
@@ -601,15 +593,15 @@ dumps_container:;
 
     switch (indent_int) {
         case 0: {
-            ret = _ssrjson_dumps_obj_ascii_indent0(obj);
+            ret = ssrjson_dumps_obj_ascii_i0(obj);
             break;
         }
         case 2: {
-            ret = _ssrjson_dumps_obj_ascii_indent2(obj);
+            ret = ssrjson_dumps_obj_ascii_i2(obj);
             break;
         }
         case 4: {
-            ret = _ssrjson_dumps_obj_ascii_indent4(obj);
+            ret = ssrjson_dumps_obj_ascii_i4(obj);
             break;
         }
         default: {
@@ -823,15 +815,15 @@ dumps_container:;
 
     switch (indent_int) {
         case 0: {
-            ret = ssrjson_dumps_to_bytes_obj_indent0(obj, is_write_cache);
+            ret = ssrjson_dumps_to_bytes_obj_i0(obj, is_write_cache);
             break;
         }
         case 2: {
-            ret = ssrjson_dumps_to_bytes_obj_indent2(obj, is_write_cache);
+            ret = ssrjson_dumps_to_bytes_obj_i2(obj, is_write_cache);
             break;
         }
         case 4: {
-            ret = ssrjson_dumps_to_bytes_obj_indent4(obj, is_write_cache);
+            ret = ssrjson_dumps_to_bytes_obj_i4(obj, is_write_cache);
             break;
         }
         default: {

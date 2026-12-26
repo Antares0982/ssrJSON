@@ -21,7 +21,7 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef _CompileVectorBits
+#    ifndef CTX_BITS
 #        define COMPILE_CONTEXT_DECODE
 #        include "ascii.h"
 #        include "decode/num/float_utils.h"
@@ -30,16 +30,26 @@
 //
 #        define DECODE_READ_PRETTY 1
 #        define READ_ROOT_IMPL loads_root_pretty
-#        define COMPILE_UCS_LEVEL 0
-#        define COMPILE_READ_UCS_LEVEL 1
-#        include "simd/compile_feature_check.h"
+#        define CTX_U 0
+#        define CTX_R 1
+#        define CTX_BITS SIMD_BITS
 #    endif
 #endif
 
-#include "compile_context/sr_in.inl.h"
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_U
+#    error "CTX_U is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
 
-finline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
-                                          bool *need_dealloc);
+#include "ctx/enter.h"
+
+finline bool u_fn(check_and_reserve_str_buffer)(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
+                                                bool *need_dealloc);
 
 /*
  * Required macros:
@@ -55,7 +65,7 @@ finline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize
     } while (0)
 
 /** Read JSON document (accept all style, but optimized for pretty). */
-simd_noinline PyObject *READ_ROOT_IMPL(DecoderBuffers *decoder_context, const src_t *dat, ssize len kc_param) {
+simd_noinline PyObject *u_fn(READ_ROOT_IMPL)(DecoderBuffers *decoder_context, const src_t *dat, ssize len kc_param) {
     static const src_t comma_nl[2] = {',', '\n'};
     static const src_t comma_sp[2] = {',', ' '};
     static const src_t colon_sp[2] = {':', ' '};
@@ -76,7 +86,7 @@ simd_noinline PyObject *READ_ROOT_IMPL(DecoderBuffers *decoder_context, const sr
         goto failed_cleanup;
     src_t *string_buffer_head;
     bool need_dealloc = false;
-    if (unlikely(!check_and_reserve_str_buffer(decoder_context, len, &string_buffer_head, &need_dealloc))) {
+    if (unlikely(!u_fn(check_and_reserve_str_buffer)(decoder_context, len, &string_buffer_head, &need_dealloc))) {
         goto fail_alloc;
     }
 
@@ -102,7 +112,7 @@ arr_begin:
 arr_val_begin:
 #if DECODE_READ_PRETTY
     // assume that we jumped from arr_val_end, already skipped a dot and a return
-    if (*cur == ' ') { fast_skip_spaces(&cur, end); }
+    if (*cur == ' ') { sr_fn(fast_skip_spaces)(&cur, end); }
 
 #endif
 
@@ -115,7 +125,7 @@ arr_val_begin:
         goto arr_begin;
     }
     if (*cur <= U8MAX && char_is_number(*cur)) {
-        PyObject *number_obj = loads_number(&cur, end);
+        PyObject *number_obj = r_fn(loads_number)(&cur, end);
         if (likely(number_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, number_obj))) {
             incr_decode_ctn_size(ctn);
@@ -126,10 +136,10 @@ arr_val_begin:
     if (*cur == '"') {
         cur++;
         PyObject *str_obj =
-#if COMPILE_UCS_LEVEL == 0
+#if CTX_U == 0
                 decode_str_ascii_not_key(&cur, end, string_buffer_head kc_arg);
 #else
-                decode_str(&cur, end, string_buffer_head, false kc_arg);
+                u_fn(decode_str)(&cur, end, string_buffer_head, false kc_arg);
 #endif
         if (likely(str_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, str_obj))) {
@@ -139,7 +149,7 @@ arr_val_begin:
         goto fail_string;
     }
     if (*cur == 't') {
-        if (likely(_read_true(&cur, end) &&
+        if (likely(r_fn(_read_true)(&cur, end) &&
                    decode_true(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end))) {
             incr_decode_ctn_size(ctn);
             goto arr_val_end;
@@ -147,7 +157,7 @@ arr_val_begin:
         goto fail_literal_true;
     }
     if (*cur == 'f') {
-        if (likely(_read_false(&cur, end) &&
+        if (likely(r_fn(_read_false)(&cur, end) &&
                    decode_false(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end))) {
             incr_decode_ctn_size(ctn);
             goto arr_val_end;
@@ -155,12 +165,12 @@ arr_val_begin:
         goto fail_literal_false;
     }
     if (*cur == 'n') {
-        if (likely(_read_null(&cur, end) &&
+        if (likely(r_fn(_read_null)(&cur, end) &&
                    decode_null(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end))) {
             incr_decode_ctn_size(ctn);
             goto arr_val_end;
         }
-        if (likely(_read_nan(&cur, end) &&
+        if (likely(r_fn(_read_nan)(&cur, end) &&
                    decode_nan(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, false))) {
             incr_decode_ctn_size(ctn);
             goto arr_val_end;
@@ -185,7 +195,7 @@ arr_val_begin:
         goto arr_val_begin;
     }
     if ((*cur == 'i' || *cur == 'I' || *cur == 'N')) {
-        PyObject *number_obj = loads_inf_or_nan(false, &cur, end);
+        PyObject *number_obj = r_fn(loads_inf_or_nan)(false, &cur, end);
         if (likely(number_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, number_obj))) {
             incr_decode_ctn_size(ctn);
@@ -199,10 +209,10 @@ arr_val_begin:
 arr_val_end:;
 #if DECODE_READ_PRETTY
     // ",\n"
-    if (cmpeq_2chars(cur, comma_nl, end)) {
+    if (r_fn(cmpeq_2chars)(cur, comma_nl, end)) {
 #else
     // ", "
-    if (cmpeq_2chars(cur, comma_sp, end)) {
+    if (r_fn(cmpeq_2chars)(cur, comma_sp, end)) {
 #endif
         cur += 2;
         goto arr_val_begin;
@@ -218,7 +228,7 @@ arr_val_end:;
     if (WRAPPED_CHAR_IS_SPACE(cur)) {
         // unlikely case, we expect a "," or "]" but not found right after the value
         cur++;
-        if (*cur == ' ') fast_skip_spaces(&cur, end);
+        if (*cur == ' ') sr_fn(fast_skip_spaces)(&cur, end);
         if (WRAPPED_CHAR_IS_SPACE(cur)) { SKIP_CONSECUTIVE_SPACES(cur); }
         //
         goto arr_val_end;
@@ -252,13 +262,13 @@ obj_key_begin:
     if (*cur == ' ') {
         // cur++;
         // if (*cur == ' ')
-        fast_skip_spaces(&cur, end);
+        sr_fn(fast_skip_spaces)(&cur, end);
     }
 #endif
 
     if (likely(*cur == '"')) {
         cur++;
-        PyObject *str_obj = decode_str(&cur, end, string_buffer_head, true kc_arg);
+        PyObject *str_obj = u_fn(decode_str)(&cur, end, string_buffer_head, true kc_arg);
         if (likely(str_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, str_obj))) {
             goto obj_key_end;
@@ -281,7 +291,7 @@ obj_key_begin:
     goto fail_character_obj_key;
 
 obj_key_end:;
-    if (cmpeq_2chars(cur, colon_sp, end)) {
+    if (r_fn(cmpeq_2chars)(cur, colon_sp, end)) {
         cur += 2;
         goto obj_val_begin;
     }
@@ -292,7 +302,7 @@ obj_key_end:;
     if (WRAPPED_CHAR_IS_SPACE(cur)) {
         // unlikely case, we expect a colon here
         cur++;
-        if (*cur == ' ') fast_skip_spaces(&cur, end);
+        if (*cur == ' ') sr_fn(fast_skip_spaces)(&cur, end);
         if (WRAPPED_CHAR_IS_SPACE(cur)) { SKIP_CONSECUTIVE_SPACES(cur); }
         //
         goto obj_key_end;
@@ -303,10 +313,10 @@ obj_val_begin:
     if (*cur == '"') {
         cur++;
         PyObject *str_obj =
-#if COMPILE_UCS_LEVEL == 0
+#if CTX_U == 0
                 decode_str_ascii_not_key(&cur, end, string_buffer_head kc_arg);
 #else
-                decode_str(&cur, end, string_buffer_head, false kc_arg);
+                u_fn(decode_str)(&cur, end, string_buffer_head, false kc_arg);
 #endif
         if (likely(str_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, str_obj))) {
@@ -316,7 +326,7 @@ obj_val_begin:
         goto fail_string;
     }
     if (char_is_number(*cur)) {
-        PyObject *number_obj = loads_number(&cur, end);
+        PyObject *number_obj = r_fn(loads_number)(&cur, end);
         if (likely(number_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, number_obj))) {
             incr_decode_ctn_size(ctn);
@@ -333,7 +343,7 @@ obj_val_begin:
         goto arr_begin;
     }
     if (*cur == 't') {
-        if (likely(_read_true(&cur, end) &&
+        if (likely(r_fn(_read_true)(&cur, end) &&
                    decode_true(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end))) {
             incr_decode_ctn_size(ctn);
             goto obj_val_end;
@@ -341,7 +351,7 @@ obj_val_begin:
         goto fail_literal_true;
     }
     if (*cur == 'f') {
-        if (likely(_read_false(&cur, end) &&
+        if (likely(r_fn(_read_false)(&cur, end) &&
                    decode_false(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end))) {
             incr_decode_ctn_size(ctn);
             goto obj_val_end;
@@ -349,12 +359,12 @@ obj_val_begin:
         goto fail_literal_false;
     }
     if (*cur == 'n') {
-        if (likely(_read_null(&cur, end) &&
+        if (likely(r_fn(_read_null)(&cur, end) &&
                    decode_null(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end))) {
             incr_decode_ctn_size(ctn);
             goto obj_val_end;
         }
-        if (likely(_read_nan(&cur, end) &&
+        if (likely(r_fn(_read_nan)(&cur, end) &&
                    decode_nan(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, false))) {
             incr_decode_ctn_size(ctn);
             goto obj_val_end;
@@ -368,7 +378,7 @@ obj_val_begin:
         //   the ": " or ":" is read out, this is an unlikely case
         cur++;
 #if DECODE_READ_PRETTY
-        if (*cur == ' ') fast_skip_spaces(&cur, end);
+        if (*cur == ' ') sr_fn(fast_skip_spaces)(&cur, end);
 #endif
         if (WRAPPED_CHAR_IS_SPACE(cur)) {
             // handle unlikely cases
@@ -377,7 +387,7 @@ obj_val_begin:
         goto obj_val_begin;
     }
     if ((*cur == 'i' || *cur == 'I' || *cur == 'N')) {
-        PyObject *number_obj = loads_inf_or_nan(false, &cur, end);
+        PyObject *number_obj = r_fn(loads_inf_or_nan)(false, &cur, end);
         if (likely(number_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, number_obj))) {
             incr_decode_ctn_size(ctn);
@@ -391,10 +401,10 @@ obj_val_begin:
 obj_val_end:;
 #if DECODE_READ_PRETTY
     // ",\n"
-    if (cmpeq_2chars(cur, comma_nl, end)) {
+    if (r_fn(cmpeq_2chars)(cur, comma_nl, end)) {
 #else
     // ", "
-    if (cmpeq_2chars(cur, comma_sp, end)) {
+    if (r_fn(cmpeq_2chars)(cur, comma_sp, end)) {
 #endif
         cur += 2;
         goto obj_key_begin;
@@ -410,7 +420,7 @@ obj_val_end:;
     if (WRAPPED_CHAR_IS_SPACE(cur)) {
         // unlikely case
         cur++;
-        if (*cur == ' ') fast_skip_spaces(&cur, end);
+        if (*cur == ' ') sr_fn(fast_skip_spaces)(&cur, end);
         if (WRAPPED_CHAR_IS_SPACE(cur)) { SKIP_CONSECUTIVE_SPACES(cur); }
         //
         goto obj_val_end;
@@ -436,7 +446,7 @@ obj_end:
 doc_end:
     /* check invalid contents after json document */
     if (unlikely(cur < end)) {
-        if (*cur == ' ') fast_skip_spaces(&cur, end);
+        if (*cur == ' ') sr_fn(fast_skip_spaces)(&cur, end);
         if (WRAPPED_CHAR_IS_SPACE(cur)) { SKIP_CONSECUTIVE_SPACES(cur); }
         if (unlikely(cur < end)) goto fail_garbage;
     }
@@ -514,4 +524,4 @@ failed_cleanup:
 #undef SKIP_CONSECUTIVE_SPACES
 #undef WRAPPED_CHAR_IS_SPACE
 
-#include "compile_context/sr_out.inl.h"
+#include "ctx/leave.h"

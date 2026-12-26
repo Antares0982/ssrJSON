@@ -21,86 +21,98 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_UCS_LEVEL
+#    ifndef CTX_U
 #        include "copy_to_new.h"
 #        include "dispatch.h"
 #        include "escape.h"
 #        include "key_cache.h"
 #        include "simd/cvt_long.h"
 #        include "str_copy.h"
-#        define COMPILE_UCS_LEVEL 1
-#        include "simd/compile_feature_check.h"
+#        define CTX_BITS SIMD_BITS
+#        define CTX_U 1
+#        define CTX_R 1
 #    endif
 #endif
 
-#define COMPILE_READ_UCS_LEVEL COMPILE_UCS_LEVEL
-#include "compile_context/sr_in.inl.h"
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_U
+#    error "CTX_U is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
+
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 // long cvt function choosing.
-#if COMPILE_UCS_LEVEL == 1
+#if CTX_U == 1
 #    define long_cvt_noinline_to_u8 memcpy
 #    define long_cvt_noinline_to_u16 simd_sym(cat3(ssrjson_cvt, src_t, u16))
 #    define long_cvt_noinline_to_u32 simd_sym(cat3(ssrjson_cvt, src_t, u32))
-#elif COMPILE_UCS_LEVEL == 2
+#elif CTX_U == 2
 #    define long_cvt_noinline_to_u16(_d_, _s_, _cnt_) memcpy((_d_), (_s_), 2 * (_cnt_))
 #    define long_cvt_noinline_to_u32 simd_sym(cat3(ssrjson_cvt, src_t, u32))
-#elif COMPILE_UCS_LEVEL == 4
+#elif CTX_U == 4
 #    define long_cvt_noinline_to_u32(_d_, _s_, _cnt_) memcpy((_d_), (_s_), 4 * (_cnt_))
 #endif
-#define decode_str_copy_loop4_to_u8 cat2(make_ucs_name(decode_str_copy_loop4), u8)
-#define decode_str_copy_loop4_to_u16 cat2(make_ucs_name(decode_str_copy_loop4), u16)
-#define decode_str_copy_loop4_to_u32 cat2(make_ucs_name(decode_str_copy_loop4), u32)
-#define decode_str_copy_loop_to_u8 cat2(make_ucs_name(decode_str_copy_loop), u8)
-#define decode_str_copy_loop_to_u16 cat2(make_ucs_name(decode_str_copy_loop), u16)
-#define decode_str_copy_loop_to_u32 cat2(make_ucs_name(decode_str_copy_loop), u32)
+#define decode_str_copy_loop4_to_u8 cat2(u_fn(decode_str_copy_loop4), u8)
+#define decode_str_copy_loop4_to_u16 cat2(u_fn(decode_str_copy_loop4), u16)
+#define decode_str_copy_loop4_to_u32 cat2(u_fn(decode_str_copy_loop4), u32)
+#define decode_str_copy_loop_to_u8 cat2(u_fn(decode_str_copy_loop), u8)
+#define decode_str_copy_loop_to_u16 cat2(u_fn(decode_str_copy_loop), u16)
+#define decode_str_copy_loop_to_u32 cat2(u_fn(decode_str_copy_loop), u32)
 
-#define decode_str_copy_trailing_to_u8 cat2(make_ucs_name(decode_str_copy_trailing), u8)
-#define decode_str_copy_trailing_to_u16 cat2(make_ucs_name(decode_str_copy_trailing), u16)
-#define decode_str_copy_trailing_to_u32 cat2(make_ucs_name(decode_str_copy_trailing), u32)
+#define decode_str_copy_trailing_to_u8 cat2(u_fn(decode_str_copy_trailing), u8)
+#define decode_str_copy_trailing_to_u16 cat2(u_fn(decode_str_copy_trailing), u16)
+#define decode_str_copy_trailing_to_u32 cat2(u_fn(decode_str_copy_trailing), u32)
 
 #if SSRJSON_SCALAR
-finline int decode_str_fast_loop(const src_t **src_addr, const src_t *end, EscapeInfo *escape, src_t *maximum) {
-    return scan_string(src_addr, end, escape, maximum);
+finline int u_fn(decode_str_fast_loop)(const src_t **src_addr, const src_t *end, EscapeInfo *escape, src_t *maximum) {
+    return r_fn(scan_string)(src_addr, end, escape, maximum);
 }
 
 #else
-finline int decode_str_fast_loop4(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
-                                  vec_a *maxvec_addr) {
+finline int u_fn(decode_str_fast_loop4)(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
+                                        vec_a *maxvec_addr) {
     int ret;
     //
     vec4_a vec;
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
-    _decode_str_loop4_read_src_impl(*src_addr, &vec, check_mask, &check_mask_total);
-    _decode_str_loop4_decoder_impl(
+    r_fn(_decode_str_loop4_read_src_impl)(*src_addr, &vec, check_mask, &check_mask_total);
+    r_fn(_decode_str_loop4_decoder_impl)(
             src_addr, src_end, check_mask, check_mask_total, &ret, true, maxvec_addr, vec, escapeval_addr);
     //
     return ret;
 }
 
-finline int decode_str_fast_loop(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
-                                 vec_a *maxvec_addr) {
+finline int u_fn(decode_str_fast_loop)(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
+                                       vec_a *maxvec_addr) {
     int ret;
     //
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
-    _decode_str_loop_decoder_impl(src_addr, src_end, check_mask, &ret, true, maxvec_addr, vec, escapeval_addr);
+    r_fn(_decode_str_loop_read_src_impl)(*src_addr, &vec, &check_mask);
+    r_fn(_decode_str_loop_decoder_impl)(src_addr, src_end, check_mask, &ret, true, maxvec_addr, vec, escapeval_addr);
     //
     return ret;
 }
 
-finline int decode_str_fast_trailing(const src_t **src_addr, const src_t *src_end, EscapeInfo *escape_info_addr,
-                                     vec_a *maxvec_addr) {
+finline int u_fn(decode_str_fast_trailing)(const src_t **src_addr, const src_t *src_end, EscapeInfo *escape_info_addr,
+                                           vec_a *maxvec_addr) {
     int ret;
     //
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
-    _decode_str_trailing_decoder_impl(src_addr, src_end, check_mask, &ret, true, maxvec_addr, vec, escape_info_addr);
+    r_fn(_decode_str_trailing_read_src_impl)(*src_addr, src_end, &vec, &check_mask);
+    r_fn(_decode_str_trailing_decoder_impl)(
+            src_addr, src_end, check_mask, &ret, true, maxvec_addr, vec, escape_info_addr);
     //
     return ret;
 }
@@ -118,20 +130,20 @@ finline int decode_str_fast_trailing(const src_t **src_addr, const src_t *src_en
 #endif
 
 // fast path unicode maker
-finline PyObject *make_unicode_from_src(const src_t *start, usize count, ct_arg bool is_key, string_max_t maxvec,
-                                        void *temp_buffer kc_param) {
-    const src_t upper_bound = (COMPILE_UCS_LEVEL == 1) ? 0x7f : ((COMPILE_UCS_LEVEL == 2) ? 0xff : 0xffff);
+finline PyObject *u_fn(make_unicode_from_src)(const src_t *start, usize count, ct_arg bool is_key, string_max_t maxvec,
+                                              void *temp_buffer kc_param) {
+    const src_t upper_bound = (CTX_U == 1) ? 0x7f : ((CTX_U == 2) ? 0xff : 0xffff);
 
     PyObject *ret;
     decode_keyhash_t hash;
 
     bool need_cvt = string_max_fits(maxvec, upper_bound);
-    int kind = COMPILE_UCS_LEVEL;
-    bool need_size_cvt = need_cvt && COMPILE_UCS_LEVEL > 1;
+    int kind = CTX_U;
+    bool need_size_cvt = need_cvt && CTX_U > 1;
     if (need_cvt) {
-#if COMPILE_UCS_LEVEL == 1
+#if CTX_U == 1
         kind = 0;
-#elif COMPILE_UCS_LEVEL == 2
+#elif CTX_U == 2
         if (string_max_fits(maxvec, 0x7f)) {
             kind = 0;
         } else {
@@ -155,7 +167,7 @@ finline PyObject *make_unicode_from_src(const src_t *start, usize count, ct_arg 
     if (should_cache) {
         const void *hash_string_ptr;
         usize hash_string_u8size;
-        get_cache_key_hash_and_size(
+        u_fn(get_cache_key_hash_and_size)(
                 &hash_string_ptr, &hash_string_u8size, start, count, tpsize, need_size_cvt, temp_buffer);
         hash = XXH3_64bits(hash_string_ptr, hash_string_u8size);
         ret = get_key_cache(hash_string_ptr, hash, hash_string_u8size, kind kc_arg);
@@ -177,7 +189,7 @@ finline PyObject *make_unicode_from_src(const src_t *start, usize count, ct_arg 
 #endif
         } else {
             // always this case if `is_key` is false
-            make_ucs_name(copy_to_new_unicode)(&dst_void, ret, need_cvt, start, count, kind);
+            u_fn(copy_to_new_unicode)(&dst_void, ret, need_cvt, start, count, kind);
         }
         if (should_cache) { add_key_cache(hash, ret, count * tpsize, kind kc_arg); }
         if (should_hash) {
@@ -191,9 +203,9 @@ done:;
 
 // slow path for string with escape. never cache.
 // `is_key` cannot be compile-time determined because of noinline.
-simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, const src_t **src_addr, const src_t *src_end,
-                                               void *temp_buffer, bool is_key, EscapeInfo in_escape_info,
-                                               string_max_t maxvec) {
+simd_noinline PyObject *u_fn(decode_str_with_escape)(const src_t *src_start, const src_t **src_addr,
+                                                     const src_t *src_end, void *temp_buffer, bool is_key,
+                                                     EscapeInfo in_escape_info, string_max_t maxvec) {
 #if SSRJSON_SCALAR
 #    define CAN_LOOP() (src < src_end)
 #else
@@ -205,11 +217,11 @@ simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, const src
     //
     int decode_state_size;
     u32 max_escape = 0;
-#if COMPILE_UCS_LEVEL <= 1
+#if CTX_U <= 1
     u8 *u8writer = NULL;
     usize u8size = 0;
 #endif
-#if COMPILE_UCS_LEVEL <= 2
+#if CTX_U <= 2
     u16 *u16writer = NULL;
     usize u16size = 0;
 #endif
@@ -219,7 +231,7 @@ simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, const src
         usize pre_copy_size = src - src_start;
         u32 in_escape_val = in_escape_info.escape_val;
         max_escape = in_escape_val;
-#if COMPILE_UCS_LEVEL <= 1
+#if CTX_U <= 1
         if (in_escape_val < 0x100) {
             // ascii, or ucs1
             decode_state_size = 1;
@@ -228,7 +240,7 @@ simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, const src
             *u8writer++ = (u8)in_escape_val;
         } else
 #endif
-#if COMPILE_UCS_LEVEL <= 2
+#if CTX_U <= 2
                 if (in_escape_val < 0x10000) {
             // ucs2
             decode_state_size = 2;
@@ -247,12 +259,12 @@ simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, const src
     }
     // start
     switch (decode_state_size) {
-#if COMPILE_UCS_LEVEL <= 1
+#if CTX_U <= 1
         case 1: {
             goto decode_loop_ucs1;
         }
 #endif
-#if COMPILE_UCS_LEVEL <= 2
+#if CTX_U <= 2
         case 2: {
             goto decode_loop_ucs2;
         }
@@ -265,7 +277,7 @@ simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, const src
         }
     }
 
-#if COMPILE_UCS_LEVEL <= 1
+#if CTX_U <= 1
 decode_loop_ucs1:;
     {
 #    define LOOP_SWITCHER(_status_code_, _on_escape_)       \
@@ -368,7 +380,7 @@ decode_loop_ucs1:;
 #    undef LOOP_SWITCHER
     }
 #endif
-#if COMPILE_UCS_LEVEL <= 2
+#if CTX_U <= 2
 decode_loop_ucs2:;
     {
 #    define LOOP_SWITCHER(_status_code_, _on_escape_)       \
@@ -405,7 +417,7 @@ decode_loop_ucs2:;
                 }                                           \
             }                                               \
         }
-#    if COMPILE_UCS_LEVEL == 2
+#    if CTX_U == 2
 #        define ON_ESCAPE \
             process_escape_ucs2_u16(escape_info, &u16writer, &u32writer, &u16size, &max_escape, temp_buffer)
 #    else
@@ -539,7 +551,7 @@ decode_loop_ucs4:;
 #endif
 #undef LOOP_SWITCHER
     }
-#if COMPILE_UCS_LEVEL <= 1
+#if CTX_U <= 1
 done_ucs1:;
     {
         PyObject *ret;
@@ -554,11 +566,11 @@ done_ucs1:;
         return ret;
     }
 #endif
-#if COMPILE_UCS_LEVEL <= 2
+#if CTX_U <= 2
 done_ucs2:;
     {
         PyObject *ret;
-#    if COMPILE_UCS_LEVEL == 2
+#    if CTX_U == 2
         if (max_escape <= 0xff && string_max_fits(maxvec, 0xff)) {
             bool is_ascii = (max_escape <= 0x7f && string_max_fits(maxvec, 0x7f));
             ret = make_unicode_down_ucs2_u8(temp_buffer, u16writer - cast(u16 *, temp_buffer), is_key, is_ascii);
@@ -566,7 +578,7 @@ done_ucs2:;
 #    endif
         {
             ret = make_unicode_from_raw_ucs2(temp_buffer,
-#    if COMPILE_UCS_LEVEL <= 1
+#    if CTX_U <= 1
                                              u8size
 #    else
                                              0
@@ -581,7 +593,7 @@ done_ucs2:;
 done_ucs4:;
     {
         PyObject *ret;
-#if COMPILE_UCS_LEVEL == 4
+#if CTX_U == 4
         if (max_escape <= 0xffff && string_max_fits(maxvec, 0xffff)) {
             if (max_escape <= 0xff && string_max_fits(maxvec, 0xff)) {
                 bool is_ascii = (max_escape <= 0x7f && string_max_fits(maxvec, 0x7f));
@@ -593,13 +605,13 @@ done_ucs4:;
 #endif
         {
             ret = make_unicode_from_raw_ucs4(temp_buffer,
-#if COMPILE_UCS_LEVEL <= 1
+#if CTX_U <= 1
                                              u8size
 #else
                                              0
 #endif
                                              ,
-#if COMPILE_UCS_LEVEL <= 2
+#if CTX_U <= 2
                                              u16size
 #else
                                              0
@@ -618,8 +630,8 @@ failed:;
 #undef CAN_LOOP
 }
 
-simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t *const src_end, void *temp_buffer,
-                                   ct_arg bool is_key kc_param) {
+simd_noinline PyObject *u_fn(decode_str)(const src_t **src_addr, const src_t *const src_end, void *temp_buffer,
+                                         ct_arg bool is_key kc_param) {
 #if SSRJSON_SCALAR
 #    define CAN_LOOP() (src < src_end)
 #else
@@ -635,7 +647,7 @@ simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t *const sr
             goto done;                                                                      \
         }                                                                                   \
         case DECODE_LOOPSTATE_ESCAPE: {                                                     \
-            PyObject *ret = decode_str_with_escape(                                         \
+            PyObject *ret = u_fn(decode_str_with_escape)(                                   \
                     original_src, &src, src_end, temp_buffer, is_key, escape_info, maxvec); \
             *src_addr = src;                                                                \
             return ret;                                                                     \
@@ -658,14 +670,14 @@ simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t *const sr
     if (ct_if(!is_key)) {
         while (CAN_LOOP4()) {
             EscapeInfo escape_info;
-            int status_code = decode_str_fast_loop4(&src, src_end, &escape_info, &maxvec);
+            int status_code = u_fn(decode_str_fast_loop4)(&src, src_end, &escape_info, &maxvec);
             LOOP_SWITCHER(status_code);
         }
     }
 #endif
     while (CAN_LOOP()) {
         EscapeInfo escape_info;
-        int status_code = decode_str_fast_loop(&src, src_end, &escape_info, &maxvec);
+        int status_code = u_fn(decode_str_fast_loop)(&src, src_end, &escape_info, &maxvec);
         LOOP_SWITCHER(status_code);
     }
 
@@ -675,13 +687,13 @@ simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t *const sr
 #else
     if (likely(src < src_end)) {
         EscapeInfo escape_info;
-        int status_code = decode_str_fast_trailing(&src, src_end, &escape_info, &maxvec);
+        int status_code = u_fn(decode_str_fast_trailing)(&src, src_end, &escape_info, &maxvec);
         switch (status_code) {
             case DECODE_LOOPSTATE_END: {
                 goto done;
             }
             case DECODE_LOOPSTATE_ESCAPE: {
-                PyObject *ret = decode_str_with_escape(
+                PyObject *ret = u_fn(decode_str_with_escape)(
                         original_src, &src, src_end, temp_buffer, is_key, escape_info, maxvec);
                 *src_addr = src;
                 return ret;
@@ -702,7 +714,7 @@ simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t *const sr
 
 done:;
     *src_addr = src + 1; // skip the ending '"'
-    return make_unicode_from_src(original_src, src - original_src, is_key, maxvec, temp_buffer kc_arg);
+    return u_fn(make_unicode_from_src)(original_src, src - original_src, is_key, maxvec, temp_buffer kc_arg);
 
 failed:;
     *src_addr = src;
@@ -727,8 +739,7 @@ failed:;
 #undef decode_str_copy_trailing_to_u16
 #undef decode_str_copy_trailing_to_u32
 //
-#include "compile_context/sr_out.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#include "ctx/leave.h"
 
 #undef string_max_t
 #undef string_max_zero

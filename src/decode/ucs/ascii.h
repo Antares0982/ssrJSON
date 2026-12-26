@@ -31,11 +31,10 @@
 #include "simd/vec.h"
 #include "str_loop.h"
 
-#define COMPILE_UCS_LEVEL 1
-#define COMPILE_READ_UCS_LEVEL 1
-#include "simd/compile_feature_check.h"
-//
-#include "compile_context/sr_in.inl.h"
+#define CTX_BITS SIMD_BITS
+#define CTX_R 1
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 finline PyObject *make_unicode_from_src_ascii(const src_t *start, usize count, bool is_key kc_param) {
     PyObject *ret;
@@ -129,8 +128,8 @@ finline int decode_str_fast_loop4_ascii(const src_t **src_addr, const src_t *src
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
-    _decode_str_loop4_read_src_impl(*src_addr, &vec, check_mask, &check_mask_total);
-    _decode_str_loop4_decoder_impl(
+    r_fn(_decode_str_loop4_read_src_impl)(*src_addr, &vec, check_mask, &check_mask_total);
+    r_fn(_decode_str_loop4_decoder_impl)(
             src_addr, src_end, check_mask, check_mask_total, &ret, true, NULL, vec, escapeval_addr);
     //
     return ret;
@@ -142,8 +141,8 @@ finline int decode_str_fast_loop_ascii(const src_t **src_addr, const src_t *src_
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
-    _decode_str_loop_decoder_impl(src_addr, src_end, check_mask, &ret, true, NULL, vec, escapeval_addr);
+    r_fn(_decode_str_loop_read_src_impl)(*src_addr, &vec, &check_mask);
+    r_fn(_decode_str_loop_decoder_impl)(src_addr, src_end, check_mask, &ret, true, NULL, vec, escapeval_addr);
     //
     return ret;
 }
@@ -154,8 +153,8 @@ finline int decode_str_fast_trailing_ascii(const src_t **src_addr, const src_t *
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
-    _decode_str_trailing_decoder_impl(src_addr, src_end, check_mask, &ret, true, NULL, vec, escape_info_addr);
+    r_fn(_decode_str_trailing_read_src_impl)(*src_addr, src_end, &vec, &check_mask);
+    r_fn(_decode_str_trailing_decoder_impl)(src_addr, src_end, check_mask, &ret, true, NULL, vec, escape_info_addr);
     //
     return ret;
 }
@@ -168,9 +167,9 @@ finline int decode_str_copy_loop4_ascii_u8(u8 **dst_addr, const src_t **src_addr
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
-    _decode_str_loop4_read_src_impl(*src_addr, &vec, check_mask, &check_mask_total);
+    r_fn(_decode_str_loop4_read_src_impl)(*src_addr, &vec, check_mask, &check_mask_total);
     memcpy(*dst_addr, &vec, sizeof(vec4_a));
-    usize moved_count = _decode_str_loop4_decoder_impl(
+    usize moved_count = r_fn(_decode_str_loop4_decoder_impl)(
             src_addr, src_end, check_mask, check_mask_total, &ret, true, NULL, vec, escapeval_addr);
     *dst_addr += moved_count;
     return ret;
@@ -183,9 +182,9 @@ finline int decode_str_copy_loop_ascii_u8(u8 **dst_addr, const src_t **src_addr,
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
+    r_fn(_decode_str_loop_read_src_impl)(*src_addr, &vec, &check_mask);
     memcpy(*dst_addr, &vec, sizeof(vec_a));
-    usize moved_count = _decode_str_loop_decoder_impl(
+    usize moved_count = r_fn(_decode_str_loop_decoder_impl)(
             src_addr, src_end, check_mask, &ret, true, NULL, vec, escapeval_addr);
     *dst_addr += moved_count;
     return ret;
@@ -198,13 +197,13 @@ finline int decode_str_copy_trailing_ascii_u8(u8 **dst_addr, const src_t **src_a
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 256
+    r_fn(_decode_str_trailing_read_src_impl)(*src_addr, src_end, &vec, &check_mask);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 256
     avx2_trailing_cvt_u8_u8(*src_addr, src_end, *dst_addr);
 #    else
     *(vec_u *)(*dst_addr) = vec;
 #    endif
-    usize done_count = _decode_str_trailing_decoder_impl(
+    usize done_count = r_fn(_decode_str_trailing_decoder_impl)(
             src_addr, src_end, check_mask, &ret, false, NULL, vec, escape_info_addr);
     *dst_addr += done_count;
     //
@@ -218,13 +217,13 @@ finline int decode_str_copy_trailing_ascii_u16(u16 **dst_addr, const src_t **src
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 256
+    r_fn(_decode_str_trailing_read_src_impl)(*src_addr, src_end, &vec, &check_mask);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 256
     avx2_trailing_cvt_u8_u16(*src_addr, src_end, *dst_addr);
 #    else
-    make_s_name(cvt_to_dst_u8_u16)(*dst_addr, vec);
+    s_fn(cvt_to_dst_u8_u16)(*dst_addr, vec);
 #    endif
-    usize done_count = _decode_str_trailing_decoder_impl(
+    usize done_count = r_fn(_decode_str_trailing_decoder_impl)(
             src_addr, src_end, check_mask, &ret, false, NULL, vec, escape_info_addr);
     *dst_addr += done_count;
     //
@@ -238,13 +237,13 @@ finline int decode_str_copy_trailing_ascii_u32(u32 **dst_addr, const src_t **src
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 256
+    r_fn(_decode_str_trailing_read_src_impl)(*src_addr, src_end, &vec, &check_mask);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 256
     avx2_trailing_cvt_u8_u32(*src_addr, src_end, *dst_addr);
 #    else
-    make_s_name(cvt_to_dst_u8_u32)(*dst_addr, vec);
+    s_fn(cvt_to_dst_u8_u32)(*dst_addr, vec);
 #    endif
-    usize done_count = _decode_str_trailing_decoder_impl(
+    usize done_count = r_fn(_decode_str_trailing_decoder_impl)(
             src_addr, src_end, check_mask, &ret, false, NULL, vec, escape_info_addr);
     *dst_addr += done_count;
     //
@@ -296,10 +295,10 @@ finline int decode_str_copy_loop4_ascii_u16(u16 **dst_addr, const src_t **src_ad
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
-    _decode_str_loop4_read_src_impl(*src_addr, &vec, check_mask, &check_mask_total);
+    r_fn(_decode_str_loop4_read_src_impl)(*src_addr, &vec, check_mask, &check_mask_total);
     u16 *dst = *dst_addr;
-    for (int i = 0; i < 4; ++i) { make_s_name(cvt_to_dst_u8_u16)((dst + i * READ_BATCH_COUNT), vec.x[i]); }
-    usize moved_count = _decode_str_loop4_decoder_impl(
+    for (int i = 0; i < 4; ++i) { s_fn(cvt_to_dst_u8_u16)((dst + i * READ_BATCH_COUNT), vec.x[i]); }
+    usize moved_count = r_fn(_decode_str_loop4_decoder_impl)(
             src_addr, src_end, check_mask, check_mask_total, &ret, false, NULL, vec, escapeval_addr);
     *dst_addr += moved_count;
     return ret;
@@ -312,9 +311,9 @@ finline int decode_str_copy_loop_ascii_u16(u16 **dst_addr, const src_t **src_add
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
-    make_s_name(cvt_to_dst_u8_u16)(*dst_addr, vec);
-    usize moved_count = _decode_str_loop_decoder_impl(
+    r_fn(_decode_str_loop_read_src_impl)(*src_addr, &vec, &check_mask);
+    s_fn(cvt_to_dst_u8_u16)(*dst_addr, vec);
+    usize moved_count = r_fn(_decode_str_loop_decoder_impl)(
             src_addr, src_end, check_mask, &ret, false, NULL, vec, escapeval_addr);
     *dst_addr += moved_count;
     return ret;
@@ -352,10 +351,10 @@ finline int decode_str_copy_loop4_ascii_u32(u32 **dst_addr, const src_t **src_ad
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
-    _decode_str_loop4_read_src_impl(*src_addr, &vec, check_mask, &check_mask_total);
+    r_fn(_decode_str_loop4_read_src_impl)(*src_addr, &vec, check_mask, &check_mask_total);
     u32 *dst = *dst_addr;
-    for (int i = 0; i < 4; ++i) { make_s_name(cvt_to_dst_u8_u32)((dst + i * READ_BATCH_COUNT), vec.x[i]); }
-    usize moved_count = _decode_str_loop4_decoder_impl(
+    for (int i = 0; i < 4; ++i) { s_fn(cvt_to_dst_u8_u32)((dst + i * READ_BATCH_COUNT), vec.x[i]); }
+    usize moved_count = r_fn(_decode_str_loop4_decoder_impl)(
             src_addr, src_end, check_mask, check_mask_total, &ret, false, NULL, vec, escapeval_addr);
     *dst_addr += moved_count;
     return ret;
@@ -368,9 +367,9 @@ finline int decode_str_copy_loop_ascii_u32(u32 **dst_addr, const src_t **src_add
     vec_a vec;
     anymask_t check_mask;
     //
-    _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
-    make_s_name(cvt_to_dst_u8_u32)(*dst_addr, vec);
-    usize moved_count = _decode_str_loop_decoder_impl(
+    r_fn(_decode_str_loop_read_src_impl)(*src_addr, &vec, &check_mask);
+    s_fn(cvt_to_dst_u8_u32)(*dst_addr, vec);
+    usize moved_count = r_fn(_decode_str_loop_decoder_impl)(
             src_addr, src_end, check_mask, &ret, false, NULL, vec, escapeval_addr);
     *dst_addr += moved_count;
     return ret;
@@ -811,10 +810,9 @@ simd_noinline PyObject *decode_str_ascii_not_key(const src_t **src_addr, const s
 
 #endif
 
-#include "compile_context/sr_out.inl.h"
+#include "ctx/leave.h"
 //
-#undef _CompileVectorBits
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_BITS
 
 #endif // SSRJSON_DECODE_STR_ASCII_H

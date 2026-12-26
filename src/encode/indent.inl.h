@@ -25,45 +25,44 @@
 #    include "shared.h"
 #endif
 
-#include "compile_context/iw_in.inl.h"
+#include "ctx/enter.h"
 
-finline nofail dst_t *write_unicode_indent(dst_t *writer, ssize _cur_nested_depth) {
-#if COMPILE_INDENT_LEVEL > 0
+finline nofail dst_t *iw_fn(write_unicode_indent)(dst_t *writer, ssize _cur_nested_depth) {
+#if CTX_I > 0
     // Write one nesting level per store. Writing one space at a time lets PGO builds vectorize
     // the loop for u32 into masked scatters, which are slow.
-    static const dst_t level_buf[COMPILE_INDENT_LEVEL] = {
+    static const dst_t level_buf[CTX_I] = {
             ' ',
             ' ',
-#    if COMPILE_INDENT_LEVEL == 4
+#    if CTX_I == 4
             ' ',
             ' ',
-#    endif // COMPILE_INDENT_LEVEL == 4
+#    endif // CTX_I == 4
     };
     *writer++ = '\n';
     usize cur_nested_depth = (usize)_cur_nested_depth;
     for (usize i = 0; i < cur_nested_depth; i++) {
         memcpy(writer, level_buf, sizeof(level_buf));
-        writer += COMPILE_INDENT_LEVEL;
+        writer += CTX_I;
     }
-#endif // COMPILE_INDENT_LEVEL > 0
+#endif // CTX_I > 0
     return writer;
 }
 
 // forward declaration
-finline dst_t *u_buf_reserve(dst_t *writer, EncodeUBufInfo *u_buf_info, usize size);
+finline dst_t *w_fn(u_buf_reserve)(dst_t *writer, EncodeUBufInfo *u_buf_info, usize size);
 
-finline dst_t *unicode_indent_writer(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
-                                     ct_arg bool is_in_obj, ct_arg ssize additional_reserve_count) {
+finline dst_t *iw_fn(unicode_indent_writer)(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
+                                            ct_arg bool is_in_obj, ct_arg ssize additional_reserve_count) {
     // `is_in_obj` and `additional_reserve_count` must be known at compile time.
-    if (ct_if(!is_in_obj && COMPILE_INDENT_LEVEL != 0)) {
-        writer = u_buf_reserve(
-                writer, u_buf_info,
-                get_indent_char_count(cur_nested_depth, COMPILE_INDENT_LEVEL) + additional_reserve_count);
-        if (likely(writer)) writer = write_unicode_indent(writer, cur_nested_depth);
+    if (ct_if(!is_in_obj && CTX_I != 0)) {
+        writer = w_fn(u_buf_reserve)(
+                writer, u_buf_info, get_indent_char_count(cur_nested_depth, CTX_I) + additional_reserve_count);
+        if (likely(writer)) writer = iw_fn(write_unicode_indent)(writer, cur_nested_depth);
         return writer;
     } else {
-        return u_buf_reserve(writer, u_buf_info, additional_reserve_count);
+        return w_fn(u_buf_reserve)(writer, u_buf_info, additional_reserve_count);
     }
 }
 
-#include "compile_context/iw_out.inl.h"
+#include "ctx/leave.h"

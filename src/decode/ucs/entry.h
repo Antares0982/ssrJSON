@@ -24,25 +24,33 @@
 #define SSRJSON_DECODE_DECODE_STR_WRAP_H
 
 #include "root.h"
-//
-#include "simd/compile_feature_check.h"
 
-#define COMPILE_UCS_LEVEL 0
+#define CTX_BITS SIMD_BITS
+
+#define CTX_U 0
+#define CTX_R 1
 #include "entry.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 1
+#define CTX_U 1
+#define CTX_R 1
 #include "entry.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 2
+#define CTX_U 2
+#define CTX_R 2
 #include "entry.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 4
+#define CTX_U 4
+#define CTX_R 4
 #include "entry.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_U
 
-#undef _CompileVectorBits
+#undef CTX_BITS
 
 #endif // SSRJSON_DECODE_DECODE_STR_WRAP_H

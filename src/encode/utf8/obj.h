@@ -30,16 +30,24 @@
 #include "ssrjson.h"
 #include "tls.h"
 
-#define COMPILE_INDENT_LEVEL 0
-#include "obj.inl.h"
-#undef COMPILE_INDENT_LEVEL
+#define CTX_U 0
+#define CTX_R 1
+#define CTX_W 1
 
-#define COMPILE_INDENT_LEVEL 2
+#define CTX_I 0
 #include "obj.inl.h"
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 4
+#define CTX_I 2
 #include "obj.inl.h"
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
+
+#define CTX_I 4
+#include "obj.inl.h"
+#undef CTX_I
+
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
 #endif // ENCODE_BYTES_IMPL_WRAP_H

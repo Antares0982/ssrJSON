@@ -31,10 +31,11 @@
 #include "cvt.h"
 #include "encode/utf8/shared.h"
 //
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 1
-#define _CompileVectorBits 256
-#include "compile_context/srw_in.inl.h"
+#define CTX_R 1
+#define CTX_W 1
+#define CTX_BITS 256
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 #define __readbefore_bytes_write_ucs1_trailing_256 (32)
 #define __excess_bytes_write_ucs1_trailing_256 (32 - max_json_bytes_per_unicode)
@@ -59,7 +60,7 @@ finline nofail u8 *bytes_write_ucs1_trailing_256(u8 *writer, const u8 *src, usiz
 restart:;
     vec_a m = high_mask(m0, len);
     // excess bytes written: 32 - max_json_bytes_per_unicode (at least one unicode in src)
-    avx2_trailing_cvt(src, src_end, writer);
+    rw_fn(avx2_trailing_cvt)(src, src_end, writer);
     if (likely(testz(m))) {
         writer += len;
     } else {
@@ -91,7 +92,7 @@ finline nofail u8 *bytes_write_ucs1_raw_utf8_trailing_256(u8 *writer, const u8 *
 restart:;
     vec_a m = high_mask(m0, len);
     // excess bytes written: 32 - max_utf8_bytes_per_ucs1 (at least one ucs1 in src)
-    avx2_trailing_cvt(src, src_end, writer);
+    rw_fn(avx2_trailing_cvt)(src, src_end, writer);
     if (likely(testz(m))) {
         writer += len;
     } else {
@@ -112,9 +113,9 @@ restart:;
     return writer;
 }
 
-#include "compile_context/srw_out.inl.h"
-#undef _CompileVectorBits
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#include "ctx/leave.h"
+#undef CTX_BITS
+#undef CTX_W
+#undef CTX_R
 
 #endif // SSRJSON_SIMD_AVX2_ENCODE_BYTES_UCS1_H

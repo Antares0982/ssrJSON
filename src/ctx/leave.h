@@ -20,31 +20,57 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_COMPILE_CONTEXT_RW
-#define SSRJSON_COMPILE_CONTEXT_RW
-
-// Include sub contexts.
-#include "r_in.inl.h"
-#include "w_in.inl.h"
-
-
-/* Generate function names with reader type and writer type. */
-#define make_rw_name(_x_) cat3(_x_, src_t, dst_t)
-
-#define avx2_trailing_cvt make_rw_name(avx2_trailing_cvt)
-#define u_buf_apd_key_impl make_rw_name(u_buf_apd_key_impl)
-#define u_buf_apd_str_impl make_rw_name(u_buf_apd_str_impl)
-#define encode_unicode_noinline make_rw_name(encode_unicode_noinline)
-#define encode_scalar make_rw_name(encode_scalar)
-
-#ifdef COMPILE_UCS_LEVEL
-/* Generate function names with unicode type and writer type. */
-#    define make_ucs_w_name(_x_) make_w_name(make_ucs_name(_x_))
-// some decoder impls
-#    define decode_str_copy_loop4 make_ucs_w_name(decode_str_copy_loop4)
-#    define decode_str_copy_loop make_ucs_w_name(decode_str_copy_loop)
-#    define decode_str_copy_trailing make_ucs_w_name(decode_str_copy_trailing)
-#    define process_escape make_ucs_w_name(process_escape)
+#ifndef SSRJSON_CTX_ACTIVE
+#    error "ctx/leave.h without matching ctx/enter.h"
 #endif
+#ifdef SSRJSON_CTX_SIMD_ACTIVE
+#    include "simd_leave.h"
+#endif
+#undef SSRJSON_CTX_ACTIVE
 
-#endif // SSRJSON_COMPILE_CONTEXT_RW
+/* Axis S */
+#undef CTX_BITS_TAG
+#undef s_fn
+
+/* Axis R */
+#undef READ_BIT_SIZE
+#undef READ_BIT_SIZEx2
+#undef READ_BIT_SIZEx4
+#undef READ_BIT_SIZEx8
+#undef AVX512BITMASK_SIZE
+#undef SRC_CAP
+#undef src_t
+#undef avx512_bitmask_t
+#undef r_fn
+
+/* Axis W */
+#undef WRITE_BIT_SIZE
+#undef DST_CAP
+#undef dst_view
+#undef dst_t
+#undef w_fn
+#undef ControlEscapeTable
+
+/* Axis U */
+#undef CTX_U_TAG
+#undef u_fn
+
+/* Axis I */
+#undef CTX_I_TAG
+#undef i_fn
+
+/* Combined manglers & vector aliases */
+#undef rw_fn
+#undef uw_fn
+#undef iw_fn
+#undef iu_fn
+#undef irw_fn
+#undef sr_fn
+#undef su_fn
+#undef srw_fn
+#undef READ_BATCH_COUNT
+#undef vec_a
+#undef vec_u
+#undef vec2_a
+#undef vec4_a
+#undef CheckerMasks

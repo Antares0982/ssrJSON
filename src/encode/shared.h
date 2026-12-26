@@ -43,8 +43,8 @@
 #    define ENCODE_READ_PADDING 0
 #    define _WriteBoolCopyCnt 8
 #else
-#    define ENCODE_READ_PADDING (_CompileVectorBits / 8)
-#    define _WriteBoolCopyCnt ((SSRJSON_SIMD_X64 && _CompileVectorBits <= 128 && COMPILE_WRITE_UCS_LEVEL == 4) ? 6 : 8)
+#    define ENCODE_READ_PADDING (SIMD_BITS / 8)
+#    define _WriteBoolCopyCnt ((SSRJSON_SIMD_X64 && SIMD_BITS <= 128 && CTX_W == 4) ? 6 : 8)
 #endif
 
 #define dst_u8(_writer_) (*cast(u8 **, &(_writer_)))

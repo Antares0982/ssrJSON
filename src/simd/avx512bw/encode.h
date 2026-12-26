@@ -26,41 +26,45 @@
 #include "utf8.h"
 
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 1
-#include "encode.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_WRITE_UCS_LEVEL
+#define CTX_BITS 512
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 1
+#define CTX_W 1
 #include "encode.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_W
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 1
+#define CTX_W 2
 #include "encode.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_W
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 1
+#define CTX_W 4
 #include "encode.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_W
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 2
+#define CTX_W 2
 #include "encode.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_W
 
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 2
+#define CTX_W 4
 #include "encode.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_WRITE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_W
+
+#define CTX_R 4
+#define CTX_W 4
+#include "encode.inl.h"
+#undef CTX_R
+#undef CTX_W
+
+#undef CTX_BITS
 
 
 #endif // SSRJSON_SIMD_AVX512VLDQBW_ENCODE_H

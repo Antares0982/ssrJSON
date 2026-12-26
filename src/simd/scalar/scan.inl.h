@@ -22,12 +22,12 @@
 
 #ifdef SSRJSON_CLANGD_CHECKING
 #    include "decode/ucs/str_loop.h"
-#    define COMPILE_READ_UCS_LEVEL 1
+#    define CTX_R 1
 #endif
 
-#include "compile_context/r_in.inl.h"
+#include "ctx/enter.h"
 
-finline int scan_string(const src_t **src_addr, const src_t *end, EscapeInfo *escape, src_t *maximum) {
+finline int r_fn(scan_string)(const src_t **src_addr, const src_t *end, EscapeInfo *escape, src_t *maximum) {
     const src_t *src = *src_addr;
     src_t max_char = *maximum;
 #if SSRJSON_IS_X64
@@ -59,11 +59,11 @@ finline int scan_string(const src_t **src_addr, const src_t *end, EscapeInfo *es
     }
     if (*src == CH_QUOTE) return DECODE_LOOPSTATE_END;
     if (*src == CH_SLASH) {
-        *escape = do_decode_escape(src, end);
+        *escape = r_fn(do_decode_escape)(src, end);
         return escape->escape_val == DEC_UNICODE_ERR ? DECODE_LOOPSTATE_INVALID : DECODE_LOOPSTATE_ESCAPE;
     }
     PyErr_SetString(JsonDecodeError, "Invalid control character in string");
     return DECODE_LOOPSTATE_INVALID;
 }
 
-#include "compile_context/r_out.inl.h"
+#include "ctx/leave.h"

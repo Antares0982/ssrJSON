@@ -28,12 +28,9 @@
 #        include "decode/shared.h"
 #        include "decode/ucs/tools.h"
 #        include "shared.h"
-#        include "simd/compile_feature_check.h"
 #        include "simd/impl.h"
 #    endif
 #endif
-
-#include "compile_context/s_in.inl.h"
 
 simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param);
 
@@ -89,7 +86,8 @@ fail:
 #define TD_RESERVE_BUFFER(_len, _head_addr, _dealloc_addr) \
     check_and_reserve_bytes_str_buffer(decoder_context, (_len), (_head_addr), (_dealloc_addr))
 #define TD_FREE_BUFFER(_head, _dealloc) free_bytes_str_buffer((_head), (_dealloc))
-#define TD_FN(_f) _f##_u8
+#define TD_FN(_f) cat2(_f, u8)
+#define TD_SKIP_SPACES() simd_cur(fast_skip_spaces_u8)(&cur, end)
 #define TD_IS_SPACE(_ptr) char_is_space(*(_ptr))
 #define TD_READ_KEY() loads_bytes(&cur, string_buffer_head, end, true kc_arg)
 #define TD_READ_STR() loads_bytes_not_key(&cur, string_buffer_head, end kc_arg)
@@ -102,9 +100,8 @@ fail:
 #undef TD_RESERVE_BUFFER
 #undef TD_FREE_BUFFER
 #undef TD_FN
+#undef TD_SKIP_SPACES
 #undef TD_IS_SPACE
 #undef TD_READ_KEY
 #undef TD_READ_STR
 #undef TD_SKIP_STR
-
-#include "compile_context/s_out.inl.h"

@@ -23,16 +23,16 @@
 #ifndef DECODE_FLOAT_BIGINT_H
 #define DECODE_FLOAT_BIGINT_H
 
-#define COMPILE_READ_UCS_LEVEL 1
+#define CTX_R 1
 #include "bigint.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
+#define CTX_R 2
 #include "bigint.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
+#define CTX_R 4
 #include "bigint.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
 #endif // DECODE_FLOAT_BIGINT_H

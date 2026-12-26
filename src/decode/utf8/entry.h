@@ -32,8 +32,6 @@
 #include "root.h"
 #include "simd/memcpy.h"
 #include "ssrjson.h"
-//
-#include "simd/compile_feature_check.h"
 
 /** Read single value JSON document. */
 simd_noinline PyObject *loads_root_single_bytes(DecoderBuffers *decoder_context, const u8 *dat, usize len kc_param) {
@@ -232,7 +230,5 @@ simd_noinline PyObject *ssrjson_decode_bytes(DecoderBuffers *decoder_context, ch
     if (is_dynamic) aligned_free(_new_buffer);
     return ret;
 }
-
-#undef _CompileVectorBits
 
 #endif // SSRJSON_DECODE_DECODE_BYTES_H

@@ -21,16 +21,26 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_READ_UCS_LEVEL
+#    ifndef CTX_R
 #        include "simd/vec.h"
-#        define COMPILE_READ_UCS_LEVEL 1
+#        define CTX_R 1
 #    endif
+#    ifndef CTX_BITS
+#        define CTX_BITS 128
+#    endif
+#endif
+
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
 #endif
 //
 #include "simd/impl.h"
 //
-#define _CompileVectorBits 128
-#include "compile_context/sr_in.inl.h"
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 #include "simd/mask_table.h"
 
 finline vec_a get_high_mask(usize count) {
@@ -66,7 +76,7 @@ finline usize escape_mask_to_done_count(vec_a mask) {
     } u;
 
     u.mask = mask;
-    const usize dividesize = (COMPILE_READ_UCS_LEVEL << 3);
+    const usize dividesize = (CTX_R << 3);
     // clz + lsr + csel
     usize a = u64_tz_bits(u.parts[0]) / dividesize;
     usize b = 64 / dividesize + u64_tz_bits(u.parts[1]) / dividesize;
@@ -84,7 +94,7 @@ finline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, vec_a 
     u.mask[2] = mask3;
     u.mask[3] = mask4;
 
-    const usize dividesize = (COMPILE_READ_UCS_LEVEL << 3);
+    const usize dividesize = (CTX_R << 3);
 
     for (usize i = 0; i < 8; ++i) {
         if (u.parts[i]) { return i * (64 / dividesize) + u64_tz_bits(u.parts[i]) / dividesize; }
@@ -108,21 +118,21 @@ finline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mas
         cnt = escape_mask_to_done_count(mask1);
         vec_a part1 = low_mask(src_vecs.x[0], cnt);
         *max_vec = unsigned_max(part1, *max_vec);
-        return cnt + 0 * bitsize / COMPILE_READ_UCS_LEVEL;
+        return cnt + 0 * bitsize / CTX_R;
     }
     *max_vec = unsigned_max(src_vecs.x[0], *max_vec);
     if (!testz(mask2)) {
         cnt = escape_mask_to_done_count(mask2);
         vec_a part2 = low_mask(src_vecs.x[1], cnt);
         *max_vec = unsigned_max(part2, *max_vec);
-        return cnt + 1 * bitsize / COMPILE_READ_UCS_LEVEL;
+        return cnt + 1 * bitsize / CTX_R;
     }
     *max_vec = unsigned_max(src_vecs.x[1], *max_vec);
     if (!testz(mask3)) {
         cnt = escape_mask_to_done_count(mask3);
         vec_a part3 = low_mask(src_vecs.x[2], cnt);
         *max_vec = unsigned_max(part3, *max_vec);
-        return cnt + 2 * bitsize / COMPILE_READ_UCS_LEVEL;
+        return cnt + 2 * bitsize / CTX_R;
     }
     *max_vec = unsigned_max(src_vecs.x[2], *max_vec);
     {
@@ -130,9 +140,8 @@ finline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mas
         cnt = escape_mask_to_done_count(mask4);
         vec_a part4 = low_mask(src_vecs.x[3], cnt);
         *max_vec = unsigned_max(part4, *max_vec);
-        return cnt + 3 * bitsize / COMPILE_READ_UCS_LEVEL;
+        return cnt + 3 * bitsize / CTX_R;
     }
 }
 
-#include "compile_context/sr_out.inl.h"
-#undef _CompileVectorBits
+#include "ctx/leave.h"

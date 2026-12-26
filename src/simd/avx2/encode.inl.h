@@ -24,22 +24,35 @@
 #    include "checker.h"
 #    include "common.h"
 #    include "cvt.h"
-#    ifndef COMPILE_READ_UCS_LEVEL
-#        define COMPILE_READ_UCS_LEVEL 1
+#    ifndef CTX_R
+#        define CTX_R 1
 #    endif
-#    ifndef COMPILE_WRITE_UCS_LEVEL
-#        define COMPILE_WRITE_UCS_LEVEL 1
+#    ifndef CTX_W
+#        define CTX_W 1
+#    endif
+#    ifndef CTX_BITS
+#        define CTX_BITS 256
 #    endif
 #endif
-//
-#define _CompileVectorBits 256
 
-#include "compile_context/srw_in.inl.h"
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
+//
+
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 extern const dst_t ControlEscapeTable[256 * 8];
 extern const ssize ControlJumpTable[256];
 
-finline nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
+finline nofail dst_t *srw_fn(encode_unicode_loop)(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
     register usize len = *len_addr;
     register const src_t *src = *src_addr;
     while (len >= READ_BATCH_COUNT) {
@@ -47,7 +60,7 @@ finline nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src
         vec_a escape_mask = get_escape_mask(x);
         // no excess bytes written, 6 * len * sizeof(dst_t) should be reserved
         cvt_to_dst(dst, x);
-        if (likely(COMPILE_READ_UCS_LEVEL == 1 ? !escape_mask_to_bitmask(escape_mask) : testz(escape_mask))) {
+        if (likely(CTX_R == 1 ? !escape_mask_to_bitmask(escape_mask) : testz(escape_mask))) {
             src += READ_BATCH_COUNT;
             dst += READ_BATCH_COUNT;
             len -= READ_BATCH_COUNT;
@@ -69,16 +82,16 @@ finline nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src
     return dst;
 }
 
-#if COMPILE_READ_UCS_LEVEL == 1 && COMPILE_WRITE_UCS_LEVEL == 1
-fnoinline nofail dst_t *encode_tail_escaped(dst_t *dst, const src_t *src, usize len, u32 escape_mask) {
+#if CTX_R == 1 && CTX_W == 1
+fnoinline nofail dst_t *srw_fn(encode_tail_escaped)(dst_t *dst, const src_t *src, usize len, u32 escape_mask) {
 #else
-finline nofail dst_t *encode_trailing_copy_with_cvt(register dst_t *dst, const src_t *src, usize len) {
+finline nofail dst_t *srw_fn(encode_trailing_copy_with_cvt)(register dst_t *dst, const src_t *src, usize len) {
 #endif
     assert(len && len < READ_BATCH_COUNT);
     dst_t *dst_old = dst;
     const src_t *src_end = src + len;
     const src_t *load_start = src_end - READ_BATCH_COUNT;
-#if COMPILE_READ_UCS_LEVEL != 1 || COMPILE_WRITE_UCS_LEVEL != 1
+#if CTX_R != 1 || CTX_W != 1
     const vec_a vec = *(vec_u *)load_start;
     const u32 escape_mask = escape_mask_to_bitmask(get_escape_mask(vec));
 #endif
@@ -89,7 +102,7 @@ restart:;
     // for the case len == 1 and every character escapes,
     // the reserved count is `max_json_bytes_per_unicode`.
     // excess written count = max(READ_BATCH_COUNT - max_json_bytes_per_unicode, 0)
-    avx2_trailing_cvt(src, src_end, dst);
+    rw_fn(avx2_trailing_cvt)(src, src_end, dst);
     if (likely(!real_escape_mask)) {
         dst += len;
     } else {
@@ -112,25 +125,24 @@ restart:;
     return dst;
 }
 
-#if COMPILE_READ_UCS_LEVEL == 1 && COMPILE_WRITE_UCS_LEVEL == 1
-finline nofail dst_t *encode_trailing_copy_with_cvt(dst_t *dst, const src_t *src, usize len) {
+#if CTX_R == 1 && CTX_W == 1
+finline nofail dst_t *srw_fn(encode_trailing_copy_with_cvt)(dst_t *dst, const src_t *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     const src_t *src_end = src + len;
     const vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
     const u32 escape_mask = escape_mask_to_bitmask(get_escape_mask(vec)) & (UINT32_MAX << (32 - len));
-    if (unlikely(escape_mask)) return encode_tail_escaped(dst, src, len, escape_mask);
-    avx2_trailing_cvt(src, src_end, dst);
+    if (unlikely(escape_mask)) return srw_fn(encode_tail_escaped)(dst, src, len, escape_mask);
+    rw_fn(avx2_trailing_cvt)(src, src_end, dst);
     return dst + len;
 }
 #endif
 
 // excess written count = READ_BATCH_COUNT - max_json_bytes_per_unicode
 // 26 >= excess written count >= 2
-finline nofail dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
-    dst = encode_unicode_loop(dst, &src, &len);
-    if (len) dst = encode_trailing_copy_with_cvt(dst, src, len);
+finline nofail dst_t *srw_fn(encode_unicode_impl)(dst_t *dst, const src_t *src, usize len) {
+    dst = srw_fn(encode_unicode_loop)(dst, &src, &len);
+    if (len) dst = srw_fn(encode_trailing_copy_with_cvt)(dst, src, len);
     return dst;
 }
 
-#include "compile_context/srw_out.inl.h"
-#undef _CompileVectorBits
+#include "ctx/leave.h"

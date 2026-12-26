@@ -23,14 +23,21 @@
 #include "common.h"
 #include "encode/indent.h"
 
-#define COMPILE_INDENT_LEVEL 0
-#include "traverse.inl.h"
-#undef COMPILE_INDENT_LEVEL
+#define CTX_W 1
 
-#define COMPILE_INDENT_LEVEL 2
+#define CTX_I 0
+#include "reserve_cnt.inl.h"
 #include "traverse.inl.h"
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 4
+#define CTX_I 2
+#include "reserve_cnt.inl.h"
 #include "traverse.inl.h"
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
+
+#define CTX_I 4
+#include "reserve_cnt.inl.h"
+#include "traverse.inl.h"
+#undef CTX_I
+
+#undef CTX_W

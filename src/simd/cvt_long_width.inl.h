@@ -20,56 +20,56 @@
  SOFTWARE.
  *============================================================================*/
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_R 1
+#define CTX_W 1
 #include "cvt_long.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 1
+#define CTX_W 2
 #include "cvt_long.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 1
+#define CTX_W 4
 #include "cvt_long.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_R 2
+#define CTX_W 1
 #include "cvt_long.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 2
+#define CTX_W 2
 #include "cvt_long.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 2
+#define CTX_W 4
 #include "cvt_long.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 1
+#define CTX_R 4
+#define CTX_W 1
 #include "cvt_long.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 2
+#define CTX_R 4
+#define CTX_W 2
 #include "cvt_long.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 4
+#define CTX_R 4
+#define CTX_W 4
 #include "cvt_long.inl.h"
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R

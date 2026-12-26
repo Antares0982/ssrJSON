@@ -30,68 +30,112 @@
 #include "ucs_str.h"
 #include "writers.h"
 
-// Macros push
-#include "simd/compile_feature_check.h"
-#define COMPILE_INDENT_LEVEL 0
+#define CTX_I 0
 
-#define COMPILE_UCS_LEVEL 4
+#define CTX_U 4
+#define CTX_R 4
+#define CTX_W 4
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 2
+#define CTX_U 2
+#define CTX_R 2
+#define CTX_W 2
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 1
+#define CTX_U 1
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 0
+#define CTX_U 0
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 2
+#define CTX_I 2
 
-#define COMPILE_UCS_LEVEL 4
+#define CTX_U 4
+#define CTX_R 4
+#define CTX_W 4
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 2
+#define CTX_U 2
+#define CTX_R 2
+#define CTX_W 2
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 1
+#define CTX_U 1
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 0
+#define CTX_U 0
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#undef COMPILE_INDENT_LEVEL
+#undef CTX_I
 
-#define COMPILE_INDENT_LEVEL 4
+#define CTX_I 4
 
-#define COMPILE_UCS_LEVEL 4
+#define CTX_U 4
+#define CTX_R 4
+#define CTX_W 4
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 2
+#define CTX_U 2
+#define CTX_R 2
+#define CTX_W 2
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 1
+#define CTX_U 1
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-#define COMPILE_UCS_LEVEL 0
+#define CTX_U 0
+#define CTX_R 1
+#define CTX_W 1
 #include "ucs_obj.inl.h"
-#undef COMPILE_UCS_LEVEL
+#undef CTX_W
+#undef CTX_R
+#undef CTX_U
 
-// Macros pop
-#undef COMPILE_INDENT_LEVEL
-#undef _CompileVectorBits
+#undef CTX_I
 
 #endif // ENCODE_IMPL_WRAP_H

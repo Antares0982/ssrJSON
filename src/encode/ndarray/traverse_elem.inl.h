@@ -29,19 +29,19 @@
  */
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_INDENT_LEVEL
+#    ifndef CTX_I
 #        include "encode/indent.h"
 #        include "encode/shared.h"
 #        define NDARRAY_SUFFIX i32
 #        define NDARRAY_ELEM_T i32
 #        define NDARRAY_WRITE_ELEM ndarray_write_i32_elem
-#        define COMPILE_INDENT_LEVEL 0
-#        include "compile_context/iw_in.inl.h"
+#        define CTX_I 0
+#        include "ctx/enter.h"
 #    endif
 #endif
 
 #ifndef _ndarray_traverse_fn
-#    define _ndarray_traverse_fn cat3(_ndarray_traverse, NDARRAY_SUFFIX, __INDENT_NAME)
+#    define _ndarray_traverse_fn cat3(_ndarray_traverse, NDARRAY_SUFFIX, CTX_I_TAG)
 #endif
 
 /*
@@ -75,7 +75,7 @@ static nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array
             if (shape[depth] > 0) {
                 /* non-empty: back over trailing comma from last child */
                 writer--;
-                writer = ndarray_write_indent(writer, base_nested_depth + depth);
+                writer = iw_fn(write_unicode_indent)(writer, base_nested_depth + depth);
             }
             *writer++ = ']';
             *writer++ = ',';
@@ -91,7 +91,7 @@ static nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array
             ssize n = stack[depth].remaining;
             ssize elem_indent = base_nested_depth + depth + 1;
             for (ssize i = 0; i < n; i++) {
-                writer = ndarray_write_indent(writer, elem_indent);
+                writer = iw_fn(write_unicode_indent)(writer, elem_indent);
                 writer = NDARRAY_WRITE_ELEM(writer, *(const NDARRAY_ELEM_T *)(p + i * stride));
             }
             stack[depth].remaining = 0;
@@ -106,7 +106,7 @@ static nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array
             stack[depth].remaining = shape[depth];
             stack[depth].stride = strides[depth];
 
-            writer = ndarray_write_indent(writer, base_nested_depth + depth);
+            writer = iw_fn(write_unicode_indent)(writer, base_nested_depth + depth);
             *writer++ = '[';
         }
     }

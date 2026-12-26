@@ -29,12 +29,12 @@
 #include "ssrjson.h"
 #include "tools.h"
 #include "ucs.h"
-//
-#include "simd/compile_feature_check.h"
+
+#define CTX_BITS SIMD_BITS
 
 // ascii
-#define COMPILE_UCS_LEVEL 0
-#define COMPILE_READ_UCS_LEVEL 1
+#define CTX_U 0
+#define CTX_R 1
 
 #define READ_ROOT_IMPL loads_root_pretty
 #define DECODE_READ_PRETTY 1
@@ -50,12 +50,12 @@
 //
 #include "typed.inl.h"
 
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_U
 
 // ucs1
-#define COMPILE_UCS_LEVEL 1
-#define COMPILE_READ_UCS_LEVEL 1
+#define CTX_U 1
+#define CTX_R 1
 
 #define READ_ROOT_IMPL loads_root_pretty
 #define DECODE_READ_PRETTY 1
@@ -71,12 +71,12 @@
 //
 #include "typed.inl.h"
 
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_U
 
 // ucs2
-#define COMPILE_UCS_LEVEL 2
-#define COMPILE_READ_UCS_LEVEL 2
+#define CTX_U 2
+#define CTX_R 2
 
 #define READ_ROOT_IMPL loads_root_pretty
 #define DECODE_READ_PRETTY 1
@@ -92,12 +92,12 @@
 //
 #include "typed.inl.h"
 
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_U
 
 // ucs4
-#define COMPILE_UCS_LEVEL 4
-#define COMPILE_READ_UCS_LEVEL 4
+#define CTX_U 4
+#define CTX_R 4
 
 #define READ_ROOT_IMPL loads_root_pretty
 #define DECODE_READ_PRETTY 1
@@ -113,11 +113,11 @@
 //
 #include "typed.inl.h"
 
-#undef COMPILE_READ_UCS_LEVEL
-#undef COMPILE_UCS_LEVEL
+#undef CTX_R
+#undef CTX_U
 
 
-#undef _CompileVectorBits
+#undef CTX_BITS
 
 
 #endif // SSRJSON_DECODE_DECODE_STR_ROOT_WRAP_H

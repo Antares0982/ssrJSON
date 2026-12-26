@@ -21,16 +21,26 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef COMPILE_READ_UCS_LEVEL
+#    ifndef CTX_R
 #        include "simd/vec.h"
-#        define COMPILE_READ_UCS_LEVEL 1
+#        define CTX_R 1
 #    endif
+#    ifndef CTX_BITS
+#        define CTX_BITS 128
+#    endif
+#endif
+
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
 #endif
 //
 #include "common.h"
 //
-#define _CompileVectorBits 128
-#include "compile_context/sr_in.inl.h"
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 #include "simd/mask_table.h"
 
 finline vec_a get_high_mask(usize count) {
@@ -76,13 +86,9 @@ finline u16 escape_mask_to_bitmask(vec_a mask) {
     return bitmask;
 }
 
-finline usize escape_mask_to_done_count(vec_a mask) {
-    return u32_tz_bits(escape_mask_to_bitmask(mask)) / COMPILE_READ_UCS_LEVEL;
-}
+finline usize escape_mask_to_done_count(vec_a mask) { return u32_tz_bits(escape_mask_to_bitmask(mask)) / CTX_R; }
 
-finline usize escape_mask_to_done_count_no_eq0(vec_a mask) {
-    return u32_tz_bits(get_bitmask_from_u8(mask)) / COMPILE_READ_UCS_LEVEL;
-}
+finline usize escape_mask_to_done_count_no_eq0(vec_a mask) { return u32_tz_bits(get_bitmask_from_u8(mask)) / CTX_R; }
 
 finline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4) {
     u64 bitmask1, bitmask2, bitmask3, bitmask4;
@@ -93,8 +99,7 @@ finline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, vec_a 
     u64 bitmask;
     bitmask = bitmask1 | (bitmask2 << 16) | (bitmask3 << 32) | (bitmask4 << 48);
     assert(bitmask);
-    return u64_tz_bits(bitmask) / COMPILE_READ_UCS_LEVEL;
+    return u64_tz_bits(bitmask) / CTX_R;
 }
 
-#include "compile_context/sr_out.inl.h"
-#undef _CompileVectorBits
+#include "ctx/leave.h"

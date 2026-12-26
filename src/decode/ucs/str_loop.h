@@ -27,37 +27,37 @@
 #include "simd/impl.h"
 #include "simd/vec.h"
 #include "tools.h"
-//
-#include "simd/compile_feature_check.h"
+
+#define CTX_BITS SIMD_BITS
 
 // _r_impls and decoder_impl/_sr_loop_impls
-#define COMPILE_READ_UCS_LEVEL 1
+#define CTX_R 1
 #include "str_impl.inl.h"
 #if SSRJSON_SCALAR
 #    include "simd/scalar/scan.inl.h"
 #else
 #    include "str_loop.inl.h"
 #endif
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
+#define CTX_R 2
 #include "str_impl.inl.h"
 #if SSRJSON_SCALAR
 #    include "simd/scalar/scan.inl.h"
 #else
 #    include "str_loop.inl.h"
 #endif
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
+#define CTX_R 4
 #include "str_impl.inl.h"
 #if SSRJSON_SCALAR
 #    include "simd/scalar/scan.inl.h"
 #else
 #    include "str_loop.inl.h"
 #endif
-#undef COMPILE_READ_UCS_LEVEL
+#undef CTX_R
 
-#undef _CompileVectorBits
+#undef CTX_BITS
 
 #endif // SSRJSON_DECODE_STR_DECODER_IMPL_WRAP_H

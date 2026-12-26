@@ -26,18 +26,14 @@
 #include "simd/detect.h"
 #include "simd/vec.h"
 #include "tools.h"
-//
-#include "simd/compile_feature_check.h"
-//
-#include "compile_context/s_in.inl.h"
 
 #if BUILD_MULTI_LIB && SSRJSON_SIMD_X64
-#    if _CompileVectorBits == 512
+#    if SIMD_BITS == 512
 #        define GUARDED_SIMD                        \
             do {                                    \
                 if (!SupportAvx512) return SKIPPED; \
             } while (0)
-#    elif _CompileVectorBits == 256
+#    elif SIMD_BITS == 256
 #        define GUARDED_SIMD                      \
             do {                                  \
                 if (!SupportAvx2) return SKIPPED; \
@@ -60,11 +56,11 @@ int simd_sym(test_cvt_u8_to_u16)(void) {
     u8 input[16];
     u16 dst[8];
 #    elif SSRJSON_SIMD_X64
-#        if _CompileVectorBits == 512
+#        if SIMD_BITS == 512
     GUARDED_SIMD;
     u8 input[32];
     u16 dst[32];
-#        elif _CompileVectorBits == 256
+#        elif SIMD_BITS == 256
     GUARDED_SIMD;
     u8 input[16];
     u16 dst[16];
@@ -79,12 +75,12 @@ int simd_sym(test_cvt_u8_to_u16)(void) {
         RANDOM_FILL(input);
         GARBAGE_FILL(dst);
 //
-#    if _CompileVectorBits == 512
-        *(vec_u16_512_u *)dst = cvt_u8_to_u16(*(vec_u8_256_u *)input);
-#    elif _CompileVectorBits == 256
-        *(vec_u16_256_u *)dst = cvt_u8_to_u16(*(vec_u8_128_u *)input);
+#    if SIMD_BITS == 512
+        *(vec_u16_512_u *)dst = simd_cur(cvt_u8_to_u16)(*(vec_u8_256_u *)input);
+#    elif SIMD_BITS == 256
+        *(vec_u16_256_u *)dst = simd_cur(cvt_u8_to_u16)(*(vec_u8_128_u *)input);
 #    else
-        *(vec_u16_128_u *)dst = cvt_u8_to_u16(*(vec_u8_128_u *)input);
+        *(vec_u16_128_u *)dst = simd_cur(cvt_u8_to_u16)(*(vec_u8_128_u *)input);
 #    endif
         for (usize i = 0; i < count_of(dst); i++) { CHECK(dst[i] == input[i]); }
     }
@@ -97,11 +93,11 @@ int simd_sym(test_cvt_u8_to_u32)(void) {
     u8 input[16];
     u32 dst[4];
 #    elif SSRJSON_SIMD_X64
-#        if _CompileVectorBits == 512
+#        if SIMD_BITS == 512
     GUARDED_SIMD;
     u8 input[16];
     u32 dst[16];
-#        elif _CompileVectorBits == 256
+#        elif SIMD_BITS == 256
     GUARDED_SIMD;
     u8 input[16];
     u32 dst[8];
@@ -117,12 +113,12 @@ int simd_sym(test_cvt_u8_to_u32)(void) {
         RANDOM_FILL(input);
         GARBAGE_FILL(dst);
         //
-#    if _CompileVectorBits == 512
-        *(vec_u32_512_u *)dst = cvt_u8_to_u32(*(vec_u8_128_u *)input);
-#    elif _CompileVectorBits == 256
-        *(vec_u32_256_u *)dst = cvt_u8_to_u32(*(vec_u8_128_u *)input);
+#    if SIMD_BITS == 512
+        *(vec_u32_512_u *)dst = simd_cur(cvt_u8_to_u32)(*(vec_u8_128_u *)input);
+#    elif SIMD_BITS == 256
+        *(vec_u32_256_u *)dst = simd_cur(cvt_u8_to_u32)(*(vec_u8_128_u *)input);
 #    else
-        *(vec_u32_128_u *)dst = cvt_u8_to_u32(*(vec_u8_128_u *)input);
+        *(vec_u32_128_u *)dst = simd_cur(cvt_u8_to_u32)(*(vec_u8_128_u *)input);
 #    endif
         for (usize i = 0; i < count_of(dst); i++) { CHECK(dst[i] == input[i]); }
     }
@@ -136,11 +132,11 @@ int simd_sym(test_cvt_u16_to_u32)(void) {
     u32 dst[4];
 #    elif SSRJSON_SIMD_X64
 
-#        if _CompileVectorBits == 512
+#        if SIMD_BITS == 512
     GUARDED_SIMD;
     u16 input[16];
     u32 dst[16];
-#        elif _CompileVectorBits == 256
+#        elif SIMD_BITS == 256
     GUARDED_SIMD;
     u16 input[8];
     u32 dst[8];
@@ -157,12 +153,12 @@ int simd_sym(test_cvt_u16_to_u32)(void) {
         RANDOM_FILL(input);
         GARBAGE_FILL(dst);
         //
-#    if _CompileVectorBits == 512
-        *(vec_u32_512_u *)dst = cvt_u16_to_u32(*(vec_u16_256_u *)input);
-#    elif _CompileVectorBits == 256
-        *(vec_u32_256_u *)dst = cvt_u16_to_u32(*(vec_u16_128_u *)input);
+#    if SIMD_BITS == 512
+        *(vec_u32_512_u *)dst = simd_cur(cvt_u16_to_u32)(*(vec_u16_256_u *)input);
+#    elif SIMD_BITS == 256
+        *(vec_u32_256_u *)dst = simd_cur(cvt_u16_to_u32)(*(vec_u16_128_u *)input);
 #    else
-        *(vec_u32_128_u *)dst = cvt_u16_to_u32(*(vec_u16_128_u *)input);
+        *(vec_u32_128_u *)dst = simd_cur(cvt_u16_to_u32)(*(vec_u16_128_u *)input);
 #    endif
         for (usize i = 0; i < count_of(dst); i++) { CHECK(dst[i] == input[i]); }
     }
@@ -543,6 +539,3 @@ int simd_sym(test_utf8_shuffle_index_bound)(void) {
     return PASSED;
 #endif
 }
-
-#include "compile_context/s_out.inl.h"
-#undef _CompileVectorBits

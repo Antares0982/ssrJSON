@@ -27,10 +27,6 @@
 #include "py_compat.h"
 #include "simd/cvt_long.h"
 #include "simd/memcpy.h"
-//
-#include "simd/compile_feature_check.h"
-//
-#include "compile_context/s_in.inl.h"
 
 /*==============================================================================
  * Fast path unicode copy for decoding string.
@@ -52,7 +48,7 @@ finline void copy_to_new_unicode_ucs2(void **dst_addr, PyObject *ret, bool need_
     } else {
         u8 *dst = (kind == 0) ? py_ascii_data(ret) : py_ucs1_data(ret);
         *dst_addr = dst;
-        make_s_name(long_cvt_u16_u8)(dst, src, count);
+        simd_cur(long_cvt_u16_u8)(dst, src, count);
     }
 }
 
@@ -66,7 +62,7 @@ finline void copy_to_new_unicode_ucs4(void **dst_addr, PyObject *ret, bool need_
         if (kind <= 1) {
             u8 *dst = (kind == 0) ? py_ascii_data(ret) : py_ucs1_data(ret);
             *dst_addr = dst;
-            make_s_name(long_cvt_u32_u8)(dst, src, count);
+            simd_cur(long_cvt_u32_u8)(dst, src, count);
         } else {
             // this should be unlikely, use noinline version
             u16 *dst = py_ucs2_data(ret);
@@ -75,8 +71,5 @@ finline void copy_to_new_unicode_ucs4(void **dst_addr, PyObject *ret, bool need_
         }
     }
 }
-
-#include "compile_context/s_out.inl.h"
-#undef _CompileVectorBits
 
 #endif // SSRJSON_DECODE_STR_COPY_TO_NEW_H

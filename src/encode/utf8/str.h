@@ -31,23 +31,24 @@
 #endif
 #include "shared.h"
 #include "simd/vec.h"
-//
-#include "simd/compile_feature_check.h"
-/* write to u8, COMPILE_WRITE_UCS_LEVEL is always 1.*/
-#define COMPILE_WRITE_UCS_LEVEL 1
-/* ASCII and UCS1: COMPILE_READ_UCS_LEVEL is 1. */
-#define COMPILE_READ_UCS_LEVEL 1
-#include "compile_context/srw_in.inl.h"
+
+#define CTX_BITS SIMD_BITS
+/* write to u8, CTX_W is always 1.*/
+#define CTX_W 1
+/* ASCII and UCS1: CTX_R is 1. */
+#define CTX_R 1
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 /* ASCII src. */
 finline nofail u8 *bytes_write_ascii(u8 *writer, const u8 *src, usize len) {
     // reuse the unicode encode loop.
     // excess written bytes = ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode >= 2
 #if SSRJSON_SCALAR
-    writer = encode_unicode_impl(writer, src, len);
+    writer = srw_fn(encode_unicode_impl)(writer, src, len);
 #else
-    writer = encode_unicode_loop(writer, &src, &len);
-    if (len) writer = encode_trailing_copy_with_cvt(writer, src, len);
+    writer = srw_fn(encode_unicode_loop)(writer, &src, &len);
+    if (len) writer = srw_fn(encode_trailing_copy_with_cvt)(writer, src, len);
 #endif
     return writer;
 }
@@ -109,9 +110,9 @@ finline u8 *nofail b_buf_apd_ascii_str(u8 *writer, const u8 *src, usize len, ct_
 }
 
 #if SSRJSON_SCALAR
-#    include "compile_context/srw_out.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
+#    include "ctx/leave.h"
+#    undef CTX_W
+#    undef CTX_R
 #    include "simd/scalar/utf8.h"
 #else
 /* UCS1 src. */
@@ -121,7 +122,7 @@ finline void check_ascii_in_ucs1_and_get_done_count(vec_a vec, bool *out_checked
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
     vec_a t3 = checker_masks[2];
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u64 m;
 
     m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec);
@@ -137,7 +138,7 @@ finline void check_ascii_in_ucs1_and_get_done_count(vec_a vec, bool *out_checked
 
 finline void check_ascii_in_ucs1_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t = broadcast(0);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u64 m;
 
     m = signed_cmpgt_bitmask(t, vec);
@@ -234,7 +235,7 @@ finline nofail u8 *bytes_write_ucs1(u8 *writer, const u8 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = bytes_write_ucs1_trailing(writer, src, len);
+    if (len) writer = s_fn(bytes_write_ucs1_trailing)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
@@ -280,7 +281,7 @@ finline nofail u8 *bytes_write_ucs1_raw_utf8(u8 *writer, const u8 *src, usize le
         src++;
         len--;
     }
-    if (len) writer = bytes_write_ucs1_raw_utf8_trailing(writer, src, len);
+    if (len) writer = s_fn(bytes_write_ucs1_raw_utf8_trailing)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
@@ -309,14 +310,15 @@ finline nofail u8 *bytes_write_ucs1_raw_utf8_wrapped(u8 *writer, const u8 *src, 
     return bytes_write_ucs1_raw_utf8_str(writer, src, len, is_compact);
 }
 
-#    include "compile_context/srw_out.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
+#    include "ctx/leave.h"
+#    undef CTX_W
+#    undef CTX_R
 
 /* UCS2 src. */
-#    define COMPILE_READ_UCS_LEVEL 2
-#    define COMPILE_WRITE_UCS_LEVEL 1
-#    include "compile_context/srw_in.inl.h"
+#    define CTX_R 2
+#    define CTX_W 1
+#    include "ctx/enter.h"
+#    include "ctx/simd_enter.h"
 
 finline void check_ascii_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a *checker_masks = (vec_a *)&CheckerMasks;
@@ -325,7 +327,7 @@ finline void check_ascii_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked
     vec_a t2 = checker_masks[1];
     vec_a t3 = checker_masks[2];
     vec_a t4 = broadcast(0x7f);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u32 m;
     m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
 #    elif SSRJSON_SIMD_X64
@@ -343,7 +345,7 @@ finline void check_ascii_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked
 finline void check_ascii_in_ucs2_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t3 = broadcast(0);
     vec_a t4 = broadcast(0x7f);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u32 m;
     m = signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
 #    elif SSRJSON_SIMD_X64
@@ -426,7 +428,7 @@ finline nofail u8 *ascii_in_ucs2_encode_loop_raw_utf8(u8 *dst, const u16 **src_a
 finline void check_2bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t1 = broadcast(0x80);
     vec_a t2 = broadcast(0x7ff);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u32 m;
     m = unsigned_cmpgt_bitmask(t1, vec) | unsigned_cmpgt_bitmask(vec, t2);
 #    elif SSRJSON_SIMD_X64
@@ -453,9 +455,9 @@ finline nofail u8 *_2bytes_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, us
 
     // write
 #    if SSRJSON_SIMD_X64
-#        if _CompileVectorBits == 512
+#        if CTX_BITS == 512
     ucs2_encode_2bytes_utf8_avx512(dst, vec);
-#        elif _CompileVectorBits == 256
+#        elif CTX_BITS == 256
     ucs2_encode_2bytes_utf8_avx2(dst, vec);
 #        else
     ucs2_encode_2bytes_utf8_sse2(dst, vec);
@@ -488,7 +490,7 @@ finline void check_3bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checke
     vec_a t2 = broadcast(0xd7ff);
     vec_a t3 = broadcast(0xe000);
 
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u32 m;
 
     m = unsigned_cmplt_bitmask(vec, t1) | (unsigned_cmpgt_bitmask(vec, t2) & unsigned_cmplt_bitmask(vec, t3));
@@ -577,7 +579,7 @@ finline u8 *bytes_write_ucs2(u8 *writer, const u16 *src, usize len) {
             assert(!CAN_LOOP);
             break;
         } else {
-#    if _CompileVectorBits >= 256 || __SSSE3__
+#    if CTX_BITS >= 256 || __SSSE3__
             bool continuous;
             while (CAN_LOOP) {
                 writer = _3bytes_in_ucs2_encode_loop(writer, &src, &len, &continuous);
@@ -597,7 +599,7 @@ finline u8 *bytes_write_ucs2(u8 *writer, const u16 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = bytes_write_ucs2_trailing(writer, src, len);
+    if (len) writer = s_fn(bytes_write_ucs2_trailing)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
@@ -643,7 +645,7 @@ finline u8 *bytes_write_ucs2_raw_utf8(u8 *writer, const u16 *src, usize len) {
             assert(!CAN_LOOP);
             break;
         } else {
-#    if _CompileVectorBits >= 256 || __SSSE3__
+#    if CTX_BITS >= 256 || __SSSE3__
             bool continuous;
             while (CAN_LOOP) {
                 writer = _3bytes_in_ucs2_encode_loop(writer, &src, &len, &continuous);
@@ -663,7 +665,7 @@ finline u8 *bytes_write_ucs2_raw_utf8(u8 *writer, const u16 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = bytes_write_ucs2_raw_utf8_trailing(writer, src, len);
+    if (len) writer = s_fn(bytes_write_ucs2_raw_utf8_trailing)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
@@ -692,14 +694,15 @@ finline u8 *bytes_write_ucs2_raw_utf8_wrapped(u8 *writer, const u16 *src, usize 
     return bytes_write_ucs2_raw_utf8_str(writer, src, len, is_compact);
 }
 
-#    include "compile_context/srw_out.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
+#    include "ctx/leave.h"
+#    undef CTX_W
+#    undef CTX_R
 
 /* UCS4 src. */
-#    define COMPILE_READ_UCS_LEVEL 4
-#    define COMPILE_WRITE_UCS_LEVEL 1
-#    include "compile_context/srw_in.inl.h"
+#    define CTX_R 4
+#    define CTX_W 1
+#    include "ctx/enter.h"
+#    include "ctx/simd_enter.h"
 
 finline void check_ascii_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a *checker_masks = (vec_a *)&CheckerMasks;
@@ -708,7 +711,7 @@ finline void check_ascii_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked
     vec_a t2 = checker_masks[1];
     vec_a t3 = checker_masks[2];
     vec_a t4 = broadcast(0x7f);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u32 m;
     m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
 #    elif SSRJSON_SIMD_X64
@@ -726,7 +729,7 @@ finline void check_ascii_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked
 finline void check_ascii_in_ucs4_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t3 = broadcast(0);
     vec_a t4 = broadcast(0x7f);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u32 m;
     m = signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
 #    elif SSRJSON_SIMD_X64
@@ -809,7 +812,7 @@ finline nofail u8 *ascii_in_ucs4_encode_loop_raw_utf8(u8 *dst, const u32 **src_a
 finline void check_2bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t1 = broadcast(0x80);
     vec_a t2 = broadcast(0x7ff);
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u32 m;
     m = unsigned_cmpgt_bitmask(t1, vec) | unsigned_cmpgt_bitmask(vec, t2);
 #    elif SSRJSON_SIMD_X64
@@ -836,9 +839,9 @@ finline nofail u8 *_2bytes_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, us
 
     // write
 #    if SSRJSON_SIMD_X64
-#        if _CompileVectorBits == 512
+#        if CTX_BITS == 512
     ucs4_encode_2bytes_utf8_avx512(dst, vec);
-#        elif _CompileVectorBits == 256
+#        elif CTX_BITS == 256
     ucs4_encode_2bytes_utf8_avx2(dst, vec);
 #        else
     ucs4_encode_2bytes_utf8_sse2(dst, vec);
@@ -872,7 +875,7 @@ finline void check_3bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checke
     vec_a t3 = broadcast(0xe000);
     vec_a t4 = broadcast(0xffff);
 
-#    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
     u32 m;
     m = unsigned_cmpgt_bitmask(t1, vec) | (unsigned_cmpgt_bitmask(vec, t2) & unsigned_cmpgt_bitmask(t3, vec)) |
         unsigned_cmpgt_bitmask(vec, t4);
@@ -956,7 +959,7 @@ finline u8 *bytes_write_ucs4(u8 *writer, const u32 *src, usize len) {
             assert(!CAN_LOOP);
             break;
         } else if (unicode < 0x10000) {
-#    if _CompileVectorBits >= 256 || __SSSE3__
+#    if CTX_BITS >= 256 || __SSSE3__
             bool continuous;
             while (CAN_LOOP) {
                 writer = _3bytes_in_ucs4_encode_loop(writer, &src, &len, &continuous);
@@ -978,7 +981,7 @@ finline u8 *bytes_write_ucs4(u8 *writer, const u32 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = bytes_write_ucs4_trailing(writer, src, len);
+    if (len) writer = s_fn(bytes_write_ucs4_trailing)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
@@ -1024,7 +1027,7 @@ finline u8 *bytes_write_ucs4_raw_utf8(u8 *writer, const u32 *src, usize len) {
             assert(!CAN_LOOP);
             break;
         } else if (unicode < 0x10000) {
-#    if _CompileVectorBits >= 256 || __SSSE3__
+#    if CTX_BITS >= 256 || __SSSE3__
             bool continuous;
             while (CAN_LOOP) {
                 writer = _3bytes_in_ucs4_encode_loop(writer, &src, &len, &continuous);
@@ -1046,7 +1049,7 @@ finline u8 *bytes_write_ucs4_raw_utf8(u8 *writer, const u32 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = bytes_write_ucs4_raw_utf8_trailing(writer, src, len);
+    if (len) writer = s_fn(bytes_write_ucs4_raw_utf8_trailing)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
@@ -1075,12 +1078,12 @@ finline u8 *bytes_write_ucs4_raw_utf8_wrapped(u8 *writer, const u32 *src, usize 
     return bytes_write_ucs4_raw_utf8_str(writer, src, len, is_compact);
 }
 
-#    include "compile_context/srw_out.inl.h"
-#    undef COMPILE_WRITE_UCS_LEVEL
-#    undef COMPILE_READ_UCS_LEVEL
+#    include "ctx/leave.h"
+#    undef CTX_W
+#    undef CTX_R
 
 #endif
 
-#undef _CompileVectorBits
+#undef CTX_BITS
 
 #endif // SSRJSON_ENCODE_UTF8_H

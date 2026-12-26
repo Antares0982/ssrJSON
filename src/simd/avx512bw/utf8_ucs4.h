@@ -32,10 +32,11 @@
 #include "encode/utf8/shared.h"
 #include "simd/avx2/common.h"
 //
-#define COMPILE_READ_UCS_LEVEL 4
-#define COMPILE_WRITE_UCS_LEVEL 1
-#define _CompileVectorBits 512
-#include "compile_context/srw_in.inl.h"
+#define CTX_R 4
+#define CTX_W 1
+#define CTX_BITS 512
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
 
 #define __reserve_ucs4_encode_2bytes_utf8_avx512 (32)
 
@@ -454,9 +455,9 @@ finished:;
     return writer;
 }
 
-#include "compile_context/srw_out.inl.h"
-#undef _CompileVectorBits
-#undef COMPILE_WRITE_UCS_LEVEL
-#undef COMPILE_READ_UCS_LEVEL
+#include "ctx/leave.h"
+#undef CTX_BITS
+#undef CTX_W
+#undef CTX_R
 
 #endif // SSRJSON_SIMD_AVX512VLDQBW_ENCODE_BYTES_UCS4_H

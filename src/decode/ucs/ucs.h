@@ -29,18 +29,28 @@
 #include "key_cache.h"
 #include "simd/cvt_long.h"
 #include "str_copy.h"
-//
-#include "simd/compile_feature_check.h"
-#define COMPILE_UCS_LEVEL 1
+
+#define CTX_BITS SIMD_BITS
+
+#define CTX_U 1
+#define CTX_R 1
 #include "ucs.inl.h"
-#undef COMPILE_UCS_LEVEL
-#define COMPILE_UCS_LEVEL 2
+#undef CTX_R
+#undef CTX_U
+
+#define CTX_U 2
+#define CTX_R 2
 #include "ucs.inl.h"
-#undef COMPILE_UCS_LEVEL
-#define COMPILE_UCS_LEVEL 4
+#undef CTX_R
+#undef CTX_U
+
+#define CTX_U 4
+#define CTX_R 4
 #include "ucs.inl.h"
-#undef COMPILE_UCS_LEVEL
-#undef _CompileVectorBits
+#undef CTX_R
+#undef CTX_U
+
+#undef CTX_BITS
 
 #if SSRJSON_SCALAR
 #    define decode_str_ascii decode_str_ucs1

@@ -21,26 +21,29 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    ifndef _CompileVectorBits
+#    ifndef CTX_BITS
 #        define COMPILE_CONTEXT_DECODE
 #        include "root.h"
-//
-#        include "simd/compile_feature_check.h"
-#        define COMPILE_UCS_LEVEL 0
+#        define CTX_BITS SIMD_BITS
+#        define CTX_U 0
+#        define CTX_R 1
 #    endif
 #endif
 
-
-#if COMPILE_UCS_LEVEL == 0
-#    define COMPILE_READ_UCS_LEVEL 1
-#else
-#    define COMPILE_READ_UCS_LEVEL COMPILE_UCS_LEVEL
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
 #endif
-//
-#include "compile_context/sr_in.inl.h"
+#ifndef CTX_U
+#    error "CTX_U is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
 
-finline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
-                                          bool *need_dealloc) {
+#include "ctx/enter.h"
+
+finline bool u_fn(check_and_reserve_str_buffer)(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
+                                                bool *need_dealloc) {
     // consider the max length of the buffer we need
     // assume that each string has an escape of ucs4, we need buffer with size
     // sizeof(ucs4) * len == 4 * len
@@ -63,7 +66,7 @@ finline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize
 }
 
 /** Read single value JSON document. */
-simd_noinline PyObject *loads_root_single(DecoderBuffers *decoder_context, const src_t *dat, ssize len kc_param) {
+simd_noinline PyObject *u_fn(loads_root_single)(DecoderBuffers *decoder_context, const src_t *dat, ssize len kc_param) {
 #define return_err(_pos, _type, _msg)                                                            \
     do {                                                                                         \
         if (_type == JsonDecodeError) {                                                          \
@@ -82,7 +85,7 @@ simd_noinline PyObject *loads_root_single(DecoderBuffers *decoder_context, const
     PyObject *ret = NULL;
 
     if (*cur <= U8MAX && char_is_number(*cur)) {
-        ret = loads_number(&cur, end);
+        ret = r_fn(loads_number)(&cur, end);
         if (likely(ret)) goto single_end;
         goto fail_number;
     }
@@ -90,17 +93,17 @@ simd_noinline PyObject *loads_root_single(DecoderBuffers *decoder_context, const
         // u8 *write_buffer;
         src_t *string_buffer_head;
         bool need_dealloc = false;
-        if (unlikely(!check_and_reserve_str_buffer(decoder_context, len, &string_buffer_head, &need_dealloc))) {
+        if (unlikely(!u_fn(check_and_reserve_str_buffer)(decoder_context, len, &string_buffer_head, &need_dealloc))) {
             goto fail_alloc;
         }
         cur++;
-        ret = decode_str(&cur, end, string_buffer_head, false kc_arg);
+        ret = u_fn(decode_str)(&cur, end, string_buffer_head, false kc_arg);
         if (need_dealloc) { SSRJSON_FREE((void *)((u8 *)string_buffer_head - TAIL_PAD)); }
         if (likely(ret)) goto single_end;
         goto fail_string;
     }
     if (*cur == 't') {
-        if (likely(_read_true(&cur, end))) {
+        if (likely(r_fn(_read_true)(&cur, end))) {
             Py_Immortal_IncRef(Py_True);
             ret = Py_True;
             goto single_end;
@@ -108,7 +111,7 @@ simd_noinline PyObject *loads_root_single(DecoderBuffers *decoder_context, const
         goto fail_literal_true;
     }
     if (*cur == 'f') {
-        if (likely(_read_false(&cur, end))) {
+        if (likely(r_fn(_read_false)(&cur, end))) {
             Py_Immortal_IncRef(Py_False);
             ret = Py_False;
             goto single_end;
@@ -116,19 +119,19 @@ simd_noinline PyObject *loads_root_single(DecoderBuffers *decoder_context, const
         goto fail_literal_false;
     }
     if (*cur == 'n') {
-        if (likely(_read_null(&cur, end))) {
+        if (likely(r_fn(_read_null)(&cur, end))) {
             Py_Immortal_IncRef(Py_None);
             ret = Py_None;
             goto single_end;
         }
-        if (_read_nan(&cur, end)) {
+        if (r_fn(_read_nan)(&cur, end)) {
             ret = PyFloat_FromDouble(fabs(Py_NAN));
             if (likely(ret)) goto single_end;
         }
         goto fail_literal_null;
     }
     {
-        ret = loads_inf_or_nan(false, &cur, end);
+        ret = r_fn(loads_inf_or_nan)(false, &cur, end);
         if (likely(ret)) goto single_end;
     }
     goto fail_character;
@@ -136,7 +139,7 @@ simd_noinline PyObject *loads_root_single(DecoderBuffers *decoder_context, const
 single_end:
     assert(ret);
     if (unlikely(cur < end)) {
-        if (*cur == ' ') fast_skip_spaces(&cur, end);
+        if (*cur == ' ') sr_fn(fast_skip_spaces)(&cur, end);
         if (*cur <= U8MAX && char_is_space(*cur)) {
             do { cur++; } while (*cur <= U8MAX && char_is_space(*cur));
         }
@@ -166,7 +169,7 @@ fail_cleanup:
 #undef return_err
 }
 
-finline bool should_loads_pretty(const src_t *buffer, const src_t *end) {
+finline bool u_fn(should_loads_pretty)(const src_t *buffer, const src_t *end) {
     if (end - buffer > 3) {
         // check if can use pretty read
         src_t second, third;
@@ -181,18 +184,18 @@ finline bool should_loads_pretty(const src_t *buffer, const src_t *end) {
     return false;
 }
 
-simd_noinline PyObject *decode(DecoderBuffers *decoder_context, PyUnicodeObject *in_unicode,
-                               SchemaNode *schema kc_param) {
+simd_noinline PyObject *u_fn(decode)(DecoderBuffers *decoder_context, PyUnicodeObject *in_unicode,
+                                     SchemaNode *schema kc_param) {
     // some checks
     assert(in_unicode);
     PyASCIIObject *ascii_head = py_ascii(in_unicode);
-    assert((ascii_head->state.ascii ? 0 : ascii_head->state.kind) == COMPILE_UCS_LEVEL);
+    assert((ascii_head->state.ascii ? 0 : ascii_head->state.kind) == CTX_U);
     if (unlikely(!ascii_head->length)) {
         PyErr_Format(JsonDecodeError, "input data is empty");
         return NULL;
     }
     assert(ascii_head->state.compact);
-#if COMPILE_UCS_LEVEL > 0
+#if CTX_U > 0
     const src_t *buffer = cast(src_t *, py_compact(in_unicode) + 1);
 #else
     const src_t *buffer = cast(src_t *, ascii_head + 1);
@@ -217,19 +220,18 @@ simd_noinline PyObject *decode(DecoderBuffers *decoder_context, PyUnicodeObject 
 
     /* read json document */
     if (schema) {
-        ret = make_ucs_name(loads_typed)(decoder_context, buffer, end - buffer, schema kc_arg);
+        ret = u_fn(loads_typed)(decoder_context, buffer, end - buffer, schema kc_arg);
     } else if (likely(*buffer <= U8MAX && char_is_container(*buffer))) {
-        if (should_loads_pretty(buffer, end)) {
-            ret = loads_root_pretty(decoder_context, buffer, end - buffer kc_arg);
+        if (u_fn(should_loads_pretty)(buffer, end)) {
+            ret = u_fn(loads_root_pretty)(decoder_context, buffer, end - buffer kc_arg);
         } else {
-            ret = loads_root_minify(decoder_context, buffer, end - buffer kc_arg);
+            ret = u_fn(loads_root_minify)(decoder_context, buffer, end - buffer kc_arg);
         }
     } else {
-        ret = loads_root_single(decoder_context, buffer, end - buffer kc_arg);
+        ret = u_fn(loads_root_single)(decoder_context, buffer, end - buffer kc_arg);
     }
 
     return ret;
 }
 
-#include "compile_context/sr_out.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#include "ctx/leave.h"
