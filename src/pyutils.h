@@ -52,9 +52,6 @@ extern PyTypeObject *PyNone_Type;
 #else
 #    define PyNone_Type &_PyNone_Type
 #endif
-#if PY_MINOR_VERSION >= 13
-extern PyTypeObject *PyNone_Type;
-#endif
 
 // Initialize a PyUnicode object with the given size and kind.
 force_inline void init_pyunicode(void *head, Py_ssize_t size, int kind) {

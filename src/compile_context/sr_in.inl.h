@@ -68,7 +68,6 @@
  * Names using SR context.
  */
 #    define unionvector_a_x4 ssrjson_concat2(make_sr_name(unionvector_a), x4)
-#    define unionvector_u_x4 ssrjson_concat2(make_sr_name(unionvector_u), x4)
 //
 #    define get_bitmask_from make_sr_name(get_bitmask_from)
 #    define get_escape_mask make_sr_name(get_escape_mask)

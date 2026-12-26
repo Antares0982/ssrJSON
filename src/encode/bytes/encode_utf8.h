@@ -1103,10 +1103,8 @@ force_inline u8 *bytes_write_ucs4_raw_utf8_wrapped(u8 *writer, const u32 *src, u
 #    undef COMPILE_WRITE_UCS_LEVEL
 #    undef COMPILE_READ_UCS_LEVEL
 
-#    undef _IMPL_INLINE_SPECIFIER_UCS1
-#    undef _IMPL_INLINE_SPECIFIER_UCS2
-#    undef _IMPL_INLINE_SPECIFIER_UCS4
-
 #endif
+
+#undef _CompileVectorBits
 
 #endif // SSRJSON_ENCODE_UTF8_H

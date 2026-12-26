@@ -37,7 +37,6 @@
 #undef CHECK_ESCAPE_LT512_USE_SIGNED_SATURATED_MINUS
 //
 #undef unionvector_a_x4
-#undef unionvector_u_x4
 //
 #undef get_bitmask_from
 #undef get_escape_mask

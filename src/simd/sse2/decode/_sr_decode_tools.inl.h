@@ -27,7 +27,7 @@
 #        define COMPILE_READ_UCS_LEVEL 1
 #    endif
 #    ifndef SSRJSON_SIMD_SSE2_DECODE_H
-#        include "_r_decode_tools.inl.h"
+#        include "simd/_r_decode_tools.inl.h"
 #    endif
 #endif
 
@@ -51,7 +51,7 @@ loop:;
             cur += done_count;
         }
     } else {
-        static src_t _t[2] = {' ', ' '};
+        static const src_t _t[2] = {' ', ' '};
         while (true)
             repeat_call_16({
                 if (cmpeq_2chars(cur, _t, end)) cur += 2;

@@ -202,13 +202,6 @@ static_assert(ssrjson_ftoa_allocate_length >= ssrjson_ftoa_write_length, "");
 #    endif
 #endif
 
-/** real gcc check */
-#if !defined(__clang__) && !defined(__INTEL_COMPILER) && !defined(__ICC) && defined(__GNUC__)
-#    define SSRJSON_IS_REAL_GCC 1
-#else
-#    define SSRJSON_IS_REAL_GCC 0
-#endif
-
 /** likely for compiler */
 #ifndef ssrjson_likely
 #    if ssrjson_has_builtin(__builtin_expect) || (SSRJSON_GCC_VER >= 4 && SSRJSON_GCC_VER != 5)
@@ -504,6 +497,17 @@ force_inline bool size_mul_add_overflow(usize a, usize b, usize c, usize *out) {
 #define U64(hi, lo) ((((u64)hi##UL) << 32U) + lo##UL)
 
 #define U8MAX (255)
+
+/*==============================================================================
+ * IEEE-754 Double Number Constants
+ *============================================================================*/
+#define F64_BITS 64
+#define F64_EXP_BITS 11
+#define F64_SIG_BITS 52
+#define F64_SIG_FULL_BITS 53
+#define F64_SIG_MASK U64(0x000FFFFF, 0xFFFFFFFF)
+#define F64_EXP_MASK U64(0x7FF00000, 0x00000000)
+#define F64_EXP_BIAS 1023
 
 /*==============================================================================
  * Power10 Lookup Table

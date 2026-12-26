@@ -48,7 +48,7 @@ loop:;
             cur += escape_bitmask_to_done_count(bitmask);
         }
     } else {
-        static src_t _t[2] = {' ', ' '};
+        static const src_t _t[2] = {' ', ' '};
         while (true)
             repeat_call_16({
                 if (cmpeq_2chars(cur, _t, end)) cur += 2;

@@ -79,18 +79,7 @@
 #    endif
 
 #    define SIMD_128 __m128i
-#    if defined(_MSC_VER)
-#        define SIMD_128_IU __m128i
-#    else
-#        define SIMD_128_IU __m128i_u
-#    endif
 #    define SIMD_256 __m256i
-#    if defined(_MSC_VER)
-#        define SIMD_256_IU __m256i
-#    else
-#        define SIMD_256_IU __m256i_u
-#    endif
-#    define SIMD_512 __m512i
 #elif SSRJSON_SIMD_NEON
 #    define SIMD_FEATURE_NAME neon
 #    define USING_AVX512 0

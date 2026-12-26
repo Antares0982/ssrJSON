@@ -128,38 +128,40 @@ static void module_free(void *m) {
 PyTypeObject *PyNone_Type = NULL;
 #endif
 
-PyMethodDef dumps_func_def = {"dumps", (PyCFunction)ssrjson_Dumps, METH_FASTCALL | METH_KEYWORDS,
-                              "dumps(obj, indent=None)\n--\n\nConverts arbitrary object recursively into JSON."};
+static PyMethodDef dumps_func_def = {"dumps", (PyCFunction)ssrjson_Dumps, METH_FASTCALL | METH_KEYWORDS,
+                                     "dumps(obj, indent=None)\n--\n\nConverts arbitrary object recursively into JSON."};
 
-PyMethodDef dumps_to_bytes_func_def = {"dumps_to_bytes", (PyCFunction)ssrjson_DumpsToBytes,
-                                       METH_FASTCALL | METH_KEYWORDS,
-                                       "dumps_to_bytes(obj, indent=None, is_write_cache=None)\n--\n\nConverts "
-                                       "arbitrary object recursively into JSON."};
+static PyMethodDef dumps_to_bytes_func_def = {"dumps_to_bytes", (PyCFunction)ssrjson_DumpsToBytes,
+                                              METH_FASTCALL | METH_KEYWORDS,
+                                              "dumps_to_bytes(obj, indent=None, is_write_cache=None)\n--\n\nConverts "
+                                              "arbitrary object recursively into JSON."};
 
-PyMethodDef loads_func_def = {"loads", (PyCFunction)ssrjson_Decode, METH_FASTCALL | METH_KEYWORDS,
-                              "loads(s)\n--\n\nDeserializes JSON from str, bytes or bytearray.\n\n"
-                              "loads(s, *, type=T) decodes straight into T, such as a dataclass or list[T]."};
+static PyMethodDef loads_func_def = {"loads", (PyCFunction)ssrjson_Decode, METH_FASTCALL | METH_KEYWORDS,
+                                     "loads(s)\n--\n\nDeserializes JSON from str, bytes or bytearray.\n\n"
+                                     "loads(s, *, type=T) decodes straight into T, such as a dataclass or list[T]."};
 
-PyMethodDef get_current_features_func_def = {"get_current_features", (PyCFunction)ssrjson_get_current_features,
-                                             METH_NOARGS, "get_current_features()\n--\n\nGet current features."};
+static PyMethodDef get_current_features_func_def = {"get_current_features", (PyCFunction)ssrjson_get_current_features,
+                                                    METH_NOARGS, "get_current_features()\n--\n\nGet current features."};
 
-PyMethodDef suppress_api_warning_func_def = {
+static PyMethodDef suppress_api_warning_func_def = {
         "suppress_api_warning", (PyCFunction)ssrjson_suppress_api_warning, METH_NOARGS,
         "suppress_api_warning()\n--\n\nSuppress warning when invalid arguments received."};
 
-PyMethodDef strict_argparse_func_def = {
+static PyMethodDef strict_argparse_func_def = {
         "strict_argparse", (PyCFunction)ssrjson_strict_argparse, METH_O,
         "strict_argparse(value)\n--\n\nSet strict argument parsing mode. Default is False."};
 
-PyMethodDef write_utf8_cache_func_def = {"write_utf8_cache", (PyCFunction)ssrjson_write_utf8_cache, METH_O,
-                                         "write_utf8_cache(value)\n--\n\nSet whether to write UTF-8 cache when calling "
-                                         "dumps_to_bytes(). Default is True."};
+static PyMethodDef write_utf8_cache_func_def = {
+        "write_utf8_cache", (PyCFunction)ssrjson_write_utf8_cache, METH_O,
+        "write_utf8_cache(value)\n--\n\nSet whether to write UTF-8 cache when calling "
+        "dumps_to_bytes(). Default is True."};
 
-PyMethodDef setup_numpy_types_func_def = {"setup_numpy_types", (PyCFunction)ssrjson_setup_numpy_types, METH_FASTCALL,
-                                          "setup_numpy_types(numpy_module=None)\n--\n\nSetup numpy type support. Pass "
-                                          "the numpy module or call without arguments to auto-import numpy."};
+static PyMethodDef setup_numpy_types_func_def = {
+        "setup_numpy_types", (PyCFunction)ssrjson_setup_numpy_types, METH_FASTCALL,
+        "setup_numpy_types(numpy_module=None)\n--\n\nSetup numpy type support. Pass "
+        "the numpy module or call without arguments to auto-import numpy."};
 
-const char *_getenv_write_cache(long *out_value) {
+static const char *_getenv_write_cache(long *out_value) {
     const char *env = getenv("SSRJSON_WRITE_UTF8_CACHE");
     if (env == NULL) {
         *out_value = SSRJSON_WRITE_UTF8_CACHE;

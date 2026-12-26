@@ -233,5 +233,5 @@ internal_simd_noinline PyObject *decode(DecoderBuffers *decoder_context, PyUnico
     return ret;
 }
 
-#undef COMPILE_READ_UCS_LEVEL
 #include "compile_context/sr_out.inl.h"
+#undef COMPILE_READ_UCS_LEVEL

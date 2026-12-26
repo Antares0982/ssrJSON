@@ -57,9 +57,9 @@ force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, 
 /** Read JSON document (accept all style, but optimized for pretty). */
 internal_simd_noinline PyObject *READ_ROOT_IMPL(DecoderBuffers *decoder_context, const src_t *dat,
                                                 Py_ssize_t len DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
-    static src_t _CommaReturn[2] = {',', '\n'};
-    static src_t _CommaSpace[2] = {',', ' '};
-    static src_t _ColonSpace[2] = {':', ' '};
+    static const src_t _CommaReturn[2] = {',', '\n'};
+    static const src_t _CommaSpace[2] = {',', ' '};
+    static const src_t _ColonSpace[2] = {':', ' '};
 
     const src_t *cur = dat;
     const src_t *const end = cur + len;

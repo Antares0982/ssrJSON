@@ -632,7 +632,7 @@ dumps_container:;
     }
 
     if (unlikely(!ret)) {
-        if (!PyErr_Occurred()) { PyErr_SetString(JSONEncodeError, "Failed to decode JSON: unknown error"); }
+        if (!PyErr_Occurred()) { PyErr_SetString(JSONEncodeError, "Failed to encode JSON: unknown error"); }
     }
 #if SSRJSON_GIL_ENABLED
     assert(!ret || ret->ob_refcnt == 1);
@@ -855,7 +855,7 @@ dumps_container:;
     }
 
     if (unlikely(!ret)) {
-        if (!PyErr_Occurred()) { PyErr_SetString(JSONEncodeError, "Failed to decode JSON: unknown error"); }
+        if (!PyErr_Occurred()) { PyErr_SetString(JSONEncodeError, "Failed to encode JSON: unknown error"); }
     }
 
 #if SSRJSON_GIL_ENABLED

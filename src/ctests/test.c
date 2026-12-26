@@ -484,7 +484,7 @@ static inline int _test_long_cvt(size_t from_size, size_t to_size) {
 int SIMD_NAME_MODIFIER(test_long_cvt)(void) {
     GUARDED_SIMD;
     for (usize _ = 0; _ < 10; _++) {
-        static size_t allow_sizes[3] = {1, 2, 4};
+        static const size_t allow_sizes[3] = {1, 2, 4};
         for (size_t i = 0; i < count_of(allow_sizes); ++i) {
             for (size_t j = 0; j < count_of(allow_sizes); ++j) {
                 if (i == j) continue;
@@ -544,3 +544,6 @@ int SIMD_NAME_MODIFIER(test_utf8_shuffle_index_bound)(void) {
     return PASSED;
 #endif
 }
+
+#include "compile_context/s_out.inl.h"
+#undef _CompileVectorBits

@@ -276,7 +276,7 @@ force_inline void __partial_cvt_16_u16_u8(u8 *restrict *dst_addr, const u16 *res
 
 force_inline void __partial_cvt_16_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
 #if _CompileVectorBits >= 512
-    cvt_to_dst_u32_u8_512(*dst_addr, *(vector_u_u16_512 *)*src_addr);
+    cvt_to_dst_u32_u8_512(*dst_addr, *(vector_u_u32_512 *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
 #else

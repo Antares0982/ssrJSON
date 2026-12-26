@@ -86,3 +86,6 @@ SSRJSON_EXPORTED_SYMBOL void SIMD_NAME_MODIFIER(long_cvt_noinline_u16_u8)(u8 *re
     usize len = _len;
     make_s_name(long_cvt_u16_u8)(write_start, read_start, len);
 }
+
+#include "compile_context/s_out.inl.h"
+#undef _CompileVectorBits

@@ -196,30 +196,6 @@ force_inline PyObject *get_key_cache(const void *unicode_str, decode_keyhash_t h
 #    define F64_RAW_NAN U64(0x7FF80000, 0x00000000)
 #endif
 
-/* double number bits */
-#define F64_BITS 64
-
-/* double number exponent part bits */
-#define F64_EXP_BITS 11
-
-/* double number significand part bits */
-#define F64_SIG_BITS 52
-
-/* double number significand part bits (with 1 hidden bit) */
-#define F64_SIG_FULL_BITS 53
-
-/* double number significand bit mask */
-#define F64_SIG_MASK U64(0x000FFFFF, 0xFFFFFFFF)
-
-/* double number exponent bit mask */
-#define F64_EXP_MASK U64(0x7FF00000, 0x00000000)
-
-/* double number exponent bias */
-#define F64_EXP_BIAS 1023
-
-/* double number significant digits count in decimal */
-// #define F64_DEC_DIG 17
-
 /* max significant digits count in decimal when reading double number */
 #define F64_MAX_DEC_DIG 768
 

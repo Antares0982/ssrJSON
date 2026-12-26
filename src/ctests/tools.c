@@ -51,8 +51,6 @@
             ((_u) & 0x80 ? '1' : '0'), ((_u) & 0x40 ? '1' : '0'), ((_u) & 0x20 ? '1' : '0'),                 \
             ((_u) & 0x10 ? '1' : '0'), ((_u) & 0x08 ? '1' : '0'), ((_u) & 0x04 ? '1' : '0'),                 \
             ((_u) & 0x02 ? '1' : '0'), ((_u) & 0x01 ? '1' : '0')
-#define TEST_STRINGIZE_EX(_x) #_x
-#define TEST_STRINGIZE(_x) TEST_STRINGIZE_EX(_x)
 
 uintptr_t find_extension_symbol(const char *symbol_name) {
 #ifdef _WIN32

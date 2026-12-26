@@ -36,24 +36,6 @@
  * Macros
  *============================================================================*/
 
-/* double number exponent bias */
-#define F64_EXP_BIAS 1023
-
-/* double number significand part bits */
-#define F64_SIG_BITS 52
-
-/* double number bits */
-#define F64_BITS 64
-
-/* double number exponent part bits */
-#define F64_EXP_BITS 11
-
-/* double number significand bit mask */
-#define F64_SIG_MASK U64(0x000FFFFF, 0xFFFFFFFF)
-
-/* double number exponent bit mask */
-#define F64_EXP_MASK U64(0x7FF00000, 0x00000000)
-
 /* Respect NumPy scalar alignment after PyObject_HEAD. */
 #define pyobj_scalar_value(T, obj) \
     (*ssrjson_cast(T *, ssrjson_cast(u8 *, (obj)) + size_align_up(sizeof(PyObject), _Alignof(T))))

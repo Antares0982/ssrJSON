@@ -50,9 +50,9 @@ TLS_KEY_TYPE _DecoderKeyCache_Key;
 /*==============================================================================
  * Thread local destructors
  *============================================================================*/
-void TLS_CALLBACK _tls_simple_destructor(void *ptr) { SSRJSON_TLS_FREE(ptr); }
+static void TLS_CALLBACK _tls_simple_destructor(void *ptr) { SSRJSON_TLS_FREE(ptr); }
 
-void TLS_CALLBACK _tls_decode_buffer_destructor(void *ptr) {
+static void TLS_CALLBACK _tls_decode_buffer_destructor(void *ptr) {
     if (ptr) {
 #if !SSRJSON_GIL_ENABLED
         DecoderTLSData *tls_data_ptr = (DecoderTLSData *)ptr;
@@ -70,7 +70,7 @@ void TLS_CALLBACK _tls_decode_buffer_destructor(void *ptr) {
 }
 
 #if !SSRJSON_GIL_ENABLED
-void TLS_CALLBACK _tls_decode_key_cache_destructor(void *ptr) {
+static void TLS_CALLBACK _tls_decode_key_cache_destructor(void *ptr) {
     if (ptr) {
         PyThreadState *tstate = PyThreadState_GetUnchecked();
         if (unlikely(tstate) && Py_IsInitialized()) {

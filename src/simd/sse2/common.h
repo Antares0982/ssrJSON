@@ -28,11 +28,7 @@
 //
 #include "simd/mask_table.h"
 
-#if defined(_MSC_VER) && !defined(_M_IX86) && !defined(__clang__)
-#    define extract_low_u64_from_128(_x_) ((u64)_mm_cvtsi128_si64x(_x_))
-#else
-#    define extract_low_u64_from_128(_x_) ((u64)_mm_cvtsi128_si64(_x_))
-#endif
+#define extract_low_u64_from_128(_x_) ((u64)_mm_cvtsi128_si64(_x_))
 #define extract_low_u32_from_128(_x_) ((u32)_mm_cvtsi128_si32(_x_))
 
 #define byte_rshift_128 _mm_bsrli_si128
