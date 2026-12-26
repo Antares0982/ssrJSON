@@ -36,7 +36,7 @@
 #define _CompileVectorBits 256
 #include "compile_context/srw_in.inl.h"
 
-force_inline vec_u16_256_a __ucs2_encode_2bytes_utf8_avx2_impl(vec_a y) {
+finline vec_u16_256_a __ucs2_encode_2bytes_utf8_avx2_impl(vec_a y) {
     /* abcdefgh|12300000 -> gh123[mmm]|abcdef[mm] */
     vec_u8_256_a t1 = {0x80, 0, 0x80, 2, 0x80, 4, 0x80, 6, 0x80, 8, 0x80, 10, 0x80, 12, 0x80, 14,
                        //
@@ -56,11 +56,11 @@ force_inline vec_u16_256_a __ucs2_encode_2bytes_utf8_avx2_impl(vec_a y) {
 
 #define __reserve_ucs2_encode_2bytes_utf8_avx2 (32)
 
-force_inline void ucs2_encode_2bytes_utf8_avx2(u8 *writer, vec_a y) {
+finline void ucs2_encode_2bytes_utf8_avx2(u8 *writer, vec_a y) {
     *(vec_u *)writer = __ucs2_encode_2bytes_utf8_avx2_impl(y);
 }
 
-force_inline vec_a __ucs2_encode_bytes_avx2_trailing(const u16 *src, const u16 *src_end) {
+finline vec_a __ucs2_encode_bytes_avx2_trailing(const u16 *src, const u16 *src_end) {
     const usize half = 32 / 2 / sizeof(u16);
     const u16 *t1 = src_end - half;
     const bool t1_before_src = t1 < src;
@@ -80,13 +80,13 @@ force_inline vec_a __ucs2_encode_bytes_avx2_trailing(const u16 *src, const u16 *
 
 #define __reserve_ucs2_encode_2bytes_utf8_avx2_trailing (32)
 
-force_inline void ucs2_encode_2bytes_utf8_avx2_trailing(const u16 *src, const u16 *src_end, u8 *writer) {
+finline void ucs2_encode_2bytes_utf8_avx2_trailing(const u16 *src, const u16 *src_end, u8 *writer) {
     vec_a y = __ucs2_encode_bytes_avx2_trailing(src, src_end);
-    *ssrjson_cast(vec_u16_256_u *, writer) = __ucs2_encode_2bytes_utf8_avx2_impl(y);
+    *cast(vec_u16_256_u *, writer) = __ucs2_encode_2bytes_utf8_avx2_impl(y);
 }
 
-force_inline void __ucs2_encode_3bytes_utf8_avx2_impl(vec_a y, vec_u8_128_a *out_x1, vec_u8_128_a *out_x2,
-                                                      vec_u8_128_a *out_x3, vec_u8_128_a *out_x4) {
+finline void __ucs2_encode_3bytes_utf8_avx2_impl(vec_a y, vec_u8_128_a *out_x1, vec_u8_128_a *out_x2,
+                                                 vec_u8_128_a *out_x3, vec_u8_128_a *out_x4) {
     /* abcdefgh|12345678|00000000|00000000 -> 5678[mmmm]|gh1234[mm]|abcdef[mm] */
     vec_u8_256_a t1 = {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0x80, 0x80, 4, 0x80, 0x80, 8, 0x80, 0x80, 12,
                        //
@@ -142,7 +142,7 @@ force_inline void __ucs2_encode_3bytes_utf8_avx2_impl(vec_a y, vec_u8_128_a *out
 
 #define __reserve_ucs2_encode_3bytes_utf8_avx2 (48)
 
-force_inline void ucs2_encode_3bytes_utf8_avx2(u8 *writer, vec_a y) {
+finline void ucs2_encode_3bytes_utf8_avx2(u8 *writer, vec_a y) {
     vec_u8_128_a x1, x2, x3, x4;
     __ucs2_encode_3bytes_utf8_avx2_impl(y, &x1, &x2, &x3, &x4);
     // [0, 16)
@@ -157,7 +157,7 @@ force_inline void ucs2_encode_3bytes_utf8_avx2(u8 *writer, vec_a y) {
 
 #define __reserve_ucs2_encode_3bytes_utf8_avx2_trailing (48)
 
-force_inline void ucs2_encode_3bytes_utf8_avx2_trailing(const u16 *src, const u16 *src_end, u8 *writer) {
+finline void ucs2_encode_3bytes_utf8_avx2_trailing(const u16 *src, const u16 *src_end, u8 *writer) {
     vec_a y = __ucs2_encode_bytes_avx2_trailing(src, src_end);
     vec_u8_128_a x1, x2, x3, x4;
     __ucs2_encode_3bytes_utf8_avx2_impl(y, &x1, &x2, &x3, &x4);
@@ -181,10 +181,10 @@ force_inline void ucs2_encode_3bytes_utf8_avx2_trailing(const u16 *src, const u1
  *   vector in 2-bytes range
  *   vector in 3-bytes range
  */
-force_inline u8 *bytes_write_ucs2_trailing_256(u8 *writer, const u16 *src, usize len) {
+finline u8 *bytes_write_ucs2_trailing_256(u8 *writer, const u16 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     // constants
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -207,8 +207,8 @@ restart:;
         case 1: {
             if (unlikely(is_escaped)) {
                 // excess bytes written: 8 - max_json_bytes_per_unicode = 2
-                memcpy(writer, &ControlEscapeTable_u8[cur_unicode * 8], 8);
-                writer += _ControlJump[cur_unicode];
+                memcpy(writer, &ControlEscapeTableU8[cur_unicode * 8], 8);
+                writer += ControlJumpTable[cur_unicode];
                 src++;
                 len--;
                 if (len) goto restart;
@@ -223,10 +223,10 @@ restart:;
             goto _3bytes;
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
         }
     }
-    ssrjson_unreachable();
+    unreachable();
 ascii:;
     {
         const vec_a m_not_ascii = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec) |
@@ -245,9 +245,9 @@ ascii:;
             src = last_batch_start + done_count + 1;
             writer += real_done_count;
             len = READ_BATCH_COUNT - done_count - 1;
-            if (escape_unicode >= _ControlMax && escape_unicode < 0x80 && escape_unicode != _Slash &&
-                escape_unicode != _Quote) {
-                ssrjson_unreachable();
+            if (escape_unicode >= CH_CTRL_MAX && escape_unicode < 0x80 && escape_unicode != CH_SLASH &&
+                escape_unicode != CH_QUOTE) {
+                unreachable();
             } else {
                 // excess bytes written: 16 - max_json_bytes_per_unicode = 10
                 writer = encode_one_ucs2(writer, escape_unicode);
@@ -256,7 +256,7 @@ ascii:;
             if (len) goto restart;
             goto finished;
         }
-        ssrjson_unreachable();
+        unreachable();
     }
 _2bytes:;
     {
@@ -276,7 +276,7 @@ _2bytes:;
             writer += real_done_count * 2;
             len = READ_BATCH_COUNT - done_count - 1;
             if (escape_unicode >= 0x80 && escape_unicode <= 0x7ff) {
-                ssrjson_unreachable();
+                unreachable();
             } else {
                 // excess bytes written: 8 - max_json_bytes_per_unicode = 2
                 writer = encode_one_ucs2(writer, escape_unicode);
@@ -285,7 +285,7 @@ _2bytes:;
             if (len) goto restart;
             goto finished;
         }
-        ssrjson_unreachable();
+        unreachable();
     }
 _3bytes:;
     {
@@ -307,7 +307,7 @@ _3bytes:;
             writer += real_done_count * 3;
             len = READ_BATCH_COUNT - done_count - 1;
             if (escape_unicode >= 0x800 && (escape_unicode <= 0xd7ff || escape_unicode >= 0xe000)) {
-                ssrjson_unreachable();
+                unreachable();
             } else {
                 // excess bytes written: 8 - max_json_bytes_per_unicode = 2
                 writer = encode_one_ucs2(writer, escape_unicode);
@@ -316,7 +316,7 @@ _3bytes:;
             if (len) goto restart;
             goto finished;
         }
-        ssrjson_unreachable();
+        unreachable();
     }
 finished:;
     return writer;
@@ -325,7 +325,7 @@ finished:;
 #define __readbefore_bytes_write_ucs2_raw_utf8_trailing_256 (32)
 #define __excess_bytes_write_ucs2_raw_utf8_trailing_256 (48 - max_utf8_bytes_per_ucs2)
 
-force_inline u8 *bytes_write_ucs2_raw_utf8_trailing_256(u8 *writer, const u16 *src, usize len) {
+finline u8 *bytes_write_ucs2_raw_utf8_trailing_256(u8 *writer, const u16 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     // constants
     const u16 *const src_end = src + len;
@@ -351,7 +351,7 @@ restart:;
             goto _3bytes;
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
         }
     }
     // ---unreachable here---

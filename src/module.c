@@ -30,23 +30,23 @@
 #pragma clang diagnostic ignored "-Wcast-function-type-mismatch"
 
 #if SSRJSON_GIL_ENABLED
-extern decode_cache_t _DecodeKeyCache[SSRJSON_KEY_CACHE_SIZE];
+extern decode_cache_t DecKeyCache[SSRJSON_KEY_CACHE_SIZE];
 #endif
 
-PyObject *ssrjson_Dumps(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames);
-PyObject *ssrjson_DumpsToBytes(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames);
-PyObject *ssrjson_Decode(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames);
+PyObject *ssrjson_dumps(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames);
+PyObject *ssrjson_dumps_to_bytes(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames);
+PyObject *ssrjson_loads(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames);
 PyObject *ssrjson_suppress_api_warning(PyObject *self, PyObject *args);
 PyObject *ssrjson_strict_argparse(PyObject *self, PyObject *arg);
 PyObject *ssrjson_write_utf8_cache(PyObject *self, PyObject *arg);
 PyObject *ssrjson_setup_numpy_types(PyObject *self, PyObject *const *args, ssize nargs);
 
-PyObject *JSONDecodeError = NULL;
-PyObject *JSONEncodeError = NULL;
+PyObject *JsonDecodeError = NULL;
+PyObject *JsonEncodeError = NULL;
 
-int _InvalidArgChecked = !SSRJSON_SHOULD_WARN_API_USAGE;
-int _NonstrictArgparse = SSRJSON_NONSTRICT_ARGPARSE;
-int _WriteUTF8CacheValue = SSRJSON_WRITE_UTF8_CACHE;
+int InvalidArgWarned = !SSRJSON_SHOULD_WARN_API_USAGE;
+int NonstrictArgparse = SSRJSON_NONSTRICT_ARGPARSE;
+int WriteUtf8Cache = SSRJSON_WRITE_UTF8_CACHE;
 
 
 static void module_free(void *m);
@@ -58,10 +58,10 @@ typedef struct {
 } ssrjson_module_state;
 
 // Module objects that share the process-wide state below (re-import after removal from sys.modules creates another).
-static ssize _ModuleInstanceCount = 0;
-static bool _TLSInitialized = false;
+static ssize ModuleInstanceCount = 0;
+static bool TlsInitialized = false;
 
-static struct PyModuleDef_Slot ssrjson_slots[] = {
+static struct PyModuleDef_Slot ModuleSlots[] = {
         {Py_mod_exec, (void *)ssrjson_exec}, // stage 2
 #if PY_MINOR_VERSION >= 12
         {Py_mod_multiple_interpreters, Py_MOD_MULTIPLE_INTERPRETERS_NOT_SUPPORTED}, // stage 3
@@ -71,13 +71,13 @@ static struct PyModuleDef_Slot ssrjson_slots[] = {
 #endif
         {0, NULL}};
 
-static struct PyModuleDef moduledef = {
+static struct PyModuleDef ModuleDef = {
         PyModuleDef_HEAD_INIT,
         "ssrjson",
         0,                            /* m_doc */
         sizeof(ssrjson_module_state), /* m_size */
         NULL,                         /* m_methods */
-        ssrjson_slots,                /* m_slots */
+        ModuleSlots,                  /* m_slots */
         NULL,                         /* m_traverse */
         NULL,                         /* m_clear */
         module_free                   /* m_free */
@@ -87,76 +87,76 @@ static void module_free(void *m) {
     ssrjson_module_state *state = PyModule_GetState((PyObject *)m);
     if (!state || !state->counted) return;
     state->counted = false;
-    if (--_ModuleInstanceCount > 0) return;
+    if (--ModuleInstanceCount > 0) return;
 
 #if SSRJSON_GIL_ENABLED
     for (usize i = 0; i < SSRJSON_KEY_CACHE_SIZE; i++) {
-        Py_XDECREF(_DecodeKeyCache[i].key);
-        _DecodeKeyCache[i].key = NULL;
+        Py_XDECREF(DecKeyCache[i].key);
+        DecKeyCache[i].key = NULL;
     }
 #endif
 
-    if (JSONDecodeError) {
-        Py_DECREF(JSONDecodeError);
-        JSONDecodeError = NULL;
+    if (JsonDecodeError) {
+        Py_DECREF(JsonDecodeError);
+        JsonDecodeError = NULL;
     }
 
-    if (JSONEncodeError) {
-        Py_DECREF(JSONEncodeError);
-        JSONEncodeError = NULL;
+    if (JsonEncodeError) {
+        Py_DECREF(JsonEncodeError);
+        JsonEncodeError = NULL;
     }
 
     // Cleanup numpy types
     {
-        PyTypeObject **np = (PyTypeObject **)&_NumpyTypes;
+        PyTypeObject **np = (PyTypeObject **)&NumpyTypes;
         for (int i = 0; i < NUMPY_TYPES_COUNT; i++) {
             Py_XDECREF(np[i]);
             np[i] = NULL;
         }
-        Py_CLEAR(_NumpyGetters.array_struct);
-        Py_CLEAR(_NumpyGetters.array_dtype);
-        Py_CLEAR(_NumpyGetters.dtype_fields);
+        Py_CLEAR(NumpyGetters.array_struct);
+        Py_CLEAR(NumpyGetters.array_dtype);
+        Py_CLEAR(NumpyGetters.dtype_fields);
     }
 
     ssrjson_schema_free();
 
     if (unlikely(!_ssrjson_library_tls_free())) { printf("ssrjson: failed to free TLS\n"); }
-    _TLSInitialized = false;
+    TlsInitialized = false;
 }
 
 #if PY_MINOR_VERSION >= 13
-PyTypeObject *PyNone_Type = NULL;
+PyTypeObject *PyNoneType = NULL;
 #endif
 
-static PyMethodDef dumps_func_def = {"dumps", (PyCFunction)ssrjson_Dumps, METH_FASTCALL | METH_KEYWORDS,
+static PyMethodDef DumpsMethodDef = {"dumps", (PyCFunction)ssrjson_dumps, METH_FASTCALL | METH_KEYWORDS,
                                      "dumps(obj, indent=None)\n--\n\nConverts arbitrary object recursively into JSON."};
 
-static PyMethodDef dumps_to_bytes_func_def = {"dumps_to_bytes", (PyCFunction)ssrjson_DumpsToBytes,
-                                              METH_FASTCALL | METH_KEYWORDS,
-                                              "dumps_to_bytes(obj, indent=None, is_write_cache=None)\n--\n\nConverts "
-                                              "arbitrary object recursively into JSON."};
+static PyMethodDef DumpsToBytesMethodDef = {"dumps_to_bytes", (PyCFunction)ssrjson_dumps_to_bytes,
+                                            METH_FASTCALL | METH_KEYWORDS,
+                                            "dumps_to_bytes(obj, indent=None, is_write_cache=None)\n--\n\nConverts "
+                                            "arbitrary object recursively into JSON."};
 
-static PyMethodDef loads_func_def = {"loads", (PyCFunction)ssrjson_Decode, METH_FASTCALL | METH_KEYWORDS,
+static PyMethodDef LoadsMethodDef = {"loads", (PyCFunction)ssrjson_loads, METH_FASTCALL | METH_KEYWORDS,
                                      "loads(s)\n--\n\nDeserializes JSON from str, bytes or bytearray.\n\n"
                                      "loads(s, *, type=T) decodes straight into T, such as a dataclass or list[T]."};
 
-static PyMethodDef get_current_features_func_def = {"get_current_features", (PyCFunction)ssrjson_get_current_features,
-                                                    METH_NOARGS, "get_current_features()\n--\n\nGet current features."};
+static PyMethodDef GetCurrentFeaturesMethodDef = {"get_current_features", (PyCFunction)ssrjson_get_current_features,
+                                                  METH_NOARGS, "get_current_features()\n--\n\nGet current features."};
 
-static PyMethodDef suppress_api_warning_func_def = {
+static PyMethodDef SuppressApiWarningMethodDef = {
         "suppress_api_warning", (PyCFunction)ssrjson_suppress_api_warning, METH_NOARGS,
         "suppress_api_warning()\n--\n\nSuppress warning when invalid arguments received."};
 
-static PyMethodDef strict_argparse_func_def = {
+static PyMethodDef StrictArgparseMethodDef = {
         "strict_argparse", (PyCFunction)ssrjson_strict_argparse, METH_O,
         "strict_argparse(value)\n--\n\nSet strict argument parsing mode. Default is False."};
 
-static PyMethodDef write_utf8_cache_func_def = {
+static PyMethodDef WriteUtf8CacheMethodDef = {
         "write_utf8_cache", (PyCFunction)ssrjson_write_utf8_cache, METH_O,
         "write_utf8_cache(value)\n--\n\nSet whether to write UTF-8 cache when calling "
         "dumps_to_bytes(). Default is True."};
 
-static PyMethodDef setup_numpy_types_func_def = {
+static PyMethodDef SetupNumpyTypesMethodDef = {
         "setup_numpy_types", (PyCFunction)ssrjson_setup_numpy_types, METH_FASTCALL,
         "setup_numpy_types(numpy_module=None)\n--\n\nSetup numpy type support. Pass "
         "the numpy module or call without arguments to auto-import numpy."};
@@ -210,85 +210,85 @@ static int ssrjson_exec(PyObject *module) {
         PyErr_SetString(PyExc_ImportError, err_s);
         return -1;
     }
-    _WriteUTF8CacheValue = (int)_write_utf8_cache_value;
+    WriteUtf8Cache = (int)_write_utf8_cache_value;
 
     if (PyModule_AddStringConstant(module, "__version__", SSRJSON_VERSION) < 0) { return -1; }
 
     // Add: JSONDecodeError
     // The global owns the reference from PyErr_NewException; each module object adds its own.
-    if (!JSONDecodeError) {
-        JSONDecodeError = PyErr_NewException("ssrjson.JSONDecodeError", PyExc_ValueError, NULL);
-        if (!JSONDecodeError) { return -1; }
+    if (!JsonDecodeError) {
+        JsonDecodeError = PyErr_NewException("ssrjson.JSONDecodeError", PyExc_ValueError, NULL);
+        if (!JsonDecodeError) { return -1; }
     }
 
-    err = PyModule_AddObjectRef(module, "JSONDecodeError", JSONDecodeError);
+    err = PyModule_AddObjectRef(module, "JSONDecodeError", JsonDecodeError);
     RETURN_WHEN_ERR();
 
     // Add: JSONEncodeError
-    if (!JSONEncodeError) {
-        JSONEncodeError = PyErr_NewException("ssrjson.JSONEncodeError", PyExc_ValueError, NULL);
-        if (!JSONEncodeError) { return -1; }
+    if (!JsonEncodeError) {
+        JsonEncodeError = PyErr_NewException("ssrjson.JSONEncodeError", PyExc_ValueError, NULL);
+        if (!JsonEncodeError) { return -1; }
     }
 
-    err = PyModule_AddObjectRef(module, "JSONEncodeError", JSONEncodeError);
+    err = PyModule_AddObjectRef(module, "JSONEncodeError", JsonEncodeError);
     RETURN_WHEN_ERR();
 
     PyObject *module_string = PyUnicode_FromString("ssrjson");
     if (!module_string) return -1;
 
-    ADD_FUNC_CHECKED(dumps_func_def);
-    ADD_FUNC_CHECKED(dumps_to_bytes_func_def);
-    ADD_FUNC_CHECKED(loads_func_def);
-    ADD_FUNC_CHECKED(get_current_features_func_def);
-    ADD_FUNC_CHECKED(suppress_api_warning_func_def);
-    ADD_FUNC_CHECKED(strict_argparse_func_def);
-    ADD_FUNC_CHECKED(write_utf8_cache_func_def);
-    ADD_FUNC_CHECKED(setup_numpy_types_func_def);
+    ADD_FUNC_CHECKED(DumpsMethodDef);
+    ADD_FUNC_CHECKED(DumpsToBytesMethodDef);
+    ADD_FUNC_CHECKED(LoadsMethodDef);
+    ADD_FUNC_CHECKED(GetCurrentFeaturesMethodDef);
+    ADD_FUNC_CHECKED(SuppressApiWarningMethodDef);
+    ADD_FUNC_CHECKED(StrictArgparseMethodDef);
+    ADD_FUNC_CHECKED(WriteUtf8CacheMethodDef);
+    ADD_FUNC_CHECKED(SetupNumpyTypesMethodDef);
 
     Py_DECREF(module_string);
 
     // TLS init.
-    if (!_TLSInitialized) {
+    if (!TlsInitialized) {
         if (unlikely(!_ssrjson_library_tls_init())) {
             PyErr_SetString(PyExc_ImportError, "Failed to initialize TLS");
             return -1;
         }
-        _TLSInitialized = true;
+        TlsInitialized = true;
     }
 
     if (ssrjson_schema_init(module) < 0) return -1;
 
     // codes below should not fail.
 #if PY_MINOR_VERSION >= 13
-    PyNone_Type = Py_TYPE(Py_None);
+    PyNoneType = Py_TYPE(Py_None);
 #endif
 
-    _PyFastType[T_Unicode] = (u64)&PyUnicode_Type;
-    _PyFastType[T_Long] = (u64)&PyLong_Type;
-    _PyFastType[T_Bool] = (u64)&PyBool_Type;
-    _PyFastType[T_None] = (u64)PyNone_Type;
-    _PyFastType[T_Float] = (u64)&PyFloat_Type;
-    _PyFastType[T_List] = (u64)&PyList_Type;
-    _PyFastType[T_Dict] = (u64)&PyDict_Type;
-    _PyFastType[T_Tuple] = (u64)&PyTuple_Type;
+    PyFastType[T_Unicode] = (u64)&PyUnicode_Type;
+    PyFastType[T_Long] = (u64)&PyLong_Type;
+    PyFastType[T_Bool] = (u64)&PyBool_Type;
+    PyFastType[T_None] = (u64)PyNoneType;
+    PyFastType[T_Float] = (u64)&PyFloat_Type;
+    PyFastType[T_List] = (u64)&PyList_Type;
+    PyFastType[T_Dict] = (u64)&PyDict_Type;
+    PyFastType[T_Tuple] = (u64)&PyTuple_Type;
 
     // do ssrjson internal init.
 #if SSRJSON_GIL_ENABLED
-    if (_ModuleInstanceCount == 0) { memset(_DecodeKeyCache, 0, sizeof(_DecodeKeyCache)); }
+    if (ModuleInstanceCount == 0) { memset(DecKeyCache, 0, sizeof(DecKeyCache)); }
 #endif
 
     ssrjson_module_state *state = PyModule_GetState(module);
     state->counted = true;
-    _ModuleInstanceCount++;
+    ModuleInstanceCount++;
     return 0;
 #undef ADD_FUNC_CHECKED
 #undef RETURN_WHEN_ERR
 }
 
-PyMODINIT_FUNC PyInit_ssrjson(void) { return PyModuleDef_Init(&moduledef); }
+PyMODINIT_FUNC PyInit_ssrjson(void) { return PyModuleDef_Init(&ModuleDef); }
 
 PyObject *ssrjson_suppress_api_warning(PyObject *self, PyObject *args) {
-    _InvalidArgChecked = 1;
+    InvalidArgWarned = 1;
     Py_RETURN_NONE;
 }
 
@@ -299,7 +299,7 @@ PyObject *ssrjson_strict_argparse(PyObject *self, PyObject *arg) {
         PyErr_SetString(PyExc_TypeError, "strict_argparse() argument must be True or False");
         return NULL;
     }
-    _NonstrictArgparse = value_is_false ? 1 : 0;
+    NonstrictArgparse = value_is_false ? 1 : 0;
     Py_RETURN_NONE;
 }
 
@@ -310,7 +310,7 @@ PyObject *ssrjson_write_utf8_cache(PyObject *self, PyObject *arg) {
         PyErr_SetString(PyExc_TypeError, "write_utf8_cache() argument must be True or False");
         return NULL;
     }
-    _WriteUTF8CacheValue = value_is_true ? 1 : 0;
+    WriteUtf8Cache = value_is_true ? 1 : 0;
     Py_RETURN_NONE;
 }
 
@@ -328,7 +328,7 @@ static bool _is_getset_descr(PyObject *obj) { return obj && Py_IS_TYPE(obj, &PyG
 
 /* Fetch numpy type objects from `mod` and install them into _NumpyTypes.
  * `mod` must be a borrowed reference; this function does NOT decref it. */
-force_inline PyObject *_setup_numpy_types_impl(PyObject *mod) {
+finline PyObject *_setup_numpy_types_impl(PyObject *mod) {
     // Order matches NumpyTypes struct layout.
     // np.float64 is omitted: it is a subclass of Python float, handled by T_Float.
     static const char *attr_names[] = {
@@ -339,7 +339,7 @@ force_inline PyObject *_setup_numpy_types_impl(PyObject *mod) {
     static_assert(sizeof(attr_names) / sizeof(attr_names[0]) == NUMPY_TYPES_COUNT,
                   "attr_names count must match NumpyTypes fields");
 
-    NumpyTypes tmp = {0};
+    numpy_types_t tmp = {0};
     PyTypeObject **tp = (PyTypeObject **)&tmp;
     int filled = 0;
 
@@ -356,7 +356,7 @@ force_inline PyObject *_setup_numpy_types_impl(PyObject *mod) {
     }
 
     // Keep only C-level getters, so encoding an ndarray never runs Python code.
-    NumpyGetters getters = {0};
+    numpy_getters_t getters = {0};
     {
         PyObject *dtype_type = NULL;
         if (unlikely(!_get_attr_optional(mod, "dtype", &dtype_type))) { goto fail; }
@@ -377,11 +377,11 @@ force_inline PyObject *_setup_numpy_types_impl(PyObject *mod) {
     }
 
     // Release old references then install new ones
-    PyTypeObject **np = (PyTypeObject **)&_NumpyTypes;
+    PyTypeObject **np = (PyTypeObject **)&NumpyTypes;
     for (int i = 0; i < NUMPY_TYPES_COUNT; i++) { Py_XDECREF(np[i]); }
-    _NumpyTypes = tmp;
-    NumpyGetters old_getters = _NumpyGetters;
-    _NumpyGetters = getters;
+    NumpyTypes = tmp;
+    numpy_getters_t old_getters = NumpyGetters;
+    NumpyGetters = getters;
     Py_XDECREF(old_getters.array_struct);
     Py_XDECREF(old_getters.array_dtype);
     Py_XDECREF(old_getters.dtype_fields);

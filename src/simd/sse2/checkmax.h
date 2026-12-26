@@ -28,20 +28,20 @@
 //
 #include "common.h"
 
-force_inline bool checkmax_u32_128(vec_u32_128_a y, u32 lower_bound_minus_1) {
+finline bool checkmax_u32_128(vec_u32_128_a y, u32 lower_bound_minus_1) {
     // NOTE: ucs4 range is 0-0x10FFFF. Signed compare is equal to unsigned compare
     const vec_u32_128_a t = broadcast_u32_128(lower_bound_minus_1);
     vec_u32_128_a mask = signed_cmpgt_u32_128(y, t);
     return testz_128(mask);
 }
 
-force_inline bool checkmax_u16_128(vec_u16_128_a y, u16 lower_bound_minus_1) {
+finline bool checkmax_u16_128(vec_u16_128_a y, u16 lower_bound_minus_1) {
     const vec_u16_128_a t = broadcast_u16_128(lower_bound_minus_1);
     vec_u16_128_a mask = unsigned_saturate_minus_u16_128(y, t);
     return testz_128(mask);
 }
 
-force_inline bool checkmax_u8_128(vec_u8_128_a y, u8 lower_bound_minus_1) {
+finline bool checkmax_u8_128(vec_u8_128_a y, u8 lower_bound_minus_1) {
     const vec_u8_128_a t = broadcast_u8_128(lower_bound_minus_1);
     vec_u8_128_a mask = unsigned_saturate_minus_u8_128(y, t);
     return testz_128(mask);

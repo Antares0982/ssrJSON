@@ -32,10 +32,10 @@
 #    define READ_BATCH_COUNT (_CompileVectorBits / 8 / sizeof(src_t))
 
 /* Generate function names with SIMD level and reader type. */
-#    define make_sr_name(_x_) ssrjson_concat3(_x_, src_t, _CompileVectorBits)
+#    define make_sr_name(_x_) cat3(_x_, src_t, _CompileVectorBits)
 #    ifdef COMPILE_UCS_LEVEL
 /* Generate function names with SIMD level and unicode type. */
-#        define make_s_ucs_name(_x_) ssrjson_concat3(_x_, __UCS_NAME, _CompileVectorBits)
+#        define make_s_ucs_name(_x_) cat3(_x_, __UCS_NAME, _CompileVectorBits)
 #    endif
 
 #else
@@ -50,8 +50,8 @@
  * that can be presented by a SIMD register.
  */
 #if !SSRJSON_SCALAR
-#    define vec_a ssrjson_concat4(vec, src_t, _CompileVectorBits, a)
-#    define vec_u ssrjson_concat4(vec, src_t, _CompileVectorBits, u)
+#    define vec_a cat4(vec, src_t, _CompileVectorBits, a)
+#    define vec_u cat4(vec, src_t, _CompileVectorBits, u)
 
 
 #    if !SSRJSON_SIMD_X64 || COMPILE_READ_UCS_LEVEL == 4
@@ -67,7 +67,7 @@
 /*
  * Names using SR context.
  */
-#    define vec4_a ssrjson_concat4(vec4, src_t, _CompileVectorBits, a)
+#    define vec4_a cat4(vec4, src_t, _CompileVectorBits, a)
 //
 #    define get_bitmask_from make_sr_name(get_bitmask_from)
 #    define get_escape_mask make_sr_name(get_escape_mask)
@@ -104,7 +104,7 @@
 #    define checkmax make_sr_name(checkmax)
 #    define unsigned_max make_sr_name(unsigned_max)
 #    define unsigned_max4 make_sr_name(unsigned_max4)
-#    define _CheckerMasks make_sr_name(_CheckerMasks)
+#    define CheckerMasks paste4(CheckerMasks, SRC_CAP, x, _CompileVectorBits)
 //
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
 #        define anymask_t avx512_bitmask_t

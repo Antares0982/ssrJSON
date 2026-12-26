@@ -49,7 +49,7 @@ extern u8 *xjb32(f32 value, u8 *buffer);
  * The space (cnt * sizeof(dst_t)) must be reserved before calling this function.
  */
 #if COMPILE_WRITE_UCS_LEVEL > 1 && !SSRJSON_SCALAR
-force_inline ssrjson_nofail void _cvt_up_from_u8_cnt32(dst_t *writer, const u8 *buffer) {
+finline nofail void _cvt_up_from_u8_cnt32(dst_t *writer, const u8 *buffer) {
 #    if COMPILE_WRITE_UCS_LEVEL == 2
     __partial_cvt_32_u8_u16(&writer, &buffer);
 #    else // COMPILE_WRITE_UCS_LEVEL == 4
@@ -57,7 +57,7 @@ force_inline ssrjson_nofail void _cvt_up_from_u8_cnt32(dst_t *writer, const u8 *
 #    endif
 }
 
-force_inline ssrjson_nofail void _cvt_up_from_u8_cnt24(dst_t *writer, const u8 *buffer) {
+finline nofail void _cvt_up_from_u8_cnt24(dst_t *writer, const u8 *buffer) {
 #    if COMPILE_WRITE_UCS_LEVEL == 2
     __partial_cvt_16_u8_u16(&writer, &buffer);
     __partial_cvt_8_u8_u16(&writer, &buffer);
@@ -67,7 +67,7 @@ force_inline ssrjson_nofail void _cvt_up_from_u8_cnt24(dst_t *writer, const u8 *
 #    endif
 }
 
-force_inline ssrjson_nofail void _cvt_up_from_u8_cnt16(dst_t *writer, const u8 *buffer) {
+finline nofail void _cvt_up_from_u8_cnt16(dst_t *writer, const u8 *buffer) {
 #    if COMPILE_WRITE_UCS_LEVEL == 2
     __partial_cvt_16_u8_u16(&writer, &buffer);
 #    else // COMPILE_WRITE_UCS_LEVEL == 4
@@ -75,7 +75,7 @@ force_inline ssrjson_nofail void _cvt_up_from_u8_cnt16(dst_t *writer, const u8 *
 #    endif
 }
 
-force_inline ssrjson_nofail void _cvt_up_from_u8_cnt8(dst_t *writer, const u8 *buffer) {
+finline nofail void _cvt_up_from_u8_cnt8(dst_t *writer, const u8 *buffer) {
 #    if COMPILE_WRITE_UCS_LEVEL == 2
     __partial_cvt_8_u8_u16(&writer, &buffer);
 #    else // COMPILE_WRITE_UCS_LEVEL == 4
@@ -83,7 +83,7 @@ force_inline ssrjson_nofail void _cvt_up_from_u8_cnt8(dst_t *writer, const u8 *b
 #    endif
 }
 
-force_inline ssrjson_nofail void _cvt_up_from_u8_cnt4(dst_t *writer, const u8 *buffer) {
+finline nofail void _cvt_up_from_u8_cnt4(dst_t *writer, const u8 *buffer) {
 #    if COMPILE_WRITE_UCS_LEVEL == 2
     __partial_cvt_4_u8_u16(&writer, &buffer);
 #    else // COMPILE_WRITE_UCS_LEVEL == 4
@@ -96,13 +96,13 @@ force_inline ssrjson_nofail void _cvt_up_from_u8_cnt4(dst_t *writer, const u8 *b
  * Write a u64 number to the buffer.
  * The space (32 * sizeof(dst_t)) must be reserved before calling this function.
  */
-force_inline ssrjson_nofail dst_t *u64_to_unicode(register dst_t *writer, u64 val, int sign) {
+finline nofail dst_t *u64_to_unicode(register dst_t *writer, u64 val, int sign) {
     assume(sign == 0 || sign == 1);
 #if COMPILE_WRITE_UCS_LEVEL == 1
     u8 *buffer = writer;
 #else
     //require: 20 + 1
-    ssrjson_align(32) u8 _buffer[32];
+    ssr_align(32) u8 _buffer[32];
     u8 *buffer = _buffer;
 #endif
     *buffer = '-';
@@ -111,7 +111,7 @@ force_inline ssrjson_nofail dst_t *u64_to_unicode(register dst_t *writer, u64 va
     return buffer_end;
 #else
 #    if SSRJSON_SCALAR
-    ssrjson_concat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
     _cvt_up_from_u8_cnt32(writer, buffer);
 #    endif
@@ -123,13 +123,13 @@ force_inline ssrjson_nofail dst_t *u64_to_unicode(register dst_t *writer, u64 va
  * Write a u32 number to the buffer.
  * The space (16 * sizeof(dst_t)) must be reserved before calling this function.
  */
-force_inline ssrjson_nofail dst_t *u32_to_unicode(register dst_t *writer, u32 val, int sign) {
+finline nofail dst_t *u32_to_unicode(register dst_t *writer, u32 val, int sign) {
     assume(sign == 0 || sign == 1);
 #if COMPILE_WRITE_UCS_LEVEL == 1
     u8 *buffer = writer;
 #else
     //require: 10 + 1
-    ssrjson_align(16) u8 _buffer[16];
+    ssr_align(16) u8 _buffer[16];
     u8 *buffer = _buffer;
 #endif
     *buffer = '-';
@@ -138,7 +138,7 @@ force_inline ssrjson_nofail dst_t *u32_to_unicode(register dst_t *writer, u32 va
     return buffer_end;
 #else
 #    if SSRJSON_SCALAR
-    ssrjson_concat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
     _cvt_up_from_u8_cnt16(writer, buffer);
 #    endif
@@ -150,13 +150,13 @@ force_inline ssrjson_nofail dst_t *u32_to_unicode(register dst_t *writer, u32 va
  * Write a u16 number to the buffer.
  * The space (8 * sizeof(dst_t)) must be reserved before calling this function.
  */
-force_inline ssrjson_nofail dst_t *u16_to_unicode(register dst_t *writer, u16 val, int sign) {
+finline nofail dst_t *u16_to_unicode(register dst_t *writer, u16 val, int sign) {
     assume(sign == 0 || sign == 1);
 #if COMPILE_WRITE_UCS_LEVEL == 1
     u8 *buffer = writer;
 #else
     //require: 5 + 1
-    ssrjson_align(8) u8 _buffer[8];
+    ssr_align(8) u8 _buffer[8];
     u8 *buffer = _buffer;
 #endif
     *buffer = '-';
@@ -165,7 +165,7 @@ force_inline ssrjson_nofail dst_t *u16_to_unicode(register dst_t *writer, u16 va
     return buffer_end;
 #else
 #    if SSRJSON_SCALAR
-    ssrjson_concat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
     _cvt_up_from_u8_cnt8(writer, buffer);
 #    endif
@@ -177,13 +177,13 @@ force_inline ssrjson_nofail dst_t *u16_to_unicode(register dst_t *writer, u16 va
  * Write a u8 number to the buffer.
  * The space (4 * sizeof(dst_t)) must be reserved before calling this function.
  */
-force_inline ssrjson_nofail dst_t *u8_to_unicode(register dst_t *writer, u8 val, int sign) {
+finline nofail dst_t *u8_to_unicode(register dst_t *writer, u8 val, int sign) {
     assume(sign == 0 || sign == 1);
 #if COMPILE_WRITE_UCS_LEVEL == 1
     u8 *buffer = writer;
 #else
     //require: 3 + 1
-    ssrjson_align(4) u8 _buffer[4];
+    ssr_align(4) u8 _buffer[4];
     u8 *buffer = _buffer;
 #endif
     *buffer = '-';
@@ -192,7 +192,7 @@ force_inline ssrjson_nofail dst_t *u8_to_unicode(register dst_t *writer, u8 val,
     return buffer_end;
 #else
 #    if SSRJSON_SCALAR
-    ssrjson_concat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
     _cvt_up_from_u8_cnt4(writer, buffer);
 #    endif
@@ -204,7 +204,7 @@ force_inline ssrjson_nofail dst_t *u8_to_unicode(register dst_t *writer, u8 val,
  * Write a f64 number to the buffer.
  * The space (ssrjson_dtoa_write_length * sizeof(dst_t)) must be reserved before calling this function.
  */
-force_inline ssrjson_nofail dst_t *f64_to_unicode(register dst_t *writer, f64 d) {
+finline nofail dst_t *f64_to_unicode(register dst_t *writer, f64 d) {
 #if COMPILE_WRITE_UCS_LEVEL == 1
     u8 *buffer = writer;
 #else
@@ -218,7 +218,7 @@ force_inline ssrjson_nofail dst_t *f64_to_unicode(register dst_t *writer, f64 d)
     usize write_len = buffer_end - buffer;
     assert(write_len <= ssrjson_dtoa_output_maxlen);
 #    if SSRJSON_SCALAR
-    ssrjson_concat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
     _cvt_up_from_u8_cnt32(writer, buffer);
 #    endif
@@ -230,7 +230,7 @@ force_inline ssrjson_nofail dst_t *f64_to_unicode(register dst_t *writer, f64 d)
  * Write a f32 number to the buffer.
  * The space (ssrjson_ftoa_write_length * sizeof(dst_t)) must be reserved before calling this function.
  */
-force_inline ssrjson_nofail dst_t *f32_to_unicode(register dst_t *writer, f32 f) {
+finline nofail dst_t *f32_to_unicode(register dst_t *writer, f32 f) {
 #if COMPILE_WRITE_UCS_LEVEL == 1
     u8 *buffer = writer;
 #else
@@ -244,7 +244,7 @@ force_inline ssrjson_nofail dst_t *f32_to_unicode(register dst_t *writer, f32 f)
     usize write_len = buffer_end - buffer;
     assert(write_len <= ssrjson_ftoa_output_maxlen);
 #    if SSRJSON_SCALAR
-    ssrjson_concat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
     _cvt_up_from_u8_cnt24(writer, buffer);
 #    endif
@@ -253,7 +253,7 @@ force_inline ssrjson_nofail dst_t *f32_to_unicode(register dst_t *writer, f32 f)
 }
 
 /* Intended for a dtoa that does not support Inf/NaN writing, like zmij (Rust impl) */
-force_inline ssrjson_nofail dst_t *inf_nan_to_unicode(register dst_t *writer, f64 d) {
+finline nofail dst_t *inf_nan_to_unicode(register dst_t *writer, f64 d) {
     if (isinf(d)) {
         bool sign = d < 0;
         *writer = '-';

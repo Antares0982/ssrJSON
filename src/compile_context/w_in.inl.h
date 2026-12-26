@@ -36,22 +36,25 @@
  */
 #if COMPILE_WRITE_UCS_LEVEL == 4
 #    define WRITE_BIT_SIZE 32
-#    define _CAST_WRITER WRITER_AS_U32
+#    define _CAST_WRITER dst_u32
+#    define DST_CAP U32
 #elif COMPILE_WRITE_UCS_LEVEL == 2
 #    define WRITE_BIT_SIZE 16
-#    define _CAST_WRITER WRITER_AS_U16
+#    define _CAST_WRITER dst_u16
+#    define DST_CAP U16
 #elif COMPILE_WRITE_UCS_LEVEL == 1
 #    define WRITE_BIT_SIZE 8
-#    define _CAST_WRITER WRITER_AS_U8
+#    define _CAST_WRITER dst_u8
+#    define DST_CAP U8
 #else
 #    error "COMPILE_WRITE_UCS_LEVEL must be 1, 2 or 4"
 #endif
 
 // The destination type.
-#define dst_t ssrjson_simple_concat2(u, WRITE_BIT_SIZE)
+#define dst_t paste2(u, WRITE_BIT_SIZE)
 
 /* Generate function names with writer type. */
-#define make_w_name(_x_) ssrjson_concat2(_x_, dst_t)
+#define make_w_name(_x_) cat2(_x_, dst_t)
 
 /*
  * Names using W context.
@@ -65,7 +68,7 @@
 #define f64_to_unicode make_w_name(f64_to_unicode)
 #define f32_to_unicode make_w_name(f32_to_unicode)
 #define inf_nan_to_unicode make_w_name(inf_nan_to_unicode)
-#define ControlEscapeTable make_w_name(ControlEscapeTable)
+#define ControlEscapeTable paste2(ControlEscapeTable, DST_CAP)
 #define decode_bytes_block make_w_name(decode_bytes_block)
 #define decode_bytes_block_scalar make_w_name(decode_bytes_block_scalar)
 //

@@ -26,23 +26,23 @@
 #include "ssrjson.h"
 
 
-extern ssrjson_align(64) const u8 _TailmaskTable_8[65][64];
-extern ssrjson_align(64) const u8 _HeadmaskTable_8[65][64];
-extern ssrjson_align(64) const u8 _RShiftMaskTable[17][16];
-extern ssrjson_align(16) const u8 _AVX2TrailingCvtRShiftMaskTable32to8[5][16];
-extern ssrjson_align(16) const u64 _LenToMaskZTable[64];
+extern ssr_align(64) const u8 TailMaskTableU8[65][64];
+extern ssr_align(64) const u8 HeadMaskTableU8[65][64];
+extern ssr_align(64) const u8 RShiftMaskTable[17][16];
+extern ssr_align(16) const u8 Avx2CvtRShiftMaskU32ToU8[5][16];
+extern ssr_align(16) const u64 LenToMaskZTable[64];
 
-extern ssrjson_align(16) const u8 _CheckerMasks_u8_128[3][16];
-extern ssrjson_align(16) const u16 _CheckerMasks_u16_128[3][8];
-extern ssrjson_align(16) const u32 _CheckerMasks_u32_128[3][4];
+extern ssr_align(16) const u8 CheckerMasksU8x128[3][16];
+extern ssr_align(16) const u16 CheckerMasksU16x128[3][8];
+extern ssr_align(16) const u32 CheckerMasksU32x128[3][4];
 
-extern ssrjson_align(32) const u8 _CheckerMasks_u8_256[3][32];
-extern ssrjson_align(32) const u16 _CheckerMasks_u16_256[3][16];
-extern ssrjson_align(32) const u32 _CheckerMasks_u32_256[3][8];
+extern ssr_align(32) const u8 CheckerMasksU8x256[3][32];
+extern ssr_align(32) const u16 CheckerMasksU16x256[3][16];
+extern ssr_align(32) const u32 CheckerMasksU32x256[3][8];
 
-extern ssrjson_align(64) const u8 _CheckerMasks_u8_512[3][64];
-extern ssrjson_align(64) const u16 _CheckerMasks_u16_512[3][32];
-extern ssrjson_align(64) const u32 _CheckerMasks_u32_512[3][16];
+extern ssr_align(64) const u8 CheckerMasksU8x512[3][64];
+extern ssr_align(64) const u16 CheckerMasksU16x512[3][32];
+extern ssr_align(64) const u32 CheckerMasksU32x512[3][16];
 
 /*==============================================================================
  * Read mask from tail mask table.
@@ -50,7 +50,7 @@ extern ssrjson_align(64) const u32 _CheckerMasks_u32_512[3][16];
  *============================================================================*/
 
 /* Read tail mask of u8. The result has `row` zeros at head. */
-force_inline const void *read_tail_mask_table_8(ssize row) { return (const void *)&_TailmaskTable_8[row][0]; }
+finline const void *read_tail_mask_table_8(ssize row) { return (const void *)&TailMaskTableU8[row][0]; }
 
 /* Read tail mask of u16. The result has `row` zeros at head. */
 // force_inline const void *read_tail_mask_table_16(Py_ssize_t row) {
@@ -63,7 +63,7 @@ force_inline const void *read_tail_mask_table_8(ssize row) { return (const void 
 // }
 
 /* Read head mask of u8. The result has `row` "0xff"s at head. */
-force_inline const void *read_head_mask_table_8(ssize row) { return (const void *)&_HeadmaskTable_8[row][0]; }
+finline const void *read_head_mask_table_8(ssize row) { return (const void *)&HeadMaskTableU8[row][0]; }
 
 /* Read head mask of u16. The result has `row` "0xffff"s at head. */
 // force_inline const void *read_head_mask_table_16(Py_ssize_t row) {
@@ -75,6 +75,6 @@ force_inline const void *read_head_mask_table_8(ssize row) { return (const void 
 //     return (const void *)&_HeadmaskTable_8[4 * row][0];
 // }
 
-force_inline const void *byte_rshift_mask_table(int row) { return (const void *)&_RShiftMaskTable[row][0]; }
+finline const void *byte_rshift_mask_table(int row) { return (const void *)&RShiftMaskTable[row][0]; }
 
 #endif // SIMD_MASK_TABLE_H

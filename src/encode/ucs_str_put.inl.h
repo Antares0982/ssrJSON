@@ -42,26 +42,25 @@
 /* Macro IN */
 #include "compile_context/sirw_in.inl.h"
 
-force_inline dst_t *u_buf_apd_key_rsv_idt(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info,
-                                          usize cur_nested_depth) {
+finline dst_t *u_buf_apd_key_rsv_idt(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info, usize cur_nested_depth) {
     // write_unicode_indent and '"' writes `get_indent_char_count() + 1` unicodes
     // max_json_bytes_per_unicode * len is the written count when every character needs to be escaped
     // excess `ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode` unicodes written
     // in encode_unicode_impl (see comments in AVX2 impl of encode_unicode_impl)
     // when indent level > 0, more 4 unicodes are written, else 2 unicodes
     const usize excess_count_before = get_indent_char_count(cur_nested_depth, COMPILE_INDENT_LEVEL) + 1;
-    const usize excess_count_in_encoding = ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) -
+    const usize excess_count_in_encoding = max_of((ENCODE_READ_PADDING / sizeof(src_t)), 8) -
                                            max_json_bytes_per_unicode;
     usize excess_count_after = (COMPILE_INDENT_LEVEL > 0) ? 4 : 2;
-    excess_count_after = ssrjson_max(excess_count_after, excess_count_in_encoding);
+    excess_count_after = max_of(excess_count_after, excess_count_in_encoding);
 
     writer = u_buf_reserve_str(writer, u_buf_info, len, excess_count_before + excess_count_after);
     if (likely(writer)) writer = write_unicode_indent(writer, cur_nested_depth);
     return writer;
 }
 
-force_inline dst_t *u_buf_apd_key(const src_t *str_data, usize len, dst_t *writer, EncodeUBufInfo *u_buf_info,
-                                  usize cur_nested_depth, ssrjson_compiletime bool is_compact) {
+finline dst_t *u_buf_apd_key(const src_t *str_data, usize len, dst_t *writer, EncodeUBufInfo *u_buf_info,
+                             usize cur_nested_depth, ct_arg bool is_compact) {
     static_assert(
             COMPILE_READ_UCS_LEVEL <= COMPILE_WRITE_UCS_LEVEL, "COMPILE_READ_UCS_LEVEL <= COMPILE_WRITE_UCS_LEVEL");
     writer = u_buf_apd_key_rsv_idt(writer, len, u_buf_info, cur_nested_depth);
@@ -78,13 +77,13 @@ force_inline dst_t *u_buf_apd_key(const src_t *str_data, usize len, dst_t *write
     return writer;
 }
 
-force_inline dst_t *u_buf_apd_str_rsv_idt(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info, usize cur_nested_depth,
-                                          ssrjson_compiletime bool is_in_obj) {
-    const usize excess_count_in_encoding = ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) -
+finline dst_t *u_buf_apd_str_rsv_idt(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info, usize cur_nested_depth,
+                                     ct_arg bool is_in_obj) {
+    const usize excess_count_in_encoding = max_of((ENCODE_READ_PADDING / sizeof(src_t)), 8) -
                                            max_json_bytes_per_unicode;
     usize excess_count_after = 2;
-    excess_count_after = ssrjson_max(excess_count_after, excess_count_in_encoding);
-    if (ssrjson_consteval(is_in_obj)) {
+    excess_count_after = max_of(excess_count_after, excess_count_in_encoding);
+    if (ct_if(is_in_obj)) {
         // '"' writes 1 unicode
         // max_json_bytes_per_unicode * len is the written count when every character needs to be escaped
         // excess `ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode` unicodes written
@@ -105,9 +104,8 @@ force_inline dst_t *u_buf_apd_str_rsv_idt(dst_t *writer, usize len, EncodeUBufIn
     }
 }
 
-force_inline dst_t *u_buf_apd_str(dst_t *writer, const src_t *str_data, usize len, EncodeUBufInfo *u_buf_info,
-                                  usize cur_nested_depth, ssrjson_compiletime bool is_in_obj,
-                                  ssrjson_compiletime bool is_compact) {
+finline dst_t *u_buf_apd_str(dst_t *writer, const src_t *str_data, usize len, EncodeUBufInfo *u_buf_info,
+                             usize cur_nested_depth, ct_arg bool is_in_obj, ct_arg bool is_compact) {
     static_assert(
             COMPILE_READ_UCS_LEVEL <= COMPILE_WRITE_UCS_LEVEL, "COMPILE_READ_UCS_LEVEL <= COMPILE_WRITE_UCS_LEVEL");
     //

@@ -30,28 +30,28 @@
 #include "common.h"
 #include "simd/mask_table.h"
 //
-force_inline const void *read_tail_mask_table_8(ssize row);
-force_inline const void *read_head_mask_table_8(ssize row);
+finline const void *read_tail_mask_table_8(ssize row);
+finline const void *read_head_mask_table_8(ssize row);
 
 #define _CompileVectorBits 256
 #include "compile_context/sr_in.inl.h"
 
-force_inline vec_a get_high_mask(usize count) {
+finline vec_a get_high_mask(usize count) {
     const vec_a *mask_ptr = read_tail_mask_table_8(32 - count * sizeof(src_t));
     return *mask_ptr;
 }
 
-force_inline vec_a high_mask(vec_a x, usize count) { return x & get_high_mask(count); }
+finline vec_a high_mask(vec_a x, usize count) { return x & get_high_mask(count); }
 
-force_inline vec_a get_low_mask(usize count) {
+finline vec_a get_low_mask(usize count) {
     const vec_a *mask_ptr = read_head_mask_table_8(count * sizeof(src_t));
     return *mask_ptr;
 }
 
-force_inline vec_a low_mask(vec_a x, usize count) { return x & get_low_mask(count); }
+finline vec_a low_mask(vec_a x, usize count) { return x & get_low_mask(count); }
 
-force_inline vec_a get_escape_mask(vec_a x) {
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+finline vec_a get_escape_mask(vec_a x) {
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -68,7 +68,7 @@ force_inline vec_a get_escape_mask(vec_a x) {
     return x1 | x2 | x3;
 }
 
-force_inline u32 escape_mask_to_bitmask(vec_a mask) {
+finline u32 escape_mask_to_bitmask(vec_a mask) {
 #if CHECK_ESCAPE_LT512_USE_SIGNED_SATURATED_MINUS
     mask = cmpeq(mask, setzero());
     u32 bitmask = get_bitmask_from_u8(mask);
@@ -79,22 +79,22 @@ force_inline u32 escape_mask_to_bitmask(vec_a mask) {
     return bitmask;
 }
 
-force_inline usize escape_mask_to_done_count(vec_a mask) {
+finline usize escape_mask_to_done_count(vec_a mask) {
     return u32_tz_bits(escape_mask_to_bitmask(mask)) / COMPILE_READ_UCS_LEVEL;
 }
 
-force_inline usize escape_mask_to_done_count_no_eq0(vec_a mask) {
+finline usize escape_mask_to_done_count_no_eq0(vec_a mask) {
     return u32_tz_bits(get_bitmask_from_u8(mask)) / COMPILE_READ_UCS_LEVEL;
 }
 
-force_inline usize escape_mask_to_done_count_track_max(vec_a mask, vec_a *max_vec, vec_a src_vec) {
+finline usize escape_mask_to_done_count_track_max(vec_a mask, vec_a *max_vec, vec_a src_vec) {
     usize ret = escape_mask_to_done_count(mask);
     vec_a part = low_mask(src_vec, ret);
     *max_vec = unsigned_max(part, *max_vec);
     return ret;
 }
 
-force_inline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4) {
+finline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4) {
     u64 bitmask1, bitmask2, bitmask3, bitmask4;
     u64 bitmask[2];
     bitmask1 = 0xffffffff & escape_mask_to_bitmask(mask1);
@@ -108,8 +108,8 @@ force_inline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, v
     return 64 / COMPILE_READ_UCS_LEVEL + u64_tz_bits(bitmask[1]) / COMPILE_READ_UCS_LEVEL;
 }
 
-force_inline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4,
-                                                               vec_a *max_vec, vec4_a src_vecs) {
+finline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4,
+                                                          vec_a *max_vec, vec4_a src_vecs) {
     const usize bitsize = 32;
     usize cnt;
     u32 bitmask1, bitmask2, bitmask3, bitmask4;

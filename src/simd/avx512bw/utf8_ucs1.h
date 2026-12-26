@@ -45,9 +45,9 @@
  * Only consider vector in ASCII range,
  * because most of 2-bytes UTF-8 code points cannot be presented by UCS1.
  */
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_trailing_512(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *bytes_write_ucs1_trailing_512(u8 *writer, const u8 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -67,9 +67,9 @@ restart:;
         u8 escape_unicode = src[done_count];
         src += done_count + 1;
         len -= done_count + 1;
-        if (escape_unicode >= _ControlMax && escape_unicode < 0x80 && escape_unicode != _Slash &&
-            escape_unicode != _Quote) {
-            ssrjson_unreachable();
+        if (escape_unicode >= CH_CTRL_MAX && escape_unicode < 0x80 && escape_unicode != CH_SLASH &&
+            escape_unicode != CH_QUOTE) {
+            unreachable();
         } else {
             writer = encode_one_special_ucs1(writer, escape_unicode);
         }
@@ -87,7 +87,7 @@ restart:;
 #define __readbefore_bytes_write_ucs1_raw_utf8_trailing_512 (0)
 #define __excess_bytes_write_ucs1_raw_utf8_trailing_512 (64 - max_utf8_bytes_per_ucs1)
 
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_trailing_512(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *bytes_write_ucs1_raw_utf8_trailing_512(u8 *writer, const u8 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
 
     //

@@ -40,7 +40,7 @@
 #include "compile_context/srw_in.inl.h"
 
 /* ASCII src. */
-force_inline ssrjson_nofail u8 *bytes_write_ascii(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *bytes_write_ascii(u8 *writer, const u8 *src, usize len) {
     // reuse the unicode encode loop.
     // excess written bytes = ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode >= 2
 #if SSRJSON_SCALAR
@@ -52,7 +52,7 @@ force_inline ssrjson_nofail u8 *bytes_write_ascii(u8 *writer, const u8 *src, usi
     return writer;
 }
 
-static force_noinline ssrjson_nofail u8 *bytes_write_ascii_noinline(u8 *writer, const u8 *src, usize len) {
+fnoinline nofail u8 *bytes_write_ascii_noinline(u8 *writer, const u8 *src, usize len) {
     return bytes_write_ascii(writer, src, len);
 }
 
@@ -65,11 +65,10 @@ static force_noinline ssrjson_nofail u8 *bytes_write_ascii_noinline(u8 *writer, 
  Other cases: SIMD register size is 16 bytes (SSE, NEON).
  When the condition is not met, fallback to scalar writer.
  */
-force_inline u8 *ssrjson_nofail b_buf_apd_ascii_key(u8 *writer, const u8 *src, usize len,
-                                                    ssrjson_compiletime bool is_indented,
-                                                    ssrjson_compiletime bool is_compact) {
+finline u8 *nofail b_buf_apd_ascii_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_indented,
+                                       ct_arg bool is_compact) {
     *writer++ = '"';
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
         // if src is utf-8 encoded, the result will be wrong in this case.
         writer = encode_bytes_ucs1_scalar(writer, src, len);
     } else {
@@ -77,31 +76,29 @@ force_inline u8 *ssrjson_nofail b_buf_apd_ascii_key(u8 *writer, const u8 *src, u
     }
     *writer++ = '"';
     *writer++ = ':';
-    if (ssrjson_consteval(is_indented)) {
+    if (ct_if(is_indented)) {
         *writer++ = ' ';
         *writer = 0;
     }
     return writer;
 }
 
-force_inline u8 *ssrjson_nofail b_buf_apd_utf8_cache(u8 *writer, const u8 *src, usize len,
-                                                     ssrjson_compiletime bool is_indented) {
+finline u8 *nofail b_buf_apd_utf8_cache(u8 *writer, const u8 *src, usize len, ct_arg bool is_indented) {
     assert(USING_AVX512 || len >= (ENCODE_READ_PADDING / sizeof(src_t)));
     *writer++ = '"';
     writer = bytes_write_ascii_noinline(writer, src, len);
     *writer++ = '"';
     *writer++ = ':';
-    if (ssrjson_consteval(is_indented)) {
+    if (ct_if(is_indented)) {
         *writer++ = ' ';
         *writer = 0;
     }
     return writer;
 }
 
-force_inline u8 *ssrjson_nofail b_buf_apd_ascii_str(u8 *writer, const u8 *src, usize len,
-                                                    ssrjson_compiletime bool is_compact) {
+finline u8 *nofail b_buf_apd_ascii_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
     *writer++ = '"';
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
         writer = encode_bytes_ucs1_scalar(writer, src, len);
     } else {
         writer = bytes_write_ascii_noinline(writer, src, len);
@@ -118,8 +115,8 @@ force_inline u8 *ssrjson_nofail b_buf_apd_ascii_str(u8 *writer, const u8 *src, u
 #    include "simd/scalar/utf8.h"
 #else
 /* UCS1 src. */
-force_inline void check_ascii_in_ucs1_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+finline void check_ascii_in_ucs1_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -138,7 +135,7 @@ force_inline void check_ascii_in_ucs1_and_get_done_count(vec_a vec, bool *out_ch
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline void check_ascii_in_ucs1_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+finline void check_ascii_in_ucs1_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t = broadcast(0);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u64 m;
@@ -153,8 +150,7 @@ force_inline void check_ascii_in_ucs1_raw_utf8_and_get_done_count(vec_a vec, boo
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline ssrjson_nofail u8 *ascii_in_ucs1_encode_loop(u8 *dst, const u8 **src_addr, usize *len_addr,
-                                                          bool *continuous_out) {
+finline nofail u8 *ascii_in_ucs1_encode_loop(u8 *dst, const u8 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u8 *src = *src_addr;
     usize len = *len_addr;
@@ -184,8 +180,8 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs1_encode_loop(u8 *dst, const u8 **sr
     return dst;
 }
 
-force_inline ssrjson_nofail u8 *ascii_in_ucs1_encode_loop_raw_utf8(u8 *dst, const u8 **src_addr, usize *len_addr,
-                                                                   bool *continuous_out) {
+finline nofail u8 *ascii_in_ucs1_encode_loop_raw_utf8(u8 *dst, const u8 **src_addr, usize *len_addr,
+                                                      bool *continuous_out) {
     // prepare
     const u8 *src = *src_addr;
     usize len = *len_addr;
@@ -215,12 +211,12 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs1_encode_loop_raw_utf8(u8 *dst, cons
     return dst;
 }
 
-force_inline ssrjson_nofail u8 *bytes_write_ucs1(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *bytes_write_ucs1(u8 *writer, const u8 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u8 unicode;
         unicode = *src;
-        if (unicode < 128 && unicode >= _ControlMax && unicode != _Quote && unicode != _Slash) {
+        if (unicode < 128 && unicode >= CH_CTRL_MAX && unicode != CH_QUOTE && unicode != CH_SLASH) {
             bool continuous;
             while (CAN_LOOP) {
                 writer = ascii_in_ucs1_encode_loop(writer, &src, &len, &continuous);
@@ -243,27 +239,25 @@ force_inline ssrjson_nofail u8 *bytes_write_ucs1(u8 *writer, const u8 *src, usiz
 #    undef CAN_LOOP
 }
 
-static force_noinline ssrjson_nofail u8 *bytes_write_ucs1_noinline(u8 *writer, const u8 *src, usize len) {
+fnoinline nofail u8 *bytes_write_ucs1_noinline(u8 *writer, const u8 *src, usize len) {
     return bytes_write_ucs1(writer, src, len);
 }
 
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_key(u8 *writer, const u8 *src, usize len,
-                                                     ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline nofail u8 *bytes_write_ucs1_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs1_scalar(writer, src, len);
     }
     return bytes_write_ucs1_noinline(writer, src, len);
 }
 
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_str(u8 *writer, const u8 *src, usize len,
-                                                     ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline nofail u8 *bytes_write_ucs1_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs1_scalar(writer, src, len);
     }
     return bytes_write_ucs1_noinline(writer, src, len);
 }
 
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *bytes_write_ucs1_raw_utf8(u8 *writer, const u8 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u8 unicode;
@@ -291,30 +285,27 @@ force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8(u8 *writer, const u8 *
 #    undef CAN_LOOP
 }
 
-static force_noinline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_noinline(u8 *writer, const u8 *src, usize len) {
+fnoinline nofail u8 *bytes_write_ucs1_raw_utf8_noinline(u8 *writer, const u8 *src, usize len) {
     return bytes_write_ucs1_raw_utf8(writer, src, len);
 }
 
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_key(u8 *writer, const u8 *src, usize len,
-                                                              ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline nofail u8 *bytes_write_ucs1_raw_utf8_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs1_raw_utf8_scalar(writer, src, len);
     }
     return bytes_write_ucs1_raw_utf8_noinline(writer, src, len);
 }
 
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_str(u8 *writer, const u8 *src, usize len,
-                                                              ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline nofail u8 *bytes_write_ucs1_raw_utf8_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs1_raw_utf8_scalar(writer, src, len);
     }
     return bytes_write_ucs1_raw_utf8_noinline(writer, src, len);
 }
 
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_wrapped(u8 *writer, const u8 *src, usize len,
-                                                                  ssrjson_compiletime bool is_key,
-                                                                  ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(is_key)) return bytes_write_ucs1_raw_utf8_key(writer, src, len, is_compact);
+finline nofail u8 *bytes_write_ucs1_raw_utf8_wrapped(u8 *writer, const u8 *src, usize len, ct_arg bool is_key,
+                                                     ct_arg bool is_compact) {
+    if (ct_if(is_key)) return bytes_write_ucs1_raw_utf8_key(writer, src, len, is_compact);
     return bytes_write_ucs1_raw_utf8_str(writer, src, len, is_compact);
 }
 
@@ -327,8 +318,8 @@ force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_wrapped(u8 *writer, co
 #    define COMPILE_WRITE_UCS_LEVEL 1
 #    include "compile_context/srw_in.inl.h"
 
-force_inline void check_ascii_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+finline void check_ascii_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -349,7 +340,7 @@ force_inline void check_ascii_in_ucs2_and_get_done_count(vec_a vec, bool *out_ch
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline void check_ascii_in_ucs2_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+finline void check_ascii_in_ucs2_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t3 = broadcast(0);
     vec_a t4 = broadcast(0x7f);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
@@ -367,8 +358,7 @@ force_inline void check_ascii_in_ucs2_raw_utf8_and_get_done_count(vec_a vec, boo
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline ssrjson_nofail u8 *ascii_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, usize *len_addr,
-                                                          bool *continuous_out) {
+finline nofail u8 *ascii_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u16 *src = *src_addr;
     usize len = *len_addr;
@@ -400,8 +390,8 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs2_encode_loop(u8 *dst, const u16 **s
     return dst;
 }
 
-force_inline ssrjson_nofail u8 *ascii_in_ucs2_encode_loop_raw_utf8(u8 *dst, const u16 **src_addr, usize *len_addr,
-                                                                   bool *continuous_out) {
+finline nofail u8 *ascii_in_ucs2_encode_loop_raw_utf8(u8 *dst, const u16 **src_addr, usize *len_addr,
+                                                      bool *continuous_out) {
     // prepare
     const u16 *src = *src_addr;
     usize len = *len_addr;
@@ -433,7 +423,7 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs2_encode_loop_raw_utf8(u8 *dst, cons
     return dst;
 }
 
-force_inline void check_2bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+finline void check_2bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t1 = broadcast(0x80);
     vec_a t2 = broadcast(0x7ff);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
@@ -451,8 +441,7 @@ force_inline void check_2bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_c
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline ssrjson_nofail u8 *_2bytes_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, usize *len_addr,
-                                                            bool *continuous_out) {
+finline nofail u8 *_2bytes_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u16 *src = *src_addr;
     usize len = *len_addr;
@@ -494,7 +483,7 @@ force_inline ssrjson_nofail u8 *_2bytes_in_ucs2_encode_loop(u8 *dst, const u16 *
     return dst;
 }
 
-force_inline void check_3bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+finline void check_3bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t1 = broadcast(0x800);
     vec_a t2 = broadcast(0xd7ff);
     vec_a t3 = broadcast(0xe000);
@@ -520,8 +509,7 @@ force_inline void check_3bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_c
     }
 }
 
-force_inline ssrjson_nofail u8 *_3bytes_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, usize *len_addr,
-                                                            bool *continuous_out) {
+finline nofail u8 *_3bytes_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u16 *src = *src_addr;
     usize len = *len_addr;
@@ -540,7 +528,7 @@ force_inline ssrjson_nofail u8 *_3bytes_in_ucs2_encode_loop(u8 *dst, const u16 *
 #        elif __SSSE3__
     ucs2_encode_3bytes_utf8_ssse3(dst, vec);
 #        else
-    ssrjson_unreachable();
+    unreachable();
 #        endif
 #    else
     ucs2_encode_3bytes_utf8_neon(dst, vec);
@@ -566,7 +554,7 @@ force_inline ssrjson_nofail u8 *_3bytes_in_ucs2_encode_loop(u8 *dst, const u16 *
 }
 
 /* Return false when src contains invalid character. */
-force_inline u8 *bytes_write_ucs2(u8 *writer, const u16 *src, usize len) {
+finline u8 *bytes_write_ucs2(u8 *writer, const u16 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u16 unicode;
@@ -614,25 +602,25 @@ force_inline u8 *bytes_write_ucs2(u8 *writer, const u16 *src, usize len) {
 #    undef CAN_LOOP
 }
 
-static force_noinline u8 *bytes_write_ucs2_noinline(u8 *writer, const u16 *src, usize len) {
+fnoinline u8 *bytes_write_ucs2_noinline(u8 *writer, const u16 *src, usize len) {
     return bytes_write_ucs2(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs2_key(u8 *writer, const u16 *src, usize len, ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline u8 *bytes_write_ucs2_key(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs2_scalar(writer, src, len);
     }
     return bytes_write_ucs2_noinline(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs2_str(u8 *writer, const u16 *src, usize len, ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline u8 *bytes_write_ucs2_str(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs2_scalar(writer, src, len);
     }
     return bytes_write_ucs2_noinline(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs2_raw_utf8(u8 *writer, const u16 *src, usize len) {
+finline u8 *bytes_write_ucs2_raw_utf8(u8 *writer, const u16 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u16 unicode;
@@ -680,30 +668,27 @@ force_inline u8 *bytes_write_ucs2_raw_utf8(u8 *writer, const u16 *src, usize len
 #    undef CAN_LOOP
 }
 
-static force_noinline u8 *bytes_write_ucs2_raw_utf8_noinline(u8 *writer, const u16 *src, usize len) {
+fnoinline u8 *bytes_write_ucs2_raw_utf8_noinline(u8 *writer, const u16 *src, usize len) {
     return bytes_write_ucs2_raw_utf8(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs2_raw_utf8_key(u8 *writer, const u16 *src, usize len,
-                                               ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline u8 *bytes_write_ucs2_raw_utf8_key(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs2_raw_utf8_scalar(writer, src, len);
     }
     return bytes_write_ucs2_raw_utf8_noinline(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs2_raw_utf8_str(u8 *writer, const u16 *src, usize len,
-                                               ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline u8 *bytes_write_ucs2_raw_utf8_str(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs2_raw_utf8_scalar(writer, src, len);
     }
     return bytes_write_ucs2_raw_utf8_noinline(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs2_raw_utf8_wrapped(u8 *writer, const u16 *src, usize len,
-                                                   ssrjson_compiletime bool is_key,
-                                                   ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(is_key)) return bytes_write_ucs2_raw_utf8_key(writer, src, len, is_compact);
+finline u8 *bytes_write_ucs2_raw_utf8_wrapped(u8 *writer, const u16 *src, usize len, ct_arg bool is_key,
+                                              ct_arg bool is_compact) {
+    if (ct_if(is_key)) return bytes_write_ucs2_raw_utf8_key(writer, src, len, is_compact);
     return bytes_write_ucs2_raw_utf8_str(writer, src, len, is_compact);
 }
 
@@ -716,8 +701,8 @@ force_inline u8 *bytes_write_ucs2_raw_utf8_wrapped(u8 *writer, const u16 *src, u
 #    define COMPILE_WRITE_UCS_LEVEL 1
 #    include "compile_context/srw_in.inl.h"
 
-force_inline void check_ascii_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+finline void check_ascii_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -738,7 +723,7 @@ force_inline void check_ascii_in_ucs4_and_get_done_count(vec_a vec, bool *out_ch
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline void check_ascii_in_ucs4_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+finline void check_ascii_in_ucs4_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t3 = broadcast(0);
     vec_a t4 = broadcast(0x7f);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
@@ -756,8 +741,7 @@ force_inline void check_ascii_in_ucs4_raw_utf8_and_get_done_count(vec_a vec, boo
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline ssrjson_nofail u8 *ascii_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, usize *len_addr,
-                                                          bool *continuous_out) {
+finline nofail u8 *ascii_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u32 *src = *src_addr;
     usize len = *len_addr;
@@ -789,8 +773,8 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs4_encode_loop(u8 *dst, const u32 **s
     return dst;
 }
 
-force_inline ssrjson_nofail u8 *ascii_in_ucs4_encode_loop_raw_utf8(u8 *dst, const u32 **src_addr, usize *len_addr,
-                                                                   bool *continuous_out) {
+finline nofail u8 *ascii_in_ucs4_encode_loop_raw_utf8(u8 *dst, const u32 **src_addr, usize *len_addr,
+                                                      bool *continuous_out) {
     // prepare
     const u32 *src = *src_addr;
     usize len = *len_addr;
@@ -822,7 +806,7 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs4_encode_loop_raw_utf8(u8 *dst, cons
     return dst;
 }
 
-force_inline void check_2bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+finline void check_2bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t1 = broadcast(0x80);
     vec_a t2 = broadcast(0x7ff);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
@@ -840,8 +824,7 @@ force_inline void check_2bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_c
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline ssrjson_nofail u8 *_2bytes_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, usize *len_addr,
-                                                            bool *continuous_out) {
+finline nofail u8 *_2bytes_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u32 *src = *src_addr;
     usize len = *len_addr;
@@ -883,7 +866,7 @@ force_inline ssrjson_nofail u8 *_2bytes_in_ucs4_encode_loop(u8 *dst, const u32 *
     return dst;
 }
 
-force_inline void check_3bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+finline void check_3bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
     vec_a t1 = broadcast(0x800);
     vec_a t2 = broadcast(0xd7ff);
     vec_a t3 = broadcast(0xe000);
@@ -905,8 +888,7 @@ force_inline void check_3bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_c
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline ssrjson_nofail u8 *_3bytes_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, usize *len_addr,
-                                                            bool *continuous_out) {
+finline nofail u8 *_3bytes_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u32 *src = *src_addr;
     usize len = *len_addr;
@@ -925,7 +907,7 @@ force_inline ssrjson_nofail u8 *_3bytes_in_ucs4_encode_loop(u8 *dst, const u32 *
 #        elif __SSSE3__
     ucs4_encode_3bytes_utf8_ssse3(dst, vec);
 #        else
-    ssrjson_unreachable();
+    unreachable();
 #        endif
 #    elif SSRJSON_SIMD_NEON
     ucs4_encode_3bytes_utf8_neon(dst, vec);
@@ -951,7 +933,7 @@ force_inline ssrjson_nofail u8 *_3bytes_in_ucs4_encode_loop(u8 *dst, const u32 *
 }
 
 /* Return false when src contains invalid character. */
-force_inline u8 *bytes_write_ucs4(u8 *writer, const u32 *src, usize len) {
+finline u8 *bytes_write_ucs4(u8 *writer, const u32 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u32 unicode;
@@ -1001,25 +983,25 @@ force_inline u8 *bytes_write_ucs4(u8 *writer, const u32 *src, usize len) {
 #    undef CAN_LOOP
 }
 
-static force_noinline u8 *bytes_write_ucs4_noinline(u8 *writer, const u32 *src, usize len) {
+fnoinline u8 *bytes_write_ucs4_noinline(u8 *writer, const u32 *src, usize len) {
     return bytes_write_ucs4(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs4_key(u8 *writer, const u32 *src, usize len, ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline u8 *bytes_write_ucs4_key(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs4_scalar(writer, src, len);
     }
     return bytes_write_ucs4_noinline(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs4_str(u8 *writer, const u32 *src, usize len, ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline u8 *bytes_write_ucs4_str(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs4_scalar(writer, src, len);
     }
     return bytes_write_ucs4_noinline(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs4_raw_utf8(u8 *writer, const u32 *src, usize len) {
+finline u8 *bytes_write_ucs4_raw_utf8(u8 *writer, const u32 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u32 unicode;
@@ -1069,30 +1051,27 @@ force_inline u8 *bytes_write_ucs4_raw_utf8(u8 *writer, const u32 *src, usize len
 #    undef CAN_LOOP
 }
 
-static force_noinline u8 *bytes_write_ucs4_raw_utf8_noinline(u8 *writer, const u32 *src, usize len) {
+fnoinline u8 *bytes_write_ucs4_raw_utf8_noinline(u8 *writer, const u32 *src, usize len) {
     return bytes_write_ucs4_raw_utf8(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs4_raw_utf8_key(u8 *writer, const u32 *src, usize len,
-                                               ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline u8 *bytes_write_ucs4_raw_utf8_key(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs4_raw_utf8_scalar(writer, src, len);
     }
     return bytes_write_ucs4_raw_utf8_noinline(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs4_raw_utf8_str(u8 *writer, const u32 *src, usize len,
-                                               ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+finline u8 *bytes_write_ucs4_raw_utf8_str(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
         return encode_bytes_ucs4_raw_utf8_scalar(writer, src, len);
     }
     return bytes_write_ucs4_raw_utf8_noinline(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs4_raw_utf8_wrapped(u8 *writer, const u32 *src, usize len,
-                                                   ssrjson_compiletime bool is_key,
-                                                   ssrjson_compiletime bool is_compact) {
-    if (ssrjson_consteval(is_key)) return bytes_write_ucs4_raw_utf8_key(writer, src, len, is_compact);
+finline u8 *bytes_write_ucs4_raw_utf8_wrapped(u8 *writer, const u32 *src, usize len, ct_arg bool is_key,
+                                              ct_arg bool is_compact) {
+    if (ct_if(is_key)) return bytes_write_ucs4_raw_utf8_key(writer, src, len, is_compact);
     return bytes_write_ucs4_raw_utf8_str(writer, src, len, is_compact);
 }
 

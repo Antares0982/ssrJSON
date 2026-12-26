@@ -32,14 +32,14 @@
 
 /* noinline this to reduce binary size */
 
-force_inline EscapeInfo do_decode_escape(const src_t *const src, const src_t *src_end) {
+finline EscapeInfo do_decode_escape(const src_t *const src, const src_t *src_end) {
     // escape
     EscapeInfo ret;
 #define RETURN_ESCAPE(_val_, _size_) \
     ret.escape_val = (_val_);        \
     ret.escape_size = (_size_);      \
     return ret;
-#define RETURN_DECODE_ERR RETURN_ESCAPE(_DECODE_UNICODE_ERR, 0)
+#define RETURN_DECODE_ERR RETURN_ESCAPE(DEC_UNICODE_ERR, 0)
     switch (src[1]) { // clang-format off
         case '"':  RETURN_ESCAPE('"', 2);
         case '\\': RETURN_ESCAPE('\\', 2);
@@ -53,7 +53,7 @@ force_inline EscapeInfo do_decode_escape(const src_t *const src, const src_t *sr
         case 'u': {
             u16 hi;
             if (unlikely(!verify_escape_hex(src, src_end, 2) || !to_hex(src + 2, &hi))) {
-                if (!PyErr_Occurred()) { PyErr_SetString(JSONDecodeError, "Invalid escape sequence in string"); }
+                if (!PyErr_Occurred()) { PyErr_SetString(JsonDecodeError, "Invalid escape sequence in string"); }
                 RETURN_DECODE_ERR;
             }
             if (likely((hi & 0xF800) != 0xD800)) {
@@ -62,19 +62,19 @@ force_inline EscapeInfo do_decode_escape(const src_t *const src, const src_t *sr
                 u16 lo;
                 /* a non-BMP character, represented as a surrogate pair */
                 if (unlikely((hi & 0xFC00) != 0xD800)) {
-                    PyErr_SetString(JSONDecodeError, "Invalid high surrogate in string");
+                    PyErr_SetString(JsonDecodeError, "Invalid high surrogate in string");
                     RETURN_DECODE_ERR;
                 }
                 if (unlikely(src + 12 > src_end || src[6] != '\\' || src[7] != 'u')) {
-                    PyErr_SetString(JSONDecodeError, "No low surrogate in string");
+                    PyErr_SetString(JsonDecodeError, "No low surrogate in string");
                     RETURN_DECODE_ERR;
                 }
                 if (unlikely(!verify_escape_hex(src, src_end, 8) || !to_hex(src + 8, &lo))) {
-                    if (!PyErr_Occurred()) { PyErr_SetString(JSONDecodeError, "Invalid escaped sequence in string"); }
+                    if (!PyErr_Occurred()) { PyErr_SetString(JsonDecodeError, "Invalid escaped sequence in string"); }
                     RETURN_DECODE_ERR;
                 }
                 if (unlikely((lo & 0xFC00) != 0xDC00)) {
-                    PyErr_SetString(JSONDecodeError, "Invalid low surrogate in string");
+                    PyErr_SetString(JsonDecodeError, "Invalid low surrogate in string");
                     RETURN_DECODE_ERR;
                 }
                 RETURN_ESCAPE(((((u32)hi - 0xD800) << 10) | ((u32)lo - 0xDC00)) + 0x10000, 12);
@@ -82,7 +82,7 @@ force_inline EscapeInfo do_decode_escape(const src_t *const src, const src_t *sr
         }
         default: {
             // invalid
-            PyErr_SetString(JSONDecodeError, "Invalid escape sequence in string");
+            PyErr_SetString(JsonDecodeError, "Invalid escape sequence in string");
             RETURN_DECODE_ERR;
         }
     }
@@ -90,7 +90,7 @@ force_inline EscapeInfo do_decode_escape(const src_t *const src, const src_t *sr
 #undef RETURN_ESCAPE
 }
 
-internal_simd_noinline EscapeInfo do_decode_escape_noinline(const src_t *const src, const src_t *src_end) {
+simd_noinline EscapeInfo do_decode_escape_noinline(const src_t *const src, const src_t *src_end) {
     return do_decode_escape(src, src_end);
 }
 

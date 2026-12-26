@@ -35,11 +35,10 @@
 
 #include "compile_context/s_in.inl.h"
 
-internal_simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer,
-                                                     const u8 *src_end DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF);
+simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param);
 
 /* Validate a string without building it, as loads_bytes would; cur at the opening quote. */
-force_inline bool typed_skip_bytes_str(const u8 **cur_addr, const u8 *end) {
+finline bool typed_skip_bytes_str(const u8 **cur_addr, const u8 *end) {
     const u8 *p = *cur_addr + 1;
     while (true) {
 #if SSRJSON_SCALAR
@@ -49,19 +48,19 @@ force_inline bool typed_skip_bytes_str(const u8 **cur_addr, const u8 *end) {
         while (decode_bytes_scan_loop(&p));
 #endif
         u8 c = *p;
-        if (likely(c == _Quote)) {
+        if (likely(c == CH_QUOTE)) {
             *cur_addr = p + 1;
             return true;
         }
-        if (c == _Slash) {
+        if (c == CH_SLASH) {
             EscapeInfo escape = do_decode_escape_u8(p, end);
-            if (unlikely(escape.escape_val == _DECODE_UNICODE_ERR)) break;
+            if (unlikely(escape.escape_val == DEC_UNICODE_ERR)) break;
             p += escape.escape_size;
             continue;
         }
         if (unlikely(c < 0x80)) {
             PyErr_SetString(
-                    JSONDecodeError, p >= end ? "Unexpected end of string" : "Invalid control character in string");
+                    JsonDecodeError, p >= end ? "Unexpected end of string" : "Invalid control character in string");
             break;
         }
         // stay scalar across a run of non-ASCII text
@@ -92,8 +91,8 @@ fail:
 #define TD_FREE_BUFFER(_head, _dealloc) free_bytes_str_buffer((_head), (_dealloc))
 #define TD_FN(_f) _f##_u8
 #define TD_IS_SPACE(_ptr) char_is_space(*(_ptr))
-#define TD_READ_KEY() loads_bytes(&cur, string_buffer_head, end, true DECODER_TLS_KEYCACHE_ADDITIONAL_ARG)
-#define TD_READ_STR() loads_bytes_not_key(&cur, string_buffer_head, end DECODER_TLS_KEYCACHE_ADDITIONAL_ARG)
+#define TD_READ_KEY() loads_bytes(&cur, string_buffer_head, end, true kc_arg)
+#define TD_READ_STR() loads_bytes_not_key(&cur, string_buffer_head, end kc_arg)
 #define TD_SKIP_STR() typed_skip_bytes_str(&cur, end)
 
 #include "decode/typed_core.inl.h"

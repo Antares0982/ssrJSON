@@ -62,12 +62,11 @@
         if (unlikely(!(_writer_))) return NULL;                                                         \
     } while (0)
 
-force_inline ssrjson_nofail EncodeUnicodeWriter prepare_unicode_write(PyObject *obj, EncodeUnicodeWriter writer,
-                                                                      EncodeUBufInfo *u_buf_info,
-                                                                      EncodeUnicodeInfo *restrict unicode_info,
-                                                                      usize *out_len, unsigned int *read_pykind,
-                                                                      unsigned int *write_kind, const void **src_addr,
-                                                                      ssrjson_compiletime bool is_compact) {
+finline nofail EncodeUnicodeWriter prepare_unicode_write(PyObject *obj, EncodeUnicodeWriter writer,
+                                                         EncodeUBufInfo *u_buf_info,
+                                                         EncodeUnicodeInfo *restrict unicode_info, usize *out_len,
+                                                         unsigned int *read_pykind, unsigned int *write_kind,
+                                                         const void **src_addr, ct_arg bool is_compact) {
     usize out_len_val = (usize)PyUnicode_GET_LENGTH(obj);
     *out_len = out_len_val;
     unsigned int r_kind_val = PyUnicode_KIND(obj);
@@ -119,18 +118,18 @@ force_inline ssrjson_nofail EncodeUnicodeWriter prepare_unicode_write(PyObject *
 }
 
 #if COMPILE_UCS_LEVEL < 4
-force_inline EncodeUnicodeWriter u_buf_apd_key_distribute2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                           ssize cur_nested_depth, usize len, unsigned int pykind,
-                                                           const void *src_voidp, ssrjson_compiletime bool is_compact) {
+finline EncodeUnicodeWriter u_buf_apd_key_distribute2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
+                                                      ssize cur_nested_depth, usize len, unsigned int pykind,
+                                                      const void *src_voidp, ct_arg bool is_compact) {
 #    if COMPILE_UCS_LEVEL == 2
     if (pykind == 1) {
         const u8 *src = src_voidp;
-        return u_buf_apd_key_u8_u16(src, len, WRITER_AS_U16(writer), u_buf_info, cur_nested_depth, is_compact);
+        return u_buf_apd_key_u8_u16(src, len, dst_u16(writer), u_buf_info, cur_nested_depth, is_compact);
     } else {
 #    endif
         assert(pykind == 2);
         const u16 *src = src_voidp;
-        return u_buf_apd_key_u16_u16(src, len, WRITER_AS_U16(writer), u_buf_info, cur_nested_depth, is_compact);
+        return u_buf_apd_key_u16_u16(src, len, dst_u16(writer), u_buf_info, cur_nested_depth, is_compact);
 #    if COMPILE_UCS_LEVEL == 2
     }
 #    endif
@@ -138,30 +137,30 @@ force_inline EncodeUnicodeWriter u_buf_apd_key_distribute2(EncodeUnicodeWriter w
 }
 #endif
 
-force_inline EncodeUnicodeWriter u_buf_apd_key_distribute4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                           ssize cur_nested_depth, usize len, unsigned int pykind,
-                                                           const void *src_voidp, ssrjson_compiletime bool is_compact) {
+finline EncodeUnicodeWriter u_buf_apd_key_distribute4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
+                                                      ssize cur_nested_depth, usize len, unsigned int pykind,
+                                                      const void *src_voidp, ct_arg bool is_compact) {
 #if COMPILE_READ_UCS_LEVEL == 4
     if (pykind == 1) {
         const u8 *src = src_voidp;
-        return u_buf_apd_key_u8_u32(src, len, WRITER_AS_U32(writer), u_buf_info, cur_nested_depth, is_compact);
+        return u_buf_apd_key_u8_u32(src, len, dst_u32(writer), u_buf_info, cur_nested_depth, is_compact);
     } else if (pykind == 2) {
         const u16 *src = src_voidp;
-        return u_buf_apd_key_u16_u32(src, len, WRITER_AS_U32(writer), u_buf_info, cur_nested_depth, is_compact);
+        return u_buf_apd_key_u16_u32(src, len, dst_u32(writer), u_buf_info, cur_nested_depth, is_compact);
     } else {
 #endif
         assert(pykind == 4);
         const u32 *src = src_voidp;
-        return u_buf_apd_key_u32_u32(src, len, WRITER_AS_U32(writer), u_buf_info, cur_nested_depth, is_compact);
+        return u_buf_apd_key_u32_u32(src, len, dst_u32(writer), u_buf_info, cur_nested_depth, is_compact);
 #if COMPILE_READ_UCS_LEVEL == 4
     }
 #endif
     return writer;
 }
 
-force_inline EncodeUnicodeWriter u_buf_apd_key_wrapped(PyObject *key, EncodeUnicodeWriter writer,
-                                                       EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info,
-                                                       ssize cur_nested_depth, ssrjson_compiletime bool is_compact) {
+finline EncodeUnicodeWriter u_buf_apd_key_wrapped(PyObject *key, EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
+                                                  EncodeUnicodeInfo *unicode_info, ssize cur_nested_depth,
+                                                  ct_arg bool is_compact) {
     usize len;
     unsigned int pykind, write_kind;
     const void *src_voidp;
@@ -169,13 +168,13 @@ force_inline EncodeUnicodeWriter u_buf_apd_key_wrapped(PyObject *key, EncodeUnic
             key, writer, u_buf_info, unicode_info, &len, &pykind, &write_kind, &src_voidp, is_compact);
 
     // compile-time optimized
-    switch (ssrjson_consteval(write_kind)) {
+    switch (ct_if(write_kind)) {
 #if COMPILE_UCS_LEVEL < 1
         case 0:
 #endif
 #if COMPILE_UCS_LEVEL < 2
         case 1: {
-            return u_buf_apd_key_u8_u8(src_voidp, len, WRITER_AS_U8(writer), u_buf_info, cur_nested_depth, is_compact);
+            return u_buf_apd_key_u8_u8(src_voidp, len, dst_u8(writer), u_buf_info, cur_nested_depth, is_compact);
         }
 #endif
 #if COMPILE_UCS_LEVEL < 4
@@ -187,28 +186,25 @@ force_inline EncodeUnicodeWriter u_buf_apd_key_wrapped(PyObject *key, EncodeUnic
             return u_buf_apd_key_distribute4(writer, u_buf_info, cur_nested_depth, len, pykind, src_voidp, is_compact);
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
             return NULL;
         }
     }
 }
 
 #if COMPILE_UCS_LEVEL < 4
-force_inline EncodeUnicodeWriter u_buf_apd_str_distribute2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                           ssize cur_nested_depth, usize len, unsigned int pykind,
-                                                           bool is_in_obj, const void *src_voidp,
-                                                           ssrjson_compiletime bool is_compact) {
+finline EncodeUnicodeWriter u_buf_apd_str_distribute2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
+                                                      ssize cur_nested_depth, usize len, unsigned int pykind,
+                                                      bool is_in_obj, const void *src_voidp, ct_arg bool is_compact) {
 #    if COMPILE_UCS_LEVEL == 2
     if (pykind == 1) {
         const u8 *src = src_voidp;
-        return u_buf_apd_str_u8_u16(
-                WRITER_AS_U16(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
+        return u_buf_apd_str_u8_u16(dst_u16(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
     } else {
 #    endif
         assert(pykind == 2);
         const u16 *src = src_voidp;
-        return u_buf_apd_str_u16_u16(
-                WRITER_AS_U16(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
+        return u_buf_apd_str_u16_u16(dst_u16(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
 #    if COMPILE_UCS_LEVEL == 2
     }
 #    endif
@@ -216,35 +212,30 @@ force_inline EncodeUnicodeWriter u_buf_apd_str_distribute2(EncodeUnicodeWriter w
 }
 #endif
 
-force_inline EncodeUnicodeWriter u_buf_apd_str_distribute4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                           ssize cur_nested_depth, usize len, unsigned int pykind,
-                                                           bool is_in_obj, const void *src_voidp,
-                                                           ssrjson_compiletime bool is_compact) {
+finline EncodeUnicodeWriter u_buf_apd_str_distribute4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
+                                                      ssize cur_nested_depth, usize len, unsigned int pykind,
+                                                      bool is_in_obj, const void *src_voidp, ct_arg bool is_compact) {
 #if COMPILE_UCS_LEVEL == 4
     if (pykind == 1) {
         const u8 *src = src_voidp;
-        return u_buf_apd_str_u8_u32(
-                WRITER_AS_U32(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
+        return u_buf_apd_str_u8_u32(dst_u32(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
     } else if (pykind == 2) {
         const u16 *src = src_voidp;
-        return u_buf_apd_str_u16_u32(
-                WRITER_AS_U32(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
+        return u_buf_apd_str_u16_u32(dst_u32(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
     } else {
 #endif
         assert(pykind == 4);
         const u32 *src = src_voidp;
-        return u_buf_apd_str_u32_u32(
-                WRITER_AS_U32(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
+        return u_buf_apd_str_u32_u32(dst_u32(writer), src, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
 #if COMPILE_UCS_LEVEL == 4
     }
 #endif
     return writer;
 }
 
-force_inline EncodeUnicodeWriter u_buf_apd_str_wrapped(EncodeUnicodeWriter writer, PyObject *val,
-                                                       EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info,
-                                                       ssize cur_nested_depth, ssrjson_compiletime bool is_in_obj,
-                                                       ssrjson_compiletime bool is_compact) {
+finline EncodeUnicodeWriter u_buf_apd_str_wrapped(EncodeUnicodeWriter writer, PyObject *val, EncodeUBufInfo *u_buf_info,
+                                                  EncodeUnicodeInfo *unicode_info, ssize cur_nested_depth,
+                                                  ct_arg bool is_in_obj, ct_arg bool is_compact) {
     usize len;
     unsigned int kind, write_kind;
     const void *src_voidp;
@@ -252,14 +243,14 @@ force_inline EncodeUnicodeWriter u_buf_apd_str_wrapped(EncodeUnicodeWriter write
             val, writer, u_buf_info, unicode_info, &len, &kind, &write_kind, &src_voidp, is_compact);
 
     // compile-time optimized
-    switch (ssrjson_consteval(write_kind)) {
+    switch (ct_if(write_kind)) {
 #if COMPILE_UCS_LEVEL < 1
         case 0:
 #endif
 #if COMPILE_UCS_LEVEL < 2
         case 1: {
             return u_buf_apd_str_u8_u8(
-                    WRITER_AS_U8(writer), src_voidp, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
+                    dst_u8(writer), src_voidp, len, u_buf_info, cur_nested_depth, is_in_obj, is_compact);
         }
 #endif
 #if COMPILE_UCS_LEVEL < 4
@@ -273,23 +264,22 @@ force_inline EncodeUnicodeWriter u_buf_apd_str_wrapped(EncodeUnicodeWriter write
                     writer, u_buf_info, cur_nested_depth, len, kind, is_in_obj, src_voidp, is_compact);
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
             return NULL;
         }
     }
 }
 
-static force_noinline EncodeUnicodeWriter encode_noncompact_val(EncodeUnicodeWriter writer,
-                                                                EncodeValJumpFlag *jump_flag_out,
-                                                                EncodeUBufInfo *u_buf_info, PyObject *val,
-                                                                EncodeUnicodeInfo *unicode_info, ssize cur_nested_depth,
-                                                                bool is_in_obj) {
+fnoinline EncodeUnicodeWriter encode_noncompact_val(EncodeUnicodeWriter writer, EncodeValJumpFlag *jump_flag_out,
+                                                    EncodeUBufInfo *u_buf_info, PyObject *val,
+                                                    EncodeUnicodeInfo *unicode_info, ssize cur_nested_depth,
+                                                    bool is_in_obj) {
     writer = u_buf_apd_str_wrapped(writer, val, u_buf_info, unicode_info, cur_nested_depth, is_in_obj, false);
     if (unlikely(!writer)) {
         *jump_flag_out = JumpFlag_Fail;
         return NULL;
     }
-    if (ssrjson_consteval(COMPILE_UCS_LEVEL < 4) && unlikely(unicode_info->cur_ucs_type > COMPILE_UCS_LEVEL)) {
+    if (ct_if(COMPILE_UCS_LEVEL < 4) && unlikely(unicode_info->cur_ucs_type > COMPILE_UCS_LEVEL)) {
 #if COMPILE_UCS_LEVEL < 1
         if (unicode_info->cur_ucs_type == 1) {
             *jump_flag_out = is_in_obj ? JumpFlag_Elevate1_ObjVal : JumpFlag_Elevate1_ArrVal;
@@ -313,17 +303,16 @@ static force_noinline EncodeUnicodeWriter encode_noncompact_val(EncodeUnicodeWri
     return writer;
 }
 
-static force_noinline EncodeUnicodeWriter encode_ndarray_val(EncodeUnicodeWriter writer,
-                                                             EncodeValJumpFlag *jump_flag_out,
-                                                             EncodeUBufInfo *u_buf_info, PyObject *val,
-                                                             ssize cur_nested_depth, bool is_in_obj) {
+fnoinline EncodeUnicodeWriter encode_ndarray_val(EncodeUnicodeWriter writer, EncodeValJumpFlag *jump_flag_out,
+                                                 EncodeUBufInfo *u_buf_info, PyObject *val, ssize cur_nested_depth,
+                                                 bool is_in_obj) {
 #if COMPILE_WRITE_UCS_LEVEL > 1
-    const usize original_u8_offset = ssrjson_cast(u8 *, writer) - ssrjson_cast(u8 *, u_buf_info->head);
+    const usize original_u8_offset = cast(u8 *, writer) - cast(u8 *, u_buf_info->head);
 #endif
-    u8 *new_writer = u8_buffer_append_ndarray(ssrjson_cast(u8 *, writer), u_buf_info, cur_nested_depth, val, is_in_obj);
+    u8 *new_writer = u8_buffer_append_ndarray(cast(u8 *, writer), u_buf_info, cur_nested_depth, val, is_in_obj);
 #if COMPILE_WRITE_UCS_LEVEL > 1
     if (unlikely(!new_writer)) goto fail;
-    const usize after_write_new_u8_offset = new_writer - ssrjson_cast(u8 *, u_buf_info->head);
+    const usize after_write_new_u8_offset = new_writer - cast(u8 *, u_buf_info->head);
     const usize written_cnt = after_write_new_u8_offset - original_u8_offset;
     usize target_u8_size;
     if (unlikely(size_mul_add_overflow(written_cnt, COMPILE_WRITE_UCS_LEVEL, original_u8_offset, &target_u8_size))) {
@@ -339,9 +328,8 @@ static force_noinline EncodeUnicodeWriter encode_ndarray_val(EncodeUnicodeWriter
         if (unlikely(!new_u_buf_info.head)) goto fail;
         *u_buf_info = new_u_buf_info;
     }
-    _CAST_WRITER(writer) = ssrjson_cast(dst_t *, ssrjson_cast(u8 *, u_buf_info->head) + original_u8_offset);
-    SIMD_NAME_MODIFIER(ssrjson_concat2(long_back_cvt_noinline_u8, dst_t))(
-            _CAST_WRITER(writer), ssrjson_cast(u8 *, writer), written_cnt);
+    _CAST_WRITER(writer) = cast(dst_t *, cast(u8 *, u_buf_info->head) + original_u8_offset);
+    simd_sym(cat2(ssrjson_cvt_back_u8, dst_t))(_CAST_WRITER(writer), cast(u8 *, writer), written_cnt);
     _CAST_WRITER(writer) += written_cnt;
 #else
     _CAST_WRITER(writer) = new_writer;
@@ -355,19 +343,19 @@ fail:;
     return NULL;
 }
 
-force_inline dst_t *u_buf_apd_bool(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj,
-                                   bool is_false) {
+finline dst_t *u_buf_apd_bool(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj,
+                              bool is_false) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, _WriteBoolCopyCnt);
     return write_unicode_bool(writer, is_false);
 }
 
-force_inline dst_t *u_buf_apd_null(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj) {
+finline dst_t *u_buf_apd_null(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 8);
     return write_unicode_null(writer);
 }
 
-force_inline dst_t *u_buf_apd_float(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, f64 v,
-                                    bool is_in_obj) {
+finline dst_t *u_buf_apd_float(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, f64 v,
+                               bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, ssrjson_dtoa_allocate_length);
     if (!ssrjson_dtoa_handle_inf_nan && unlikely(isinf(v) || isnan(v))) {
         writer = inf_nan_to_unicode(writer, v);
@@ -378,8 +366,7 @@ force_inline dst_t *u_buf_apd_float(dst_t *writer, EncodeUBufInfo *u_buf_info, s
     return writer;
 }
 
-force_inline dst_t *u_buf_apd_f32(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, f32 v,
-                                  bool is_in_obj) {
+finline dst_t *u_buf_apd_f32(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, f32 v, bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, ssrjson_ftoa_allocate_length);
     if (!ssrjson_ftoa_handle_inf_nan && unlikely(isinf(v) || isnan(v))) {
         writer = inf_nan_to_unicode(writer, v);
@@ -390,31 +377,27 @@ force_inline dst_t *u_buf_apd_f32(dst_t *writer, EncodeUBufInfo *u_buf_info, ssi
     return writer;
 }
 
-force_inline dst_t *u_buf_apd_empty_arr(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
-                                        bool is_in_obj) {
+finline dst_t *u_buf_apd_empty_arr(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 4);
     return write_unicode_empty_arr(writer);
 }
 
-force_inline dst_t *u_buf_apd_arr_begin(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
-                                        bool is_in_obj) {
+finline dst_t *u_buf_apd_arr_begin(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 1);
     return write_unicode_arr_begin(writer);
 }
 
-force_inline dst_t *u_buf_apd_empty_obj(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
-                                        bool is_in_obj) {
+finline dst_t *u_buf_apd_empty_obj(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 4);
     return write_unicode_empty_obj(writer);
 }
 
-force_inline dst_t *u_buf_apd_obj_begin(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
-                                        bool is_in_obj) {
+finline dst_t *u_buf_apd_obj_begin(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 1);
     return write_unicode_obj_begin(writer);
 }
 
-force_inline dst_t *u_buf_apd_obj_end(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth) {
+finline dst_t *u_buf_apd_obj_end(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth) {
     // remove last comma
     writer--;
     // this is not a *value*, the indent is always needed. i.e. `is_in_obj` should always pass false
@@ -422,7 +405,7 @@ force_inline dst_t *u_buf_apd_obj_end(dst_t *writer, EncodeUBufInfo *u_buf_info,
     return write_unicode_obj_end(writer);
 }
 
-force_inline dst_t *u_buf_apd_arr_end(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth) {
+finline dst_t *u_buf_apd_arr_end(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth) {
     // remove last comma
     writer--;
     // this is not a *value*, the indent is always needed. i.e. `is_in_obj` should always pass false
@@ -430,19 +413,19 @@ force_inline dst_t *u_buf_apd_arr_end(dst_t *writer, EncodeUBufInfo *u_buf_info,
     return write_unicode_arr_end(writer);
 }
 
-force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, EncodeValJumpFlag *jump_flag_out,
-                                                    EncodeUBufInfo *u_buf_info, PyObject *val, PyObject **cur_obj_addr,
-                                                    ssize *cur_pos_addr, ssize *cur_nested_depth_addr,
-                                                    ssize *cur_list_size_addr, EncodeCtnWithIndex *ctn_stack,
-                                                    EncodeUnicodeInfo *unicode_info_addr,
+finline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, EncodeValJumpFlag *jump_flag_out,
+                                               EncodeUBufInfo *u_buf_info, PyObject *val, PyObject **cur_obj_addr,
+                                               ssize *cur_pos_addr, ssize *cur_nested_depth_addr,
+                                               ssize *cur_list_size_addr, EncodeCtnWithIndex *ctn_stack,
+                                               EncodeUnicodeInfo *unicode_info_addr,
 #if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
-                                                    khash_t(ptr_set) * pyobj_set,
+                                               khash_t(ptr_set) * pyobj_set,
 #endif
-                                                    ssrjson_compiletime bool is_in_obj, bool is_in_tuple) {
+                                               ct_arg bool is_in_obj, bool is_in_tuple) {
 #define ctn_size_grow()                                                         \
     do {                                                                        \
         if (unlikely(*cur_nested_depth_addr == SSRJSON_ENCODE_MAX_RECURSION)) { \
-            PyErr_SetString(JSONEncodeError, "Too many nested structures");     \
+            PyErr_SetString(JsonEncodeError, "Too many nested structures");     \
             *jump_flag_out = JumpFlag_Fail;                                     \
             return NULL;                                                        \
         }                                                                       \
@@ -463,8 +446,7 @@ force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, 
                     writer, val, u_buf_info, unicode_info_addr, *cur_nested_depth_addr, is_in_obj, true);
         t_unicode_after:;
             return_jump_fail_if_unlikely(!writer);
-            if (ssrjson_consteval(COMPILE_UCS_LEVEL < 4) &&
-                unlikely(unicode_info_addr->cur_ucs_type > COMPILE_UCS_LEVEL)) {
+            if (ct_if(COMPILE_UCS_LEVEL < 4) && unlikely(unicode_info_addr->cur_ucs_type > COMPILE_UCS_LEVEL)) {
 #if COMPILE_UCS_LEVEL < 1
                 if (unicode_info_addr->cur_ucs_type == 1) {
                     *jump_flag_out = is_in_obj ? JumpFlag_Elevate1_ObjVal : JumpFlag_Elevate1_ArrVal;
@@ -498,7 +480,7 @@ force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, 
 
                 case T_Long: {
                     return_jump_fail_if_unlikely(!pylong_to_clong(val, &value, &sign));
-                    if (ssrjson_consteval(sign == -1)) goto t_long_zero;
+                    if (ct_if(sign == -1)) goto t_long_zero;
                 t_long_nonzero:;
                     write_indent_return_if_fail(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj, 32);
                     _CAST_WRITER(writer) = u64_to_unicode(_CAST_WRITER(writer), value, sign);
@@ -726,7 +708,7 @@ force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, 
             break;
         }
         default: {
-            PyErr_SetString(JSONEncodeError, "Unsupported type to encode");
+            PyErr_SetString(JsonEncodeError, "Unsupported type to encode");
             *jump_flag_out = JumpFlag_Fail;
             return NULL;
         }
@@ -739,7 +721,7 @@ force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, 
 #undef ctn_size_grow
 }
 
-#define dumps_next(_u_) ssrjson_concat3(_ssrjson_dumps_obj, _u_, __INDENT_NAME)
+#define dumps_next(_u_) cat3(_ssrjson_dumps_obj, _u_, __INDENT_NAME)
 #if SSRJSON_GIL_ENABLED || SSRJSON_FREE_THREADING_LOCKFREE
 #    define _DUMPS_PASS_ARGSDECL                                                                    \
         EncodeUnicodeWriter writer, PyObject *key, PyObject *val, PyObject *cur_obj, ssize cur_pos, \
@@ -760,11 +742,11 @@ force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, 
 #endif
 
 // forward declaration
-internal_simd_noinline PyObject *dumps_next(ucs1)(_DUMPS_PASS_ARGSDECL);
-internal_simd_noinline PyObject *dumps_next(ucs2)(_DUMPS_PASS_ARGSDECL);
-internal_simd_noinline PyObject *dumps_next(ucs4)(_DUMPS_PASS_ARGSDECL);
+simd_noinline PyObject *dumps_next(ucs1)(_DUMPS_PASS_ARGSDECL);
+simd_noinline PyObject *dumps_next(ucs2)(_DUMPS_PASS_ARGSDECL);
+simd_noinline PyObject *dumps_next(ucs4)(_DUMPS_PASS_ARGSDECL);
 
-internal_simd_noinline PyObject *ssrjson_dumps_obj(
+simd_noinline PyObject *ssrjson_dumps_obj(
 #if COMPILE_UCS_LEVEL > 0
         _DUMPS_PASS_ARGSDECL
 #else
@@ -867,7 +849,7 @@ internal_simd_noinline PyObject *ssrjson_dumps_obj(
             goto dict_key_done;
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
         }
     }
 #endif
@@ -886,7 +868,7 @@ dict_pair_begin:;
             goto fail_keytype;
 
         goto_fail_if_unlikely(!writer);
-        if (ssrjson_consteval(COMPILE_UCS_LEVEL < 4) && unlikely(unicode_info.cur_ucs_type > COMPILE_UCS_LEVEL)) {
+        if (ct_if(COMPILE_UCS_LEVEL < 4) && unlikely(unicode_info.cur_ucs_type > COMPILE_UCS_LEVEL)) {
 #if COMPILE_UCS_LEVEL < 1
             if (unicode_info.cur_ucs_type == 1) {
                 return dumps_next(ucs1)(_DUMPS_PASS_ARGS, _u_buf_info, CallFlag_Key);
@@ -913,7 +895,7 @@ dict_pair_begin:;
                                     pyobj_set,
 #endif
                                     true, false);
-        switch (ssrjson_consteval(jump_flag)) {
+        switch (ct_if(jump_flag)) {
             case JumpFlag_Default: {
                 goto dict_pair_begin;
             }
@@ -947,7 +929,7 @@ dict_pair_begin:;
             }
 #endif
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     } else {
@@ -965,7 +947,7 @@ dict_pair_begin:;
             khiter_t k = kh_get(ptr_set, pyobj_set, (u64)cur_obj);
             assert(k != kh_end(pyobj_set));
             kh_del(ptr_set, pyobj_set, k);
-            PyMutex_Unlock(&ssrjson_pyobj_cast(cur_obj)->ob_mutex);
+            PyMutex_Unlock(&py_obj(cur_obj)->ob_mutex);
         }
 #endif
 
@@ -989,7 +971,7 @@ dict_pair_begin:;
                 goto arr_val_begin;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     }
@@ -1014,7 +996,7 @@ arr_val_begin:;
                                     pyobj_set,
 #endif
                                     false, cur_is_tuple);
-        switch (ssrjson_consteval(jump_flag)) {
+        switch (ct_if(jump_flag)) {
             case JumpFlag_Default: {
                 goto arr_val_begin;
             }
@@ -1048,7 +1030,7 @@ arr_val_begin:;
             }
 #endif
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     } else {
@@ -1065,7 +1047,7 @@ arr_val_begin:;
             khiter_t k = kh_get(ptr_set, pyobj_set, (u64)cur_obj);
             assert(k != kh_end(pyobj_set));
             kh_del(ptr_set, pyobj_set, k);
-            PyMutex_Unlock(&ssrjson_pyobj_cast(cur_obj)->ob_mutex);
+            PyMutex_Unlock(&py_obj(cur_obj)->ob_mutex);
         }
 #endif
 
@@ -1089,7 +1071,7 @@ arr_val_begin:;
                 goto arr_val_begin;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     }
@@ -1121,7 +1103,7 @@ success:;
         int size = kh_size(pyobj_set);
         assert(size == (toplevel_locked_obj ? 1 : 0));
 #    endif
-        if (likely(toplevel_locked_obj)) { PyMutex_Unlock(&ssrjson_pyobj_cast(toplevel_locked_obj)->ob_mutex); }
+        if (likely(toplevel_locked_obj)) { PyMutex_Unlock(&py_obj(toplevel_locked_obj)->ob_mutex); }
         kh_destroy(ptr_set, pyobj_set);
     }
 #endif
@@ -1133,7 +1115,7 @@ fail:;
     for (khiter_t k = kh_begin(pyobj_set); k != kh_end(pyobj_set); ++k) {
         if (kh_exist(pyobj_set, k)) {
             PyObject *obj = (PyObject *)kh_key(pyobj_set, k);
-            PyMutex_Unlock(&ssrjson_pyobj_cast(obj)->ob_mutex);
+            PyMutex_Unlock(&py_obj(obj)->ob_mutex);
         }
     }
     kh_destroy(ptr_set, pyobj_set);
@@ -1142,10 +1124,10 @@ fail:;
     if (_u_buf_info.head) { PyObject_Free(_u_buf_info.head); }
     return NULL;
 fail_ctntype:;
-    PyErr_SetString(JSONEncodeError, "Unsupported type to encode");
+    PyErr_SetString(JsonEncodeError, "Unsupported type to encode");
     goto fail;
 fail_keytype:;
-    PyErr_SetString(JSONEncodeError, "Expected `str` as key");
+    PyErr_SetString(JsonEncodeError, "Expected `str` as key");
     goto fail;
 #undef goto_fail_if_unlikely
 }

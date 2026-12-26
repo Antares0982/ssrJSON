@@ -90,9 +90,9 @@
 #    ifndef SIMD_FEATURE_NAME
 #        error "SIMD_FEATURE_NAME is not defined"
 #    endif
-#    define SIMD_NAME_MODIFIER(x) ssrjson_concat2(x, SIMD_FEATURE_NAME)
+#    define simd_sym(x) cat2(x, SIMD_FEATURE_NAME)
 #else
-#    define SIMD_NAME_MODIFIER(x) x
+#    define simd_sym(x) x
 #endif
 
 #if SSRJSON_SIMD_X64

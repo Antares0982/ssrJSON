@@ -38,8 +38,8 @@
 #endif
 #include "compile_context/srw_in.inl.h"
 
-force_inline void make_srw_name(__small_back_cvt)(dst_t **dst_addr, const src_t **src_addr, usize count,
-                                                  ssrjson_compiletime usize max_power2) {
+finline void make_srw_name(__small_back_cvt)(dst_t **dst_addr, const src_t **src_addr, usize count,
+                                             ct_arg usize max_power2) {
     assert((max_power2 & (max_power2 - 1)) == 0);
     assert(max_power2 > 0 && max_power2 <= 64 && count < max_power2);
     if ((count & 1) && 1 < max_power2) make_rw_name(__partial_back_cvt_1)(dst_addr, src_addr);
@@ -50,8 +50,8 @@ force_inline void make_srw_name(__small_back_cvt)(dst_t **dst_addr, const src_t 
     if ((count & 32) && 32 < max_power2) make_rw_name(__partial_back_cvt_32)(dst_addr, src_addr);
 }
 
-force_inline void make_srw_name(__small_cvt)(dst_t *restrict *dst_addr, const src_t *restrict *src_addr, usize count,
-                                             ssrjson_compiletime usize max_power2) {
+finline void make_srw_name(__small_cvt)(dst_t *restrict *dst_addr, const src_t *restrict *src_addr, usize count,
+                                        ct_arg usize max_power2) {
     assert((max_power2 & (max_power2 - 1)) == 0);
     assert(max_power2 > 0 && max_power2 <= 64 && count < max_power2);
     if ((count & 1) && 1 < max_power2) make_rw_name(__partial_cvt_1)(dst_addr, src_addr);
@@ -64,13 +64,13 @@ force_inline void make_srw_name(__small_cvt)(dst_t *restrict *dst_addr, const sr
 
 #if COMPILE_WRITE_UCS_LEVEL > COMPILE_READ_UCS_LEVEL
 /* dst and src may overlap. */
-force_inline void long_back_cvt(dst_t *dst, const src_t *src, usize count) {
+finline void long_back_cvt(dst_t *dst, const src_t *src, usize count) {
     // 16, 32 or 64
     static const usize batch_bytes = _CompileVectorBits / 8;
     static const usize batch_count = _CompileVectorBits / 8 / sizeof(src_t);
     static const usize batch4_count = _CompileVectorBits / 8 / sizeof(src_t) * 4;
     // prealign dst. This can only be done when write ucs level > read ucs level (always true here)
-    usize align_offset = ssrjson_cast(uptr, dst) & (batch_bytes - 1);
+    usize align_offset = cast(uptr, dst) & (batch_bytes - 1);
     assert((align_offset % sizeof(dst_t)) == 0);
     usize not_aligned_count = align_offset / sizeof(dst_t);
     not_aligned_count = not_aligned_count > count ? count : not_aligned_count;
@@ -99,7 +99,7 @@ force_inline void long_back_cvt(dst_t *dst, const src_t *src, usize count) {
 }
 #endif
 
-force_inline void long_cvt(dst_t *restrict dst, const src_t *restrict src, usize count) {
+finline void long_cvt(dst_t *restrict dst, const src_t *restrict src, usize count) {
     // 16, 32 or 64
     static const usize batch_bytes = _CompileVectorBits / 8;
     static const usize batch_count = _CompileVectorBits / 8 / sizeof(src_t);
@@ -107,7 +107,7 @@ force_inline void long_cvt(dst_t *restrict dst, const src_t *restrict src, usize
     //
 #if COMPILE_WRITE_UCS_LEVEL > COMPILE_READ_UCS_LEVEL
     // prealign dst. This can only be done when write ucs level > read ucs level
-    usize align_offset = ssrjson_cast(uptr, dst) & (batch_bytes - 1);
+    usize align_offset = cast(uptr, dst) & (batch_bytes - 1);
     assert((align_offset % sizeof(dst_t)) == 0);
     usize not_aligned_count = align_offset / sizeof(dst_t);
     if (not_aligned_count) {

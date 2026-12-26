@@ -43,17 +43,17 @@
 #    error "COMPILE_INDENT_LEVEL must be 0, 2 or 4"
 #endif
 
-#define __INDENT_NAME ssrjson_simple_concat2(indent, COMPILE_INDENT_LEVEL)
+#define __INDENT_NAME paste2(indent, COMPILE_INDENT_LEVEL)
 
 /* Generate function names with indent level. */
-#define make_i_name(_x_) ssrjson_concat2(_x_, __INDENT_NAME)
+#define make_i_name(_x_) cat2(_x_, __INDENT_NAME)
 /* Generate function names with indent level and writer type. */
-#define make_iw_name(_x_) ssrjson_concat3(_x_, __INDENT_NAME, dst_t)
+#define make_iw_name(_x_) cat3(_x_, __INDENT_NAME, dst_t)
 
 /*
  * Write ndarray indents.
  */
-#define ndarray_write_indent ssrjson_concat3(_write_unicode_indent, __INDENT_NAME, u8)
+#define ndarray_write_indent cat3(_write_unicode_indent, __INDENT_NAME, u8)
 
 /*
  * Write indents to unicode buffer. Need to reserve space before calling this function.

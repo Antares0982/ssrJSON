@@ -39,33 +39,33 @@
 // long cvt function choosing.
 #if COMPILE_UCS_LEVEL == 1
 #    define long_cvt_noinline_to_u8 memcpy
-#    define long_cvt_noinline_to_u16 SIMD_NAME_MODIFIER(ssrjson_concat3(long_cvt_noinline, src_t, u16))
-#    define long_cvt_noinline_to_u32 SIMD_NAME_MODIFIER(ssrjson_concat3(long_cvt_noinline, src_t, u32))
+#    define long_cvt_noinline_to_u16 simd_sym(cat3(ssrjson_cvt, src_t, u16))
+#    define long_cvt_noinline_to_u32 simd_sym(cat3(ssrjson_cvt, src_t, u32))
 #elif COMPILE_UCS_LEVEL == 2
 #    define long_cvt_noinline_to_u16(_d_, _s_, _cnt_) memcpy((_d_), (_s_), 2 * (_cnt_))
-#    define long_cvt_noinline_to_u32 SIMD_NAME_MODIFIER(ssrjson_concat3(long_cvt_noinline, src_t, u32))
+#    define long_cvt_noinline_to_u32 simd_sym(cat3(ssrjson_cvt, src_t, u32))
 #elif COMPILE_UCS_LEVEL == 4
 #    define long_cvt_noinline_to_u32(_d_, _s_, _cnt_) memcpy((_d_), (_s_), 4 * (_cnt_))
 #endif
-#define decode_str_copy_loop4_to_u8 ssrjson_concat2(make_ucs_name(decode_str_copy_loop4), u8)
-#define decode_str_copy_loop4_to_u16 ssrjson_concat2(make_ucs_name(decode_str_copy_loop4), u16)
-#define decode_str_copy_loop4_to_u32 ssrjson_concat2(make_ucs_name(decode_str_copy_loop4), u32)
-#define decode_str_copy_loop_to_u8 ssrjson_concat2(make_ucs_name(decode_str_copy_loop), u8)
-#define decode_str_copy_loop_to_u16 ssrjson_concat2(make_ucs_name(decode_str_copy_loop), u16)
-#define decode_str_copy_loop_to_u32 ssrjson_concat2(make_ucs_name(decode_str_copy_loop), u32)
+#define decode_str_copy_loop4_to_u8 cat2(make_ucs_name(decode_str_copy_loop4), u8)
+#define decode_str_copy_loop4_to_u16 cat2(make_ucs_name(decode_str_copy_loop4), u16)
+#define decode_str_copy_loop4_to_u32 cat2(make_ucs_name(decode_str_copy_loop4), u32)
+#define decode_str_copy_loop_to_u8 cat2(make_ucs_name(decode_str_copy_loop), u8)
+#define decode_str_copy_loop_to_u16 cat2(make_ucs_name(decode_str_copy_loop), u16)
+#define decode_str_copy_loop_to_u32 cat2(make_ucs_name(decode_str_copy_loop), u32)
 
-#define decode_str_copy_trailing_to_u8 ssrjson_concat2(make_ucs_name(decode_str_copy_trailing), u8)
-#define decode_str_copy_trailing_to_u16 ssrjson_concat2(make_ucs_name(decode_str_copy_trailing), u16)
-#define decode_str_copy_trailing_to_u32 ssrjson_concat2(make_ucs_name(decode_str_copy_trailing), u32)
+#define decode_str_copy_trailing_to_u8 cat2(make_ucs_name(decode_str_copy_trailing), u8)
+#define decode_str_copy_trailing_to_u16 cat2(make_ucs_name(decode_str_copy_trailing), u16)
+#define decode_str_copy_trailing_to_u32 cat2(make_ucs_name(decode_str_copy_trailing), u32)
 
 #if SSRJSON_SCALAR
-force_inline int decode_str_fast_loop(const src_t **src_addr, const src_t *end, EscapeInfo *escape, src_t *maximum) {
+finline int decode_str_fast_loop(const src_t **src_addr, const src_t *end, EscapeInfo *escape, src_t *maximum) {
     return scan_string(src_addr, end, escape, maximum);
 }
 
 #else
-force_inline int decode_str_fast_loop4(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
-                                       vec_a *maxvec_addr) {
+finline int decode_str_fast_loop4(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
+                                  vec_a *maxvec_addr) {
     int ret;
     //
     vec4_a vec;
@@ -79,8 +79,8 @@ force_inline int decode_str_fast_loop4(const src_t **src_addr, const src_t *src_
     return ret;
 }
 
-force_inline int decode_str_fast_loop(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
-                                      vec_a *maxvec_addr) {
+finline int decode_str_fast_loop(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
+                                 vec_a *maxvec_addr) {
     int ret;
     //
     vec_a vec;
@@ -92,8 +92,8 @@ force_inline int decode_str_fast_loop(const src_t **src_addr, const src_t *src_e
     return ret;
 }
 
-force_inline int decode_str_fast_trailing(const src_t **src_addr, const src_t *src_end, EscapeInfo *escape_info_addr,
-                                          vec_a *maxvec_addr) {
+finline int decode_str_fast_trailing(const src_t **src_addr, const src_t *src_end, EscapeInfo *escape_info_addr,
+                                     vec_a *maxvec_addr) {
     int ret;
     //
     vec_a vec;
@@ -118,9 +118,8 @@ force_inline int decode_str_fast_trailing(const src_t **src_addr, const src_t *s
 #endif
 
 // fast path unicode maker
-force_inline PyObject *make_unicode_from_src(const src_t *start, usize count, ssrjson_compiletime bool is_key,
-                                             string_max_t maxvec,
-                                             void *temp_buffer DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
+finline PyObject *make_unicode_from_src(const src_t *start, usize count, ct_arg bool is_key, string_max_t maxvec,
+                                        void *temp_buffer kc_param) {
     const src_t upper_bound = (COMPILE_UCS_LEVEL == 1) ? 0x7f : ((COMPILE_UCS_LEVEL == 2) ? 0xff : 0xffff);
 
     PyObject *ret;
@@ -159,7 +158,7 @@ force_inline PyObject *make_unicode_from_src(const src_t *start, usize count, ss
         get_cache_key_hash_and_size(
                 &hash_string_ptr, &hash_string_u8size, start, count, tpsize, need_size_cvt, temp_buffer);
         hash = XXH3_64bits(hash_string_ptr, hash_string_u8size);
-        ret = get_key_cache(hash_string_ptr, hash, hash_string_u8size, kind DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        ret = get_key_cache(hash_string_ptr, hash, hash_string_u8size, kind kc_arg);
         if (ret) { goto done; }
     }
 
@@ -169,7 +168,7 @@ force_inline PyObject *make_unicode_from_src(const src_t *start, usize count, ss
         void *dst_void;
         if (need_size_cvt && should_cache) {
             const u8 *temp_src = temp_buffer;
-            u8 *temp_dst = kind ? ssrjson_pyunicode_ucs1_start(ret) : ssrjson_pyunicode_ascii_start(ret);
+            u8 *temp_dst = kind ? py_ucs1_data(ret) : py_ascii_data(ret);
             dst_void = temp_dst;
 #if SSRJSON_SCALAR
             memcpy(temp_dst, temp_src, count * tpsize);
@@ -180,10 +179,10 @@ force_inline PyObject *make_unicode_from_src(const src_t *start, usize count, ss
             // always this case if `is_key` is false
             make_ucs_name(copy_to_new_unicode)(&dst_void, ret, need_cvt, start, count, kind);
         }
-        if (should_cache) { add_key_cache(hash, ret, count * tpsize, kind DECODER_TLS_KEYCACHE_ADDITIONAL_ARG); }
+        if (should_cache) { add_key_cache(hash, ret, count * tpsize, kind kc_arg); }
         if (should_hash) {
-            assert(count && ssrjson_pyascii_cast(ret)->hash == -1);
-            make_hash(ssrjson_pyascii_cast(ret), dst_void, count * tpsize);
+            assert(count && py_ascii(ret)->hash == -1);
+            make_hash(py_ascii(ret), dst_void, count * tpsize);
         }
     }
 done:;
@@ -192,9 +191,9 @@ done:;
 
 // slow path for string with escape. never cache.
 // `is_key` cannot be compile-time determined because of noinline.
-internal_simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, const src_t **src_addr,
-                                                        const src_t *src_end, void *temp_buffer, bool is_key,
-                                                        EscapeInfo in_escape_info, string_max_t maxvec) {
+simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, const src_t **src_addr, const src_t *src_end,
+                                               void *temp_buffer, bool is_key, EscapeInfo in_escape_info,
+                                               string_max_t maxvec) {
 #if SSRJSON_SCALAR
 #    define CAN_LOOP() (src < src_end)
 #else
@@ -225,7 +224,7 @@ internal_simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, 
             // ascii, or ucs1
             decode_state_size = 1;
             long_cvt_noinline_to_u8(temp_buffer, src_start, pre_copy_size);
-            u8writer = ssrjson_cast(u8 *, temp_buffer) + pre_copy_size;
+            u8writer = cast(u8 *, temp_buffer) + pre_copy_size;
             *u8writer++ = (u8)in_escape_val;
         } else
 #endif
@@ -234,14 +233,14 @@ internal_simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, 
             // ucs2
             decode_state_size = 2;
             long_cvt_noinline_to_u16(temp_buffer, src_start, pre_copy_size);
-            u16writer = ssrjson_cast(u16 *, temp_buffer) + pre_copy_size;
+            u16writer = cast(u16 *, temp_buffer) + pre_copy_size;
             *u16writer++ = (u16)in_escape_val;
         } else
 #endif
         {
             decode_state_size = 4;
             long_cvt_noinline_to_u32(temp_buffer, src_start, pre_copy_size);
-            u32writer = ssrjson_cast(u32 *, temp_buffer) + pre_copy_size;
+            u32writer = cast(u32 *, temp_buffer) + pre_copy_size;
             *u32writer++ = in_escape_val;
         }
         src += in_escape_info.escape_size;
@@ -262,7 +261,7 @@ internal_simd_noinline PyObject *decode_str_with_escape(const src_t *src_start, 
             goto decode_loop_ucs4;
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
         }
     }
 
@@ -292,7 +291,7 @@ decode_loop_ucs1:;
                             goto decode_loop_ucs4;          \
                         }                                   \
                         default: {                          \
-                            ssrjson_unreachable();          \
+                            unreachable();                  \
                         }                                   \
                     }                                       \
                     continue;                               \
@@ -302,7 +301,7 @@ decode_loop_ucs1:;
                     goto failed;                            \
                 }                                           \
                 default: {                                  \
-                    ssrjson_unreachable();                  \
+                    unreachable();                          \
                 }                                           \
             }                                               \
         }
@@ -322,7 +321,7 @@ decode_loop_ucs1:;
             LOOP_SWITCHER(state_code, ON_ESCAPE);
         }
 #    if SSRJSON_SCALAR
-        PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+        PyErr_SetString(JsonDecodeError, "Unexpected end of string");
         goto failed;
 #    else
     trailing_ucs1:;
@@ -347,7 +346,7 @@ decode_loop_ucs1:;
                             goto decode_loop_ucs4;
                         }
                         default: {
-                            ssrjson_unreachable();
+                            unreachable();
                         }
                     }
                     goto trailing_ucs1;
@@ -357,11 +356,11 @@ decode_loop_ucs1:;
                     goto failed;
                 }
                 default: {
-                    ssrjson_unreachable();
+                    unreachable();
                 }
             }
         } else {
-            PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+            PyErr_SetString(JsonDecodeError, "Unexpected end of string");
             goto failed;
         }
 #    endif
@@ -392,7 +391,7 @@ decode_loop_ucs2:;
                             goto decode_loop_ucs4;          \
                         }                                   \
                         default: {                          \
-                            ssrjson_unreachable();          \
+                            unreachable();                  \
                         }                                   \
                     }                                       \
                     continue;                               \
@@ -402,7 +401,7 @@ decode_loop_ucs2:;
                     goto failed;                            \
                 }                                           \
                 default: {                                  \
-                    ssrjson_unreachable();                  \
+                    unreachable();                          \
                 }                                           \
             }                                               \
         }
@@ -427,7 +426,7 @@ decode_loop_ucs2:;
         }
 
 #    if SSRJSON_SCALAR
-        PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+        PyErr_SetString(JsonDecodeError, "Unexpected end of string");
         goto failed;
 #    else
     trailing_ucs2:;
@@ -449,7 +448,7 @@ decode_loop_ucs2:;
                             goto decode_loop_ucs4;
                         }
                         default: {
-                            ssrjson_unreachable();
+                            unreachable();
                         }
                     }
                     goto trailing_ucs2;
@@ -459,11 +458,11 @@ decode_loop_ucs2:;
                     goto failed;
                 }
                 default: {
-                    ssrjson_unreachable();
+                    unreachable();
                 }
             }
         } else {
-            PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+            PyErr_SetString(JsonDecodeError, "Unexpected end of string");
             goto failed;
         }
 #    endif
@@ -492,7 +491,7 @@ decode_loop_ucs4:;
                 goto failed;                                                 \
             }                                                                \
             default: {                                                       \
-                ssrjson_unreachable();                                       \
+                unreachable();                                               \
             }                                                                \
         }                                                                    \
     }
@@ -509,7 +508,7 @@ decode_loop_ucs4:;
             LOOP_SWITCHER(state_code);
         }
 #if SSRJSON_SCALAR
-        PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+        PyErr_SetString(JsonDecodeError, "Unexpected end of string");
         goto failed;
 #else
     trailing_ucs4:;
@@ -530,11 +529,11 @@ decode_loop_ucs4:;
                     goto failed;
                 }
                 default: {
-                    ssrjson_unreachable();
+                    unreachable();
                 }
             }
         } else {
-            PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+            PyErr_SetString(JsonDecodeError, "Unexpected end of string");
             goto failed;
         }
 #endif
@@ -547,9 +546,9 @@ done_ucs1:;
         // check if down to ascii
         if (max_escape <= 0x7f && string_max_fits(maxvec, 0x7f)) {
             // ascii
-            ret = make_unicode_from_raw_ascii(temp_buffer, u8writer - ssrjson_cast(u8 *, temp_buffer), is_key);
+            ret = make_unicode_from_raw_ascii(temp_buffer, u8writer - cast(u8 *, temp_buffer), is_key);
         } else {
-            ret = make_unicode_from_raw_ucs1(temp_buffer, u8writer - ssrjson_cast(u8 *, temp_buffer), is_key);
+            ret = make_unicode_from_raw_ucs1(temp_buffer, u8writer - cast(u8 *, temp_buffer), is_key);
         }
         *src_addr = src + 1;
         return ret;
@@ -562,8 +561,7 @@ done_ucs2:;
 #    if COMPILE_UCS_LEVEL == 2
         if (max_escape <= 0xff && string_max_fits(maxvec, 0xff)) {
             bool is_ascii = (max_escape <= 0x7f && string_max_fits(maxvec, 0x7f));
-            ret = make_unicode_down_ucs2_u8(
-                    temp_buffer, u16writer - ssrjson_cast(u16 *, temp_buffer), is_key, is_ascii);
+            ret = make_unicode_down_ucs2_u8(temp_buffer, u16writer - cast(u16 *, temp_buffer), is_key, is_ascii);
         } else
 #    endif
         {
@@ -574,7 +572,7 @@ done_ucs2:;
                                              0
 #    endif
                                              ,
-                                             u16writer - ssrjson_cast(u16 *, temp_buffer), is_key);
+                                             u16writer - cast(u16 *, temp_buffer), is_key);
         }
         *src_addr = src + 1;
         return ret;
@@ -587,10 +585,9 @@ done_ucs4:;
         if (max_escape <= 0xffff && string_max_fits(maxvec, 0xffff)) {
             if (max_escape <= 0xff && string_max_fits(maxvec, 0xff)) {
                 bool is_ascii = (max_escape <= 0x7f && string_max_fits(maxvec, 0x7f));
-                ret = make_unicode_down_ucs4_u8(
-                        temp_buffer, u32writer - ssrjson_cast(u32 *, temp_buffer), is_key, is_ascii);
+                ret = make_unicode_down_ucs4_u8(temp_buffer, u32writer - cast(u32 *, temp_buffer), is_key, is_ascii);
             } else {
-                ret = make_unicode_down_ucs4_ucs2(temp_buffer, u32writer - ssrjson_cast(u32 *, temp_buffer), is_key);
+                ret = make_unicode_down_ucs4_ucs2(temp_buffer, u32writer - cast(u32 *, temp_buffer), is_key);
             }
         } else
 #endif
@@ -608,7 +605,7 @@ done_ucs4:;
                                              0
 #endif
                                              ,
-                                             u32writer - ssrjson_cast(u32 *, temp_buffer), is_key);
+                                             u32writer - cast(u32 *, temp_buffer), is_key);
         }
         *src_addr = src + 1;
         return ret;
@@ -621,8 +618,8 @@ failed:;
 #undef CAN_LOOP
 }
 
-internal_simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t *const src_end, void *temp_buffer,
-                                            ssrjson_compiletime bool is_key DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
+simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t *const src_end, void *temp_buffer,
+                                   ct_arg bool is_key kc_param) {
 #if SSRJSON_SCALAR
 #    define CAN_LOOP() (src < src_end)
 #else
@@ -648,7 +645,7 @@ internal_simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t 
             goto failed;                                                                    \
         }                                                                                   \
         default: {                                                                          \
-            ssrjson_unreachable();                                                          \
+            unreachable();                                                                  \
         }                                                                                   \
     }
 
@@ -658,7 +655,7 @@ internal_simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t 
     string_max_t maxvec = string_max_zero();
 
 #if !SSRJSON_SCALAR
-    if (ssrjson_consteval(!is_key)) {
+    if (ct_if(!is_key)) {
         while (CAN_LOOP4()) {
             EscapeInfo escape_info;
             int status_code = decode_str_fast_loop4(&src, src_end, &escape_info, &maxvec);
@@ -673,7 +670,7 @@ internal_simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t 
     }
 
 #if SSRJSON_SCALAR
-    PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+    PyErr_SetString(JsonDecodeError, "Unexpected end of string");
     goto failed;
 #else
     if (likely(src < src_end)) {
@@ -694,19 +691,18 @@ internal_simd_noinline PyObject *decode_str(const src_t **src_addr, const src_t 
                 goto failed;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     } else {
-        PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+        PyErr_SetString(JsonDecodeError, "Unexpected end of string");
         goto failed;
     }
 #endif
 
 done:;
     *src_addr = src + 1; // skip the ending '"'
-    return make_unicode_from_src(
-            original_src, src - original_src, is_key, maxvec, temp_buffer DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+    return make_unicode_from_src(original_src, src - original_src, is_key, maxvec, temp_buffer kc_arg);
 
 failed:;
     *src_addr = src;

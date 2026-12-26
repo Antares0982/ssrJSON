@@ -52,7 +52,7 @@
 #include "compile_context/sr_in.inl.h"
 
 #if !SSRJSON_SCALAR
-force_inline anymask_t get_bytes_stop_anymask(vec_a x) {
+finline anymask_t get_bytes_stop_anymask(vec_a x) {
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     return get_escape_bitmask(x) | unsigned_cmpge_bitmask(x, broadcast(0x80));
 #    elif SSRJSON_SIMD_X64
@@ -64,8 +64,8 @@ force_inline anymask_t get_bytes_stop_anymask(vec_a x) {
 }
 
 /* Stop at the first special byte. */
-force_inline bool decode_bytes_scan_loop(const u8 **src_addr) {
-    vec_a vec = *ssrjson_cast(vec_u *, *src_addr);
+finline bool decode_bytes_scan_loop(const u8 **src_addr) {
+    vec_a vec = *cast(vec_u *, *src_addr);
     anymask_t check_mask = get_bytes_stop_anymask(vec);
     if (likely(testz_escape_mask(check_mask))) {
         *src_addr += READ_BATCH_COUNT;
@@ -75,11 +75,11 @@ force_inline bool decode_bytes_scan_loop(const u8 **src_addr) {
     return false;
 }
 
-force_inline bool decode_bytes_scan_loop4(const u8 **src_addr) {
+finline bool decode_bytes_scan_loop4(const u8 **src_addr) {
     const u8 *src = *src_addr;
     vec4_a vec;
     anymask_t check_mask[4];
-    for (int i = 0; i < 4; ++i) { vec.x[i] = *(ssrjson_cast(vec_u *, src) + i); }
+    for (int i = 0; i < 4; ++i) { vec.x[i] = *(cast(vec_u *, src) + i); }
     for (int i = 0; i < 4; ++i) { check_mask[i] = get_bytes_stop_anymask(vec.x[i]); }
     anymask_t check_mask_total = (check_mask[0] | check_mask[1]) | (check_mask[2] | check_mask[3]);
     if (likely(testz_escape_mask(check_mask_total))) {
@@ -92,9 +92,8 @@ force_inline bool decode_bytes_scan_loop4(const u8 **src_addr) {
 
 #endif
 
-internal_simd_noinline PyObject *decode_bytes_utf8(const u8 *src_start, const u8 **src_addr, const u8 *src_end,
-                                                   void *temp_buffer,
-                                                   bool is_key DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
+simd_noinline PyObject *decode_bytes_utf8(const u8 *src_start, const u8 **src_addr, const u8 *src_end,
+                                          void *temp_buffer, bool is_key kc_param) {
     const u8 *src = *src_addr;
     u8 *u8writer = NULL;
     u16 *u16writer = NULL;
@@ -106,14 +105,14 @@ internal_simd_noinline PyObject *decode_bytes_utf8(const u8 *src_start, const u8
 
     {
         usize pre_copy_size = (usize)(src - src_start);
-        ssrjson_memcpy_noinline(temp_buffer, src_start, pre_copy_size);
-        u8writer = ssrjson_cast(u8 *, temp_buffer) + pre_copy_size;
+        raw_memcpy(temp_buffer, src_start, pre_copy_size);
+        u8writer = cast(u8 *, temp_buffer) + pre_copy_size;
     }
 
-#define ON_ESCAPE_FAIL_CHECK(_escape_info_)                                           \
-    do {                                                                              \
-        if (unlikely((_escape_info_).escape_val == _DECODE_UNICODE_ERR)) goto failed; \
-        src += (_escape_info_).escape_size;                                           \
+#define ON_ESCAPE_FAIL_CHECK(_escape_info_)                                       \
+    do {                                                                          \
+        if (unlikely((_escape_info_).escape_val == DEC_UNICODE_ERR)) goto failed; \
+        src += (_escape_info_).escape_size;                                       \
     } while (0)
 
 decode_loop_u8:;
@@ -143,7 +142,7 @@ decode_loop_u8:;
                         goto decode_loop_u32;
                     }
                     default: {
-                        ssrjson_unreachable();
+                        unreachable();
                     }
                 }
                 continue;
@@ -161,7 +160,7 @@ decode_loop_u8:;
                 goto failed;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     }
@@ -189,7 +188,7 @@ decode_loop_u16:;
                         goto decode_loop_u32;
                     }
                     default: {
-                        ssrjson_unreachable();
+                        unreachable();
                     }
                 }
                 continue;
@@ -204,7 +203,7 @@ decode_loop_u16:;
                 goto failed;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     }
@@ -230,7 +229,7 @@ decode_loop_u32:;
                 goto failed;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     }
@@ -238,9 +237,9 @@ decode_loop_u32:;
 
 done_u8:;
     {
-        usize count = (usize)(u8writer - ssrjson_cast(u8 *, temp_buffer));
+        usize count = (usize)(u8writer - cast(u8 *, temp_buffer));
         if (is_ascii) {
-            ret = make_unicode_from_src_ascii(temp_buffer, count, is_key DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+            ret = make_unicode_from_src_ascii(temp_buffer, count, is_key kc_arg);
         } else {
             ret = make_unicode_ucs1(temp_buffer, count, is_key);
         }
@@ -249,13 +248,12 @@ done_u8:;
     return ret;
 
 done_u16:;
-    ret = make_unicode_ucs2(temp_buffer, u8size, (usize)(u16writer - ssrjson_cast(u16 *, temp_buffer)), is_key);
+    ret = make_unicode_ucs2(temp_buffer, u8size, (usize)(u16writer - cast(u16 *, temp_buffer)), is_key);
     *src_addr = src + 1;
     return ret;
 
 done_u32:;
-    ret = make_unicode_ucs4(
-            temp_buffer, u8size, u16size, (usize)(u32writer - ssrjson_cast(u32 *, temp_buffer)), is_key);
+    ret = make_unicode_ucs4(temp_buffer, u8size, u16size, (usize)(u32writer - cast(u32 *, temp_buffer)), is_key);
     *src_addr = src + 1;
     return ret;
 
@@ -265,9 +263,8 @@ failed:;
     return NULL;
 }
 
-force_inline PyObject *loads_bytes(const u8 **ptr, u8 *write_buffer, const u8 *src_end,
-                                   ssrjson_compiletime bool is_key DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
-    assert(**ptr == _Quote);
+finline PyObject *loads_bytes(const u8 **ptr, u8 *write_buffer, const u8 *src_end, ct_arg bool is_key kc_param) {
+    assert(**ptr == CH_QUOTE);
     const u8 *src = *ptr + 1;
     const u8 *const src_start = src;
 
@@ -275,7 +272,7 @@ force_inline PyObject *loads_bytes(const u8 **ptr, u8 *write_buffer, const u8 *s
     while (src < src_end && !char_is_ascii_stop(*src)) ++src;
 #else
     /* Source allocation provides readable SIMD padding. */
-    if (ssrjson_consteval(!is_key)) {
+    if (ct_if(!is_key)) {
         if (!decode_bytes_scan_loop(&src)) goto scan_stopped;
         if (!decode_bytes_scan_loop(&src)) goto scan_stopped;
         while ((usize)(src_end - src) >= 3 * READ_BATCH_COUNT) {
@@ -290,29 +287,27 @@ scan_stopped:;
 #endif
     {
         u8 c = *src;
-        if (likely(c == _Quote)) {
+        if (likely(c == CH_QUOTE)) {
             *ptr = src + 1;
-            return make_unicode_from_src_ascii(
-                    src_start, (usize)(src - src_start), is_key DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+            return make_unicode_from_src_ascii(src_start, (usize)(src - src_start), is_key kc_arg);
         }
-        if (unlikely(c < _ControlMax)) {
+        if (unlikely(c < CH_CTRL_MAX)) {
             if (src >= src_end) {
-                PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+                PyErr_SetString(JsonDecodeError, "Unexpected end of string");
             } else {
-                PyErr_SetString(JSONDecodeError, "Invalid control character in string");
+                PyErr_SetString(JsonDecodeError, "Invalid control character in string");
             }
             *ptr = src;
             return NULL;
         }
-        assert(c == _Slash || c >= 0x80);
+        assert(c == CH_SLASH || c >= 0x80);
         *ptr = src;
-        return decode_bytes_utf8(src_start, ptr, src_end, write_buffer, is_key DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        return decode_bytes_utf8(src_start, ptr, src_end, write_buffer, is_key kc_arg);
     }
 }
 
-internal_simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer,
-                                                     const u8 *src_end DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
-    return loads_bytes(ptr, write_buffer, src_end, false DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param) {
+    return loads_bytes(ptr, write_buffer, src_end, false kc_arg);
 }
 
 #include "compile_context/sr_out.inl.h"

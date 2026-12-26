@@ -45,8 +45,8 @@
 #    define cvt_ascii_to_dst cvt_to_dst_u8_u32_128
 #endif
 
-force_inline int decode_bytes_block_scalar(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end,
-                                           bool *is_ascii_addr, const u8 *limit) {
+finline int decode_bytes_block_scalar(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end, bool *is_ascii_addr,
+                                      const u8 *limit) {
     const u8 *src = *src_addr;
     dst_t *dst = *dst_addr;
     int ret;
@@ -62,18 +62,18 @@ force_inline int decode_bytes_block_scalar(dst_t **dst_addr, const u8 **src_addr
         }
         c = *src;
         if (c < 0x80) {
-            if (c == _Quote) {
+            if (c == CH_QUOTE) {
                 ret = DECODE_LOOPSTATE_END;
                 goto done;
             }
-            if (c == _Slash) {
+            if (c == CH_SLASH) {
                 ret = DECODE_LOOPSTATE_ESCAPE;
                 goto done;
             }
             if (src >= src_end) {
-                PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+                PyErr_SetString(JsonDecodeError, "Unexpected end of string");
             } else {
-                PyErr_SetString(JSONDecodeError, "Invalid control character in string");
+                PyErr_SetString(JsonDecodeError, "Invalid control character in string");
             }
             ret = DECODE_LOOPSTATE_INVALID;
             goto done;
@@ -149,7 +149,7 @@ done:;
 }
 
 /* Requires padded source and destination buffers. */
-force_inline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end, bool *is_ascii_addr) {
+finline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end, bool *is_ascii_addr) {
 #if SSRJSON_SCALAR
     return decode_bytes_block_scalar(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
 #else
@@ -232,17 +232,17 @@ force_inline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const
                 vec_u16_128_a composed;
                 if (unlikely(utf8_block_has_error_128(in))) goto invalid_block;
                 m12 = eocp & 0xfff;
-                idx = _Utf8ToUcsIndex[m12][0];
+                idx = Utf8ToUcsIndex[m12][0];
                 /* Six code points fit twelve bytes. */
                 assert(idx < 64);
-                composed = utf8_compose_upto2_128(shuffle_128(in, *(const vec_u8_128_u *)_Utf8ToUcsShuffle[idx]));
+                composed = utf8_compose_upto2_128(shuffle_128(in, *(const vec_u8_128_u *)Utf8ToUcsShuffle[idx]));
 #        if COMPILE_WRITE_UCS_LEVEL == 1
                 *(vec_u8_64_u *)dst = cvt_u16_to_u8_128(composed);
 #        else
                 *(vec_u16_128_u *)dst = composed;
 #        endif
                 dst += 6;
-                src += _Utf8ToUcsIndex[m12][1];
+                src += Utf8ToUcsIndex[m12][1];
                 budget = _MinScalarBudget;
                 continue;
             }
@@ -265,7 +265,7 @@ force_inline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const
     return decode_bytes_block_scalar(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
 
 invalid_block:;
-    PyErr_SetString(JSONDecodeError, "Invalid UTF-8 encoding in string");
+    PyErr_SetString(JsonDecodeError, "Invalid UTF-8 encoding in string");
     *src_addr = src;
     *dst_addr = dst;
     return DECODE_LOOPSTATE_INVALID;

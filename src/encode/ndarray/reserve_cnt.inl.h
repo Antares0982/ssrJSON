@@ -31,7 +31,7 @@
 
 // Requires: iw context active, ndarray_common.h included.
 
-force_inline bool get_1darray_reserve_cnt(usize cur_nested_depth, usize length, NDATypes ndatype, usize *out) {
+finline bool get_1darray_reserve_cnt(usize cur_nested_depth, usize length, NDATypes ndatype, usize *out) {
     if (!length) {
         *out = 3;
         return true;
@@ -49,8 +49,8 @@ force_inline bool get_1darray_reserve_cnt(usize cur_nested_depth, usize length, 
     return true;
 }
 
-force_inline bool get_ndarray_reserve_cnt_internal(int nd, ssize *shape, usize cur_nested_depth, NDATypes ndatype,
-                                                   bool is_in_obj, usize *out) {
+finline bool get_ndarray_reserve_cnt_internal(int nd, ssize *shape, usize cur_nested_depth, NDATypes ndatype,
+                                              bool is_in_obj, usize *out) {
     if (nd == 1) return get_1darray_reserve_cnt(cur_nested_depth, shape[0], ndatype, out);
 
     struct {

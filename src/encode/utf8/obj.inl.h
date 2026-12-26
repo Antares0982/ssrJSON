@@ -43,8 +43,8 @@
 //
 #include "compile_context/sirw_in.inl.h"
 
-force_inline u8 *b_buf_apd_nonascii_key_write_cache(u8 *writer, int src_pykind, const void *src_voidp, usize len,
-                                                    PyObject *key, ssrjson_compiletime bool is_compact) {
+finline u8 *b_buf_apd_nonascii_key_write_cache(u8 *writer, int src_pykind, const void *src_voidp, usize len,
+                                               PyObject *key, ct_arg bool is_compact) {
     const u8 *utf8_cache;
     usize utf8_length;
     get_utf8_cache(key, &utf8_cache, &utf8_length);
@@ -83,7 +83,7 @@ force_inline u8 *b_buf_apd_nonascii_key_write_cache(u8 *writer, int src_pykind, 
                 break;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
         *writer++ = '"';
@@ -96,8 +96,8 @@ force_inline u8 *b_buf_apd_nonascii_key_write_cache(u8 *writer, int src_pykind, 
     }
 }
 
-force_inline u8 *b_buf_apd_nonascii_key_no_write_cache(u8 *writer, int src_pykind, const void *src_voidp, usize len,
-                                                       PyObject *str, ssrjson_compiletime bool is_compact) {
+finline u8 *b_buf_apd_nonascii_key_no_write_cache(u8 *writer, int src_pykind, const void *src_voidp, usize len,
+                                                  PyObject *str, ct_arg bool is_compact) {
     const u8 *utf8_cache;
     usize utf8_length;
     get_utf8_cache(str, &utf8_cache, &utf8_length);
@@ -123,7 +123,7 @@ force_inline u8 *b_buf_apd_nonascii_key_no_write_cache(u8 *writer, int src_pykin
                 break;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
         *writer++ = '"';
@@ -136,7 +136,7 @@ force_inline u8 *b_buf_apd_nonascii_key_no_write_cache(u8 *writer, int src_pykin
     }
 }
 
-force_inline u8 *b_buf_apd_key_rsv_idt(u8 *writer, usize len, EncodeUBufInfo *u_buf_info, usize cur_nested_depth) {
+finline u8 *b_buf_apd_key_rsv_idt(u8 *writer, usize len, EncodeUBufInfo *u_buf_info, usize cur_nested_depth) {
     // write_unicode_indent and '"' writes `get_indent_char_count() + 1` bytes
     // max_json_bytes_per_unicode * len is the written bytes when every character needs to be escaped
     // excess `16 - max_json_bytes_per_unicode` bytes written
@@ -144,10 +144,10 @@ force_inline u8 *b_buf_apd_key_rsv_idt(u8 *writer, usize len, EncodeUBufInfo *u_
     // for ucs1,2,4: see AVX2 __excess_bytes_write_ucs2_trailing as an example
     // when indent level > 0, more 4 unicodes are written, else 2 unicodes
     const usize excess_bytes_before = get_indent_char_count(cur_nested_depth, COMPILE_INDENT_LEVEL) + 1;
-    usize excess_bytes_in_encoding = 16 - max_json_bytes_per_unicode;                                     // ascii
-    excess_bytes_in_encoding = ssrjson_max(excess_bytes_in_encoding, __excess_bytes_write_ucs1_trailing); // ucs1
-    excess_bytes_in_encoding = ssrjson_max(excess_bytes_in_encoding, __excess_bytes_write_ucs2_trailing); // ucs2
-    excess_bytes_in_encoding = ssrjson_max(excess_bytes_in_encoding, __excess_bytes_write_ucs4_trailing); // ucs4
+    usize excess_bytes_in_encoding = 16 - max_json_bytes_per_unicode;                                // ascii
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, __excess_bytes_write_ucs1_trailing); // ucs1
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, __excess_bytes_write_ucs2_trailing); // ucs2
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, __excess_bytes_write_ucs4_trailing); // ucs4
     assert(excess_bytes_in_encoding >= 4);
     const usize excess_bytes_after = excess_bytes_in_encoding;
     //
@@ -156,8 +156,8 @@ force_inline u8 *b_buf_apd_key_rsv_idt(u8 *writer, usize len, EncodeUBufInfo *u_
     return writer;
 }
 
-force_inline u8 *b_buf_apd_key(u8 *writer, PyObject *key, EncodeUBufInfo *u_buf_info, usize cur_nested_depth,
-                               bool is_write_cache, ssrjson_compiletime bool is_compact) {
+finline u8 *b_buf_apd_key(u8 *writer, PyObject *key, EncodeUBufInfo *u_buf_info, usize cur_nested_depth,
+                          bool is_write_cache, ct_arg bool is_compact) {
     bool is_ascii = PyUnicode_IS_ASCII(key);
     usize len = PyUnicode_GET_LENGTH(key);
     const void *src_voidp = get_src_voidp(key, is_ascii, is_compact);
@@ -177,15 +177,15 @@ force_inline u8 *b_buf_apd_key(u8 *writer, PyObject *key, EncodeUBufInfo *u_buf_
     return writer;
 }
 
-force_inline u8 *b_buf_apd_str_rsv_idt(u8 *writer, usize len, EncodeUBufInfo *u_buf_info, usize cur_nested_depth,
-                                       ssrjson_compiletime bool is_in_obj) {
-    usize excess_bytes_in_encoding = 16 - max_json_bytes_per_unicode;                                     // ascii
-    excess_bytes_in_encoding = ssrjson_max(excess_bytes_in_encoding, __excess_bytes_write_ucs1_trailing); // ucs1
-    excess_bytes_in_encoding = ssrjson_max(excess_bytes_in_encoding, __excess_bytes_write_ucs2_trailing); // ucs2
-    excess_bytes_in_encoding = ssrjson_max(excess_bytes_in_encoding, __excess_bytes_write_ucs4_trailing); // ucs4
+finline u8 *b_buf_apd_str_rsv_idt(u8 *writer, usize len, EncodeUBufInfo *u_buf_info, usize cur_nested_depth,
+                                  ct_arg bool is_in_obj) {
+    usize excess_bytes_in_encoding = 16 - max_json_bytes_per_unicode;                                // ascii
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, __excess_bytes_write_ucs1_trailing); // ucs1
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, __excess_bytes_write_ucs2_trailing); // ucs2
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, __excess_bytes_write_ucs4_trailing); // ucs4
     assert(excess_bytes_in_encoding >= 4);
     const usize excess_bytes_after = excess_bytes_in_encoding;
-    if (ssrjson_consteval(is_in_obj)) {
+    if (ct_if(is_in_obj)) {
         // '"' writes 1 byte
         // max_json_bytes_per_unicode * len is the written bytes when every character needs to be escaped
         // excess `16 - max_json_bytes_per_unicode` bytes written
@@ -210,8 +210,8 @@ force_inline u8 *b_buf_apd_str_rsv_idt(u8 *writer, usize len, EncodeUBufInfo *u_
 
 // always `call b_buf_apd_str_rsv_idt` before calling this.
 // inline this to avoid a redundant null check on ascii path.
-force_inline u8 *b_buf_apd_str_impl(u8 *writer, const void *src_voidp, usize len, PyObject *str, bool is_ascii,
-                                    bool is_write_cache, ssrjson_compiletime bool is_compact) {
+finline u8 *b_buf_apd_str_impl(u8 *writer, const void *src_voidp, usize len, PyObject *str, bool is_ascii,
+                               bool is_write_cache, ct_arg bool is_compact) {
     if (likely(is_ascii)) {
         return b_buf_apd_ascii_str(writer, src_voidp, len, is_compact);
     } else {
@@ -224,53 +224,52 @@ force_inline u8 *b_buf_apd_str_impl(u8 *writer, const void *src_voidp, usize len
     }
 }
 
-force_inline u8 *b_buf_apd_str(u8 *writer, const void *src_voidp, usize len, PyObject *str, bool is_ascii,
-                               bool is_write_cache, EncodeUBufInfo *u_buf_info, usize cur_nested_depth,
-                               ssrjson_compiletime bool is_in_obj, ssrjson_compiletime bool is_compact) {
+finline u8 *b_buf_apd_str(u8 *writer, const void *src_voidp, usize len, PyObject *str, bool is_ascii,
+                          bool is_write_cache, EncodeUBufInfo *u_buf_info, usize cur_nested_depth,
+                          ct_arg bool is_in_obj, ct_arg bool is_compact) {
     writer = b_buf_apd_str_rsv_idt(writer, len, u_buf_info, cur_nested_depth, is_in_obj);
     if (likely(writer)) writer = b_buf_apd_str_impl(writer, src_voidp, len, str, is_ascii, is_write_cache, is_compact);
     return writer;
 }
 
-static force_noinline u8 *encode_bytes_noncompact_val_in_obj(u8 *writer, EncodeUBufInfo *u_buf_info, PyObject *val,
-                                                             ssize cur_nested_depth, bool is_write_cache) {
+fnoinline u8 *encode_bytes_noncompact_val_in_obj(u8 *writer, EncodeUBufInfo *u_buf_info, PyObject *val,
+                                                 ssize cur_nested_depth, bool is_write_cache) {
     usize s_len = PyUnicode_GET_LENGTH(val);
     bool is_ascii = PyUnicode_IS_ASCII(val);
-    const void *src_voidp = ssrjson_pyunicode_cast(val)->data.any;
+    const void *src_voidp = py_uni(val)->data.any;
     return b_buf_apd_str(writer, src_voidp, s_len, val, is_ascii, is_write_cache, u_buf_info,
-                         ssrjson_cast(usize, cur_nested_depth), true, false);
+                         cast(usize, cur_nested_depth), true, false);
 }
 
-static force_noinline u8 *encode_bytes_noncompact_val_not_obj(u8 *writer, EncodeUBufInfo *u_buf_info, PyObject *val,
-                                                              ssize cur_nested_depth, bool is_write_cache) {
+fnoinline u8 *encode_bytes_noncompact_val_not_obj(u8 *writer, EncodeUBufInfo *u_buf_info, PyObject *val,
+                                                  ssize cur_nested_depth, bool is_write_cache) {
 
     usize s_len = PyUnicode_GET_LENGTH(val);
     bool is_ascii = PyUnicode_IS_ASCII(val);
-    const void *src_voidp = ssrjson_pyunicode_cast(val)->data.any;
+    const void *src_voidp = py_uni(val)->data.any;
     return b_buf_apd_str(writer, src_voidp, s_len, val, is_ascii, is_write_cache, u_buf_info,
-                         ssrjson_cast(usize, cur_nested_depth), false, false);
+                         cast(usize, cur_nested_depth), false, false);
 }
 
-force_inline u8 *encode_bytes_noncompact_val(u8 *writer, EncodeUBufInfo *u_buf_info, PyObject *val,
-                                             ssize cur_nested_depth, ssrjson_compiletime bool is_in_obj,
-                                             bool is_write_cache) {
-    if (ssrjson_consteval(is_in_obj))
+finline u8 *encode_bytes_noncompact_val(u8 *writer, EncodeUBufInfo *u_buf_info, PyObject *val, ssize cur_nested_depth,
+                                        ct_arg bool is_in_obj, bool is_write_cache) {
+    if (ct_if(is_in_obj))
         return encode_bytes_noncompact_val_in_obj(writer, u_buf_info, val, cur_nested_depth, is_write_cache);
     return encode_bytes_noncompact_val_not_obj(writer, u_buf_info, val, cur_nested_depth, is_write_cache);
 }
 
-force_inline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_flag_out, EncodeUBufInfo *u_buf_info,
-                                          PyObject *val, PyObject **cur_obj_addr, ssize *cur_pos_addr,
-                                          ssize *cur_nested_depth_addr, ssize *cur_list_size_addr,
-                                          EncodeCtnWithIndex *ctn_stack,
+finline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_flag_out, EncodeUBufInfo *u_buf_info,
+                                     PyObject *val, PyObject **cur_obj_addr, ssize *cur_pos_addr,
+                                     ssize *cur_nested_depth_addr, ssize *cur_list_size_addr,
+                                     EncodeCtnWithIndex *ctn_stack,
 #if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
-                                          khash_t(ptr_set) * pyobj_set,
+                                     khash_t(ptr_set) * pyobj_set,
 #endif
-                                          ssrjson_compiletime bool is_in_obj, bool is_in_tuple, bool is_write_cache) {
+                                     ct_arg bool is_in_obj, bool is_in_tuple, bool is_write_cache) {
 #define ctn_size_grow()                                                         \
     do {                                                                        \
         if (unlikely(*cur_nested_depth_addr == SSRJSON_ENCODE_MAX_RECURSION)) { \
-            PyErr_SetString(JSONEncodeError, "Too many nested structures");     \
+            PyErr_SetString(JsonEncodeError, "Too many nested structures");     \
             *jump_flag_out = JumpFlag_Fail;                                     \
             return NULL;                                                        \
         }                                                                       \
@@ -289,9 +288,9 @@ force_inline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_fl
         case T_Unicode: {
             usize s_len = PyUnicode_GET_LENGTH(val);
             bool is_ascii = PyUnicode_IS_ASCII(val);
-            const void *src_voidp = is_ascii ? ssrjson_pyunicode_ascii_start(val) : ssrjson_pyunicode_ucs1_start(val);
+            const void *src_voidp = is_ascii ? py_ascii_data(val) : py_ucs1_data(val);
             writer = b_buf_apd_str(writer, src_voidp, s_len, val, is_ascii, is_write_cache, u_buf_info,
-                                   ssrjson_cast(usize, *cur_nested_depth_addr), is_in_obj, true);
+                                   cast(usize, *cur_nested_depth_addr), is_in_obj, true);
             return_jump_fail_if_unlikely(!writer);
             break;
         }
@@ -308,7 +307,7 @@ force_inline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_fl
 
                 case T_Long: {
                     return_jump_fail_if_unlikely(!pylong_to_clong(val, &value, &sign));
-                    if (ssrjson_consteval(sign == -1)) goto t_long_zero;
+                    if (ct_if(sign == -1)) goto t_long_zero;
                 t_long_nonzero:;
                     writer = unicode_indent_writer(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj, 32);
                     return_jump_fail_if_unlikely(!writer);
@@ -534,7 +533,7 @@ force_inline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_fl
             break;
         }
         default: {
-            PyErr_SetString(JSONEncodeError, "Unsupported type to encode");
+            PyErr_SetString(JsonEncodeError, "Unsupported type to encode");
             *jump_flag_out = JumpFlag_Fail;
             return NULL;
         }
@@ -546,7 +545,7 @@ force_inline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_fl
 #undef ctn_size_grow
 }
 
-internal_simd_noinline PyObject *ssrjson_dumps_to_bytes_obj(PyObject *in_obj, int is_write_cache) {
+simd_noinline PyObject *ssrjson_dumps_to_bytes_obj(PyObject *in_obj, int is_write_cache) {
 #define goto_fail_if_unlikely(_condition)          \
     do {                                           \
         if (unlikely((_condition))) { goto fail; } \
@@ -649,7 +648,7 @@ dict_pair_begin:;
                                           pyobj_set,
 #endif
                                           true, false, is_write_cache);
-        switch (ssrjson_consteval(jump_flag)) {
+        switch (ct_if(jump_flag)) {
             case JumpFlag_Default: {
                 break;
             }
@@ -668,7 +667,7 @@ dict_pair_begin:;
                 goto fail;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
         goto dict_pair_begin;
@@ -686,7 +685,7 @@ dict_pair_begin:;
             khiter_t k = kh_get(ptr_set, pyobj_set, (u64)cur_obj);
             assert(k != kh_end(pyobj_set));
             kh_del(ptr_set, pyobj_set, k);
-            PyMutex_Unlock(&ssrjson_pyobj_cast(cur_obj)->ob_mutex);
+            PyMutex_Unlock(&py_obj(cur_obj)->ob_mutex);
         }
 #endif
 
@@ -710,7 +709,7 @@ dict_pair_begin:;
                 goto arr_val_begin;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     }
@@ -733,7 +732,7 @@ arr_val_begin:;
                                           pyobj_set,
 #endif
                                           false, cur_is_tuple, is_write_cache);
-        switch (ssrjson_consteval(jump_flag)) {
+        switch (ct_if(jump_flag)) {
             case JumpFlag_Default: {
                 break;
             }
@@ -752,7 +751,7 @@ arr_val_begin:;
                 goto fail;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
         //
@@ -772,7 +771,7 @@ arr_val_begin:;
             khiter_t k = kh_get(ptr_set, pyobj_set, (u64)cur_obj);
             assert(k != kh_end(pyobj_set));
             kh_del(ptr_set, pyobj_set, k);
-            PyMutex_Unlock(&ssrjson_pyobj_cast(cur_obj)->ob_mutex);
+            PyMutex_Unlock(&py_obj(cur_obj)->ob_mutex);
         }
 #endif
 
@@ -796,7 +795,7 @@ arr_val_begin:;
                 goto arr_val_begin;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
     }
@@ -814,7 +813,7 @@ success:;
         int size = kh_size(pyobj_set);
         assert(size == (toplevel_locked_obj ? 1 : 0));
 #    endif
-        if (likely(toplevel_locked_obj)) { PyMutex_Unlock(&ssrjson_pyobj_cast(toplevel_locked_obj)->ob_mutex); }
+        if (likely(toplevel_locked_obj)) { PyMutex_Unlock(&py_obj(toplevel_locked_obj)->ob_mutex); }
         kh_destroy(ptr_set, pyobj_set);
     }
 #endif
@@ -826,7 +825,7 @@ fail:;
     for (khiter_t k = kh_begin(pyobj_set); k != kh_end(pyobj_set); ++k) {
         if (kh_exist(pyobj_set, k)) {
             PyObject *obj = (PyObject *)kh_key(pyobj_set, k);
-            PyMutex_Unlock(&ssrjson_pyobj_cast(obj)->ob_mutex);
+            PyMutex_Unlock(&py_obj(obj)->ob_mutex);
         }
     }
     kh_destroy(ptr_set, pyobj_set);
@@ -834,10 +833,10 @@ fail:;
     if (_u_buf_info.head) { PyObject_Free(_u_buf_info.head); }
     return NULL;
 fail_ctntype:;
-    PyErr_SetString(JSONEncodeError, "Unsupported type to encode");
+    PyErr_SetString(JsonEncodeError, "Unsupported type to encode");
     goto fail;
 fail_keytype:;
-    PyErr_SetString(JSONEncodeError, "Expected `str` as key");
+    PyErr_SetString(JsonEncodeError, "Expected `str` as key");
     goto fail;
 #undef goto_fail_if_unlikely
 }

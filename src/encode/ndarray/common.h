@@ -75,7 +75,7 @@ extern u8 *xjb32(f32 value, u8 *buffer);
  * Each writes the value followed by a trailing comma.
  *============================================================================*/
 
-force_inline ssrjson_nofail u8 *ndarray_write_i8_elem(u8 *writer, i8 v) {
+finline nofail u8 *ndarray_write_i8_elem(u8 *writer, i8 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
@@ -88,7 +88,7 @@ force_inline ssrjson_nofail u8 *ndarray_write_i8_elem(u8 *writer, i8 v) {
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_i16_elem(u8 *writer, i16 v) {
+finline nofail u8 *ndarray_write_i16_elem(u8 *writer, i16 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
@@ -101,7 +101,7 @@ force_inline ssrjson_nofail u8 *ndarray_write_i16_elem(u8 *writer, i16 v) {
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_i32_elem(u8 *writer, i32 v) {
+finline nofail u8 *ndarray_write_i32_elem(u8 *writer, i32 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
@@ -114,7 +114,7 @@ force_inline ssrjson_nofail u8 *ndarray_write_i32_elem(u8 *writer, i32 v) {
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_i64_elem(u8 *writer, i64 v) {
+finline nofail u8 *ndarray_write_i64_elem(u8 *writer, i64 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
@@ -127,7 +127,7 @@ force_inline ssrjson_nofail u8 *ndarray_write_i64_elem(u8 *writer, i64 v) {
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_u8_elem(u8 *writer, u8 v) {
+finline nofail u8 *ndarray_write_u8_elem(u8 *writer, u8 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
@@ -138,7 +138,7 @@ force_inline ssrjson_nofail u8 *ndarray_write_u8_elem(u8 *writer, u8 v) {
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_u16_elem(u8 *writer, u16 v) {
+finline nofail u8 *ndarray_write_u16_elem(u8 *writer, u16 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
@@ -149,7 +149,7 @@ force_inline ssrjson_nofail u8 *ndarray_write_u16_elem(u8 *writer, u16 v) {
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_u32_elem(u8 *writer, u32 v) {
+finline nofail u8 *ndarray_write_u32_elem(u8 *writer, u32 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
@@ -160,7 +160,7 @@ force_inline ssrjson_nofail u8 *ndarray_write_u32_elem(u8 *writer, u32 v) {
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_u64_elem(u8 *writer, u64 v) {
+finline nofail u8 *ndarray_write_u64_elem(u8 *writer, u64 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
@@ -171,20 +171,20 @@ force_inline ssrjson_nofail u8 *ndarray_write_u64_elem(u8 *writer, u64 v) {
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_f16_elem(u8 *writer, u16 raw) {
+finline nofail u8 *ndarray_write_f16_elem(u8 *writer, u16 raw) {
     f32 v = f16_to_f32(raw);
     writer = xjb32(v, writer);
     *writer++ = ',';
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_f32_elem(u8 *writer, f32 v) {
+finline nofail u8 *ndarray_write_f32_elem(u8 *writer, f32 v) {
     writer = xjb32(v, writer);
     *writer++ = ',';
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_f64_elem(u8 *writer, f64 v) {
+finline nofail u8 *ndarray_write_f64_elem(u8 *writer, f64 v) {
     writer = xjb64(v, writer);
     *writer++ = ',';
     return writer;
@@ -197,9 +197,9 @@ force_inline ssrjson_nofail u8 *ndarray_write_f64_elem(u8 *writer, f64 v) {
  * including all brackets, commas, and indent whitespace.
  *============================================================================*/
 
-extern const usize _NdaElemWriteSizeTable[];
+extern const usize NdaElemSizeTable[];
 
-force_inline usize get_elem_write_size(NDATypes ndatype) { return _NdaElemWriteSizeTable[ndatype]; }
+finline usize get_elem_write_size(NDATypes ndatype) { return NdaElemSizeTable[ndatype]; }
 
 /*==============================================================================
  * Stack frame for iterative traversal
@@ -211,7 +211,7 @@ typedef struct {
     ssize stride;
 } NdarrayFrame;
 
-force_inline NDATypes to_ndatype(char typekind, int itemsize) {
+finline NDATypes to_ndatype(char typekind, int itemsize) {
     switch (typekind) {
         case 'f':
             switch (itemsize) {
@@ -257,17 +257,17 @@ force_inline NDATypes to_ndatype(char typekind, int itemsize) {
     }
 }
 
-force_inline PyObject *call_getter(PyObject *descr, PyObject *obj) {
+finline PyObject *call_getter(PyObject *descr, PyObject *obj) {
     return Py_TYPE(descr)->tp_descr_get(descr, obj, (PyObject *)Py_TYPE(obj));
 }
 
 /* Returns obj.__array_struct__ (new reference), or NULL with an error set.
  * Calls numpy's getters directly: a subclass override would run Python code while the
  * encoder holds borrowed references and the shared container stack. */
-force_inline PyObject *get_ndarray_array_struct(PyObject *obj) {
-    const NumpyGetters getters = _NumpyGetters;
+finline PyObject *get_ndarray_array_struct(PyObject *obj) {
+    const numpy_getters_t getters = NumpyGetters;
     if (unlikely(!getters.array_struct)) {
-        PyErr_SetString(JSONEncodeError, "numpy.ndarray has no C-level __array_struct__");
+        PyErr_SetString(JsonEncodeError, "numpy.ndarray has no C-level __array_struct__");
         return NULL;
     }
     // For a dtype with fields, numpy's __array_struct__ getter calls Python code
@@ -280,7 +280,7 @@ force_inline PyObject *get_ndarray_array_struct(PyObject *obj) {
     const bool has_fields = fields != Py_None;
     Py_DECREF(fields);
     if (unlikely(has_fields)) {
-        PyErr_SetString(JSONEncodeError, "unsupported numpy dtype");
+        PyErr_SetString(JsonEncodeError, "unsupported numpy dtype");
         return NULL;
     }
     return call_getter(getters.array_struct, obj);

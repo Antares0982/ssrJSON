@@ -26,33 +26,33 @@
 #include "srw_in.inl.h"
 
 /* Generate function names with indent level, reader type and writer type. */
-#define make_irw_name(_x_) ssrjson_concat4(_x_, src_t, dst_t, __INDENT_NAME)
+#define make_irw_name(_x_) cat4(_x_, src_t, dst_t, __INDENT_NAME)
 /* Generate function names with SIMD level, indent level, reader type and writer type. */
-#define make_sirw_name(_x_) ssrjson_concat5(_x_, src_t, dst_t, __INDENT_NAME, _CompileVectorBits)
+#define make_sirw_name(_x_) cat5(_x_, src_t, dst_t, __INDENT_NAME, _CompileVectorBits)
 
 #define u_buf_apd_key make_irw_name(u_buf_apd_key)
 #define u_buf_apd_key_rsv_idt make_irw_name(u_buf_apd_key_rsv_idt)
 #define u_buf_apd_str make_irw_name(u_buf_apd_str)
 #define u_buf_apd_str_rsv_idt make_irw_name(u_buf_apd_str_rsv_idt)
 //
-#define u_buf_apd_str_u8_u8 ssrjson_concat2(u_buf_apd_str_u8_u8, __INDENT_NAME)
-#define u_buf_apd_str_u8_u16 ssrjson_concat2(u_buf_apd_str_u8_u16, __INDENT_NAME)
-#define u_buf_apd_str_u8_u32 ssrjson_concat2(u_buf_apd_str_u8_u32, __INDENT_NAME)
-#define u_buf_apd_str_u16_u16 ssrjson_concat2(u_buf_apd_str_u16_u16, __INDENT_NAME)
-#define u_buf_apd_str_u16_u32 ssrjson_concat2(u_buf_apd_str_u16_u32, __INDENT_NAME)
-#define u_buf_apd_str_u32_u32 ssrjson_concat2(u_buf_apd_str_u32_u32, __INDENT_NAME)
+#define u_buf_apd_str_u8_u8 cat2(u_buf_apd_str_u8_u8, __INDENT_NAME)
+#define u_buf_apd_str_u8_u16 cat2(u_buf_apd_str_u8_u16, __INDENT_NAME)
+#define u_buf_apd_str_u8_u32 cat2(u_buf_apd_str_u8_u32, __INDENT_NAME)
+#define u_buf_apd_str_u16_u16 cat2(u_buf_apd_str_u16_u16, __INDENT_NAME)
+#define u_buf_apd_str_u16_u32 cat2(u_buf_apd_str_u16_u32, __INDENT_NAME)
+#define u_buf_apd_str_u32_u32 cat2(u_buf_apd_str_u32_u32, __INDENT_NAME)
 
-#define u_buf_apd_key_u8_u8 ssrjson_concat2(u_buf_apd_key_u8_u8, __INDENT_NAME)
-#define u_buf_apd_key_u8_u16 ssrjson_concat2(u_buf_apd_key_u8_u16, __INDENT_NAME)
-#define u_buf_apd_key_u8_u32 ssrjson_concat2(u_buf_apd_key_u8_u32, __INDENT_NAME)
-#define u_buf_apd_key_u16_u16 ssrjson_concat2(u_buf_apd_key_u16_u16, __INDENT_NAME)
-#define u_buf_apd_key_u16_u32 ssrjson_concat2(u_buf_apd_key_u16_u32, __INDENT_NAME)
-#define u_buf_apd_key_u32_u32 ssrjson_concat2(u_buf_apd_key_u32_u32, __INDENT_NAME)
+#define u_buf_apd_key_u8_u8 cat2(u_buf_apd_key_u8_u8, __INDENT_NAME)
+#define u_buf_apd_key_u8_u16 cat2(u_buf_apd_key_u8_u16, __INDENT_NAME)
+#define u_buf_apd_key_u8_u32 cat2(u_buf_apd_key_u8_u32, __INDENT_NAME)
+#define u_buf_apd_key_u16_u16 cat2(u_buf_apd_key_u16_u16, __INDENT_NAME)
+#define u_buf_apd_key_u16_u32 cat2(u_buf_apd_key_u16_u32, __INDENT_NAME)
+#define u_buf_apd_key_u32_u32 cat2(u_buf_apd_key_u32_u32, __INDENT_NAME)
 
 
 #ifdef COMPILE_UCS_LEVEL
 /* Generate function names with indent level and unicode type. */
-#    define make_iu_name(_x_) ssrjson_concat3(_x_, __UCS_NAME, __INDENT_NAME)
+#    define make_iu_name(_x_) cat3(_x_, __UCS_NAME, __INDENT_NAME)
 //
 #    define prepare_unicode_write make_iu_name(_prepare_unicode_write)
 #    define u_buf_apd_key_wrapped make_iu_name(u_buf_apd_key_wrapped)

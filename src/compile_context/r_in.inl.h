@@ -40,39 +40,42 @@
 #    define READ_BIT_SIZEx4 128
 #    define READ_BIT_SIZEx8 256
 #    define AVX512BITMASK_SIZE 16
+#    define SRC_CAP U32
 #elif COMPILE_READ_UCS_LEVEL == 2
 #    define READ_BIT_SIZE 16
 #    define READ_BIT_SIZEx2 32
 #    define READ_BIT_SIZEx4 64
 #    define READ_BIT_SIZEx8 128
 #    define AVX512BITMASK_SIZE 32
+#    define SRC_CAP U16
 #elif COMPILE_READ_UCS_LEVEL == 1
 #    define READ_BIT_SIZE 8
 #    define READ_BIT_SIZEx2 16
 #    define READ_BIT_SIZEx4 32
 #    define READ_BIT_SIZEx8 64
 #    define AVX512BITMASK_SIZE 64
+#    define SRC_CAP U8
 #else
 #    error "COMPILE_READ_UCS_LEVEL must be 1, 2 or 4"
 #endif
 
 // The source type.
-#define src_t ssrjson_simple_concat2(u, READ_BIT_SIZE)
+#define src_t paste2(u, READ_BIT_SIZE)
 
 // Other type definitions.
-#define avx512_bitmask_t ssrjson_simple_concat2(u, AVX512BITMASK_SIZE)
+#define avx512_bitmask_t paste2(u, AVX512BITMASK_SIZE)
 
 /* Generate function names with reader type. */
-#define make_r_name(_x_) ssrjson_concat2(_x_, src_t)
+#define make_r_name(_x_) cat2(_x_, src_t)
 
 #ifdef COMPILE_UCS_LEVEL
 #    if COMPILE_UCS_LEVEL == 0
 #        define __UCS_NAME ascii
 #    else
-#        define __UCS_NAME ssrjson_simple_concat2(ucs, COMPILE_UCS_LEVEL)
+#        define __UCS_NAME paste2(ucs, COMPILE_UCS_LEVEL)
 #    endif
 /* Generate function names with unicode type. */
-#    define make_ucs_name(_x_) ssrjson_concat2(_x_, __UCS_NAME)
+#    define make_ucs_name(_x_) cat2(_x_, __UCS_NAME)
 #endif
 
 /*

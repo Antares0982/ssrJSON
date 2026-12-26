@@ -37,9 +37,9 @@
 #include "compile_context/srw_in.inl.h"
 
 extern const dst_t ControlEscapeTable[256 * 8];
-extern const ssize _ControlJump[256];
+extern const ssize ControlJumpTable[256];
 
-force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
+finline nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
     register usize len = *len_addr;
     register const src_t *src = *src_addr;
     while (len >= READ_BATCH_COUNT) {
@@ -56,12 +56,12 @@ force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, cons
             const src_t *escape_pos = src + done_count;
             src += done_count + 1;
             src_t escape_unicode = *escape_pos;
-            assert(escape_unicode == _Quote || escape_unicode == _Slash || escape_unicode < _ControlMax);
+            assert(escape_unicode == CH_QUOTE || escape_unicode == CH_SLASH || escape_unicode < CH_CTRL_MAX);
             dst += done_count;
             len -= done_count + 1;
             // excess written count = 2
             memcpy(dst, &ControlEscapeTable[escape_unicode * 8], 8 * sizeof(dst_t));
-            dst += _ControlJump[escape_unicode];
+            dst += ControlJumpTable[escape_unicode];
         }
     }
     *len_addr = len;
@@ -70,10 +70,9 @@ force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, cons
 }
 
 #if COMPILE_READ_UCS_LEVEL == 1 && COMPILE_WRITE_UCS_LEVEL == 1
-static force_noinline ssrjson_nofail dst_t *encode_tail_escaped(dst_t *dst, const src_t *src, usize len,
-                                                                u32 escape_mask) {
+fnoinline nofail dst_t *encode_tail_escaped(dst_t *dst, const src_t *src, usize len, u32 escape_mask) {
 #else
-force_inline ssrjson_nofail dst_t *encode_trailing_copy_with_cvt(register dst_t *dst, const src_t *src, usize len) {
+finline nofail dst_t *encode_trailing_copy_with_cvt(register dst_t *dst, const src_t *src, usize len) {
 #endif
     assert(len && len < READ_BATCH_COUNT);
     dst_t *dst_old = dst;
@@ -100,10 +99,10 @@ restart:;
         src = load_start + done_count + 1;
         dst = write_start + done_count;
         len -= real_done_count + 1;
-        assert(unicode == _Slash || unicode == _Quote || unicode < _ControlMax);
+        assert(unicode == CH_SLASH || unicode == CH_QUOTE || unicode < CH_CTRL_MAX);
         // excess written count = 8 - max_json_bytes_per_unicode = 2
         memcpy(dst, &ControlEscapeTable[unicode * 8], 8 * sizeof(dst_t));
-        dst += _ControlJump[unicode];
+        dst += ControlJumpTable[unicode];
         if (len) goto restart;
     }
     // finally the excess written count is max(READ_BATCH_COUNT - max_json_bytes_per_unicode, 2)
@@ -114,7 +113,7 @@ restart:;
 }
 
 #if COMPILE_READ_UCS_LEVEL == 1 && COMPILE_WRITE_UCS_LEVEL == 1
-force_inline ssrjson_nofail dst_t *encode_trailing_copy_with_cvt(dst_t *dst, const src_t *src, usize len) {
+finline nofail dst_t *encode_trailing_copy_with_cvt(dst_t *dst, const src_t *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     const src_t *src_end = src + len;
     const vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
@@ -127,7 +126,7 @@ force_inline ssrjson_nofail dst_t *encode_trailing_copy_with_cvt(dst_t *dst, con
 
 // excess written count = READ_BATCH_COUNT - max_json_bytes_per_unicode
 // 26 >= excess written count >= 2
-force_inline ssrjson_nofail dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
+finline nofail dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
     dst = encode_unicode_loop(dst, &src, &len);
     if (len) dst = encode_trailing_copy_with_cvt(dst, src, len);
     return dst;

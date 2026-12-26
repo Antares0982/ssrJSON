@@ -32,17 +32,17 @@
 #    define LOAD_PTR(_p_) (_p_)
 #    define STORE_PTR(_p_, _v_) ((_p_) = (_v_))
 
-force_inline void helper_lock(void) {}
+finline void helper_lock(void) {}
 
-force_inline void helper_unlock(void) {}
+finline void helper_unlock(void) {}
 
-force_inline void publish_begin(void) {}
+finline void publish_begin(void) {}
 
-force_inline void publish_end(void) {}
+finline void publish_end(void) {}
 
-force_inline u64 publish_count(void) { return 0; }
+finline u64 publish_count(void) { return 0; }
 
-force_inline bool publish_overlapped(u64 count) { return false; }
+finline bool publish_overlapped(u64 count) { return false; }
 #else
 #    define LOAD_PTR(_p_) __atomic_load_n(&(_p_), __ATOMIC_ACQUIRE)
 #    define STORE_PTR(_p_, _v_) __atomic_store_n(&(_p_), (_v_), __ATOMIC_RELEASE)
@@ -147,7 +147,7 @@ static void schema_dealloc(PyObject *op) {
     PyObject_GC_Del(op);
 }
 
-static PyTypeObject SchemaNode_Type = {
+static PyTypeObject SchemaNodeType = {
         PyVarObject_HEAD_INIT(NULL, 0).tp_name = "ssrjson._Schema",
         .tp_basicsize = sizeof(SchemaNode),
         .tp_itemsize = sizeof(SchemaNode *),
@@ -165,7 +165,7 @@ static SchemaNode *install_node(SchemaNode **slot, SchemaNode *node) {
 }
 
 static SchemaNode *schema_node_new(SchemaKind kind, ssize nchildren) {
-    SchemaNode *node = PyObject_GC_NewVar(SchemaNode, &SchemaNode_Type, nchildren);
+    SchemaNode *node = PyObject_GC_NewVar(SchemaNode, &SchemaNodeType, nchildren);
     if (!node) return NULL;
     node->kind = kind;
     node->has_post_init = false;
@@ -272,7 +272,7 @@ static int lookup_published(PyTypeObject *cls, SchemaNode **out) {
     PyObject *value;
     int r = dict_get_ref(cls->tp_dict, StrSchemaAttr, &value);
     if (r <= 0) return r;
-    if (Py_IS_TYPE(value, &SchemaNode_Type) && ((SchemaNode *)value)->kind == SCHEMA_DATACLASS &&
+    if (Py_IS_TYPE(value, &SchemaNodeType) && ((SchemaNode *)value)->kind == SCHEMA_DATACLASS &&
         ((SchemaNode *)value)->cls == cls) {
         *out = (SchemaNode *)value;
         return 1;
@@ -362,7 +362,7 @@ static int build_field_table(SchemaNode *node) {
     ssize ninput = 0;
     for (ssize i = 0; i < node->nfields; i++) ninput += node->fields[i].init;
     usize cap = 1;
-    while (cap < ssrjson_cast(usize, ninput) * 2 + 1) cap <<= 1;
+    while (cap < cast(usize, ninput) * 2 + 1) cap <<= 1;
     node->table = ssrjson_calloc(cap, sizeof(SchemaFieldSlot));
     if (!node->table) {
         PyErr_NoMemory();
@@ -701,7 +701,7 @@ PyObject *ssrjson_schema_build_dataclass(SchemaNode *node, PyObject **slots, ssi
         if (!value) continue;
         slots[i] = NULL;
         if (fields[i].slot_offset) {
-            PyObject **addr = ssrjson_cast(PyObject **, ssrjson_cast(char *, obj) + fields[i].slot_offset);
+            PyObject **addr = cast(PyObject **, cast(char *, obj) + fields[i].slot_offset);
             Py_XSETREF(*addr, value);
         } else {
             int r = PyObject_GenericSetAttr(obj, fields[i].name, value);
@@ -753,7 +753,7 @@ void ssrjson_typed_error(const TypedFrame *frames, ssize depth, PyObject *const 
     if (!msg) return;
     PyObject *path = format_path(frames, depth, stack);
     if (path) {
-        PyErr_Format(JSONDecodeError, "%U at %U, at position %zu", msg, path, (usize)pos);
+        PyErr_Format(JsonDecodeError, "%U at %U, at position %zu", msg, path, (usize)pos);
         Py_DECREF(path);
     }
     Py_DECREF(msg);
@@ -784,7 +784,7 @@ static PyObject *helper_module_name(PyObject *module) {
 
 int ssrjson_schema_init(PyObject *module) {
     if (SchemaAny) return 0;
-    if (PyType_Ready(&SchemaNode_Type) < 0) return -1;
+    if (PyType_Ready(&SchemaNodeType) < 0) return -1;
     PyObject *u;
     if (!(HelperName = helper_module_name(module)) ||
         !(StrSchemaAttr = PyUnicode_InternFromString("__ssrjson_schema__")) ||

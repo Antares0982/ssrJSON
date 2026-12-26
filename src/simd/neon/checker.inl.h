@@ -33,22 +33,22 @@
 #include "compile_context/sr_in.inl.h"
 #include "simd/mask_table.h"
 
-force_inline vec_a get_high_mask(usize count) {
+finline vec_a get_high_mask(usize count) {
     const vec_a *mask_ptr = read_tail_mask_table_8(16 - count * sizeof(src_t));
     return *mask_ptr;
 }
 
-force_inline vec_a high_mask(vec_a x, usize count) { return x & get_high_mask(count); }
+finline vec_a high_mask(vec_a x, usize count) { return x & get_high_mask(count); }
 
-force_inline vec_a get_low_mask(usize count) {
+finline vec_a get_low_mask(usize count) {
     const vec_a *mask_ptr = read_head_mask_table_8(count * sizeof(src_t));
     return *mask_ptr;
 }
 
-force_inline vec_a low_mask(vec_a x, usize count) { return x & get_low_mask(count); }
+finline vec_a low_mask(vec_a x, usize count) { return x & get_low_mask(count); }
 
-force_inline vec_a get_escape_mask(vec_a x) {
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+finline vec_a get_escape_mask(vec_a x) {
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -59,7 +59,7 @@ force_inline vec_a get_escape_mask(vec_a x) {
     return x1 | x2 | x3;
 }
 
-force_inline usize escape_mask_to_done_count(vec_a mask) {
+finline usize escape_mask_to_done_count(vec_a mask) {
     union {
         vec_a mask;
         u64 parts[2];
@@ -73,7 +73,7 @@ force_inline usize escape_mask_to_done_count(vec_a mask) {
     return u.parts[0] ? a : b;
 }
 
-force_inline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4) {
+finline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4) {
     union {
         vec_a mask[4];
         u64 parts[8];
@@ -89,19 +89,19 @@ force_inline usize joined4_escape_mask_to_done_count(vec_a mask1, vec_a mask2, v
     for (usize i = 0; i < 8; ++i) {
         if (u.parts[i]) { return i * (64 / dividesize) + u64_tz_bits(u.parts[i]) / dividesize; }
     }
-    ssrjson_unreachable();
+    unreachable();
     return (usize)-1;
 }
 
-force_inline usize escape_mask_to_done_count_track_max(vec_a mask, vec_a *max_vec, vec_a src_vec) {
+finline usize escape_mask_to_done_count_track_max(vec_a mask, vec_a *max_vec, vec_a src_vec) {
     usize ret = escape_mask_to_done_count(mask);
     vec_a part = low_mask(src_vec, ret);
     *max_vec = unsigned_max(part, *max_vec);
     return ret;
 }
 
-force_inline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4,
-                                                               vec_a *max_vec, vec4_a src_vecs) {
+finline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4,
+                                                          vec_a *max_vec, vec4_a src_vecs) {
     const usize bitsize = 16;
     usize cnt;
     if (!testz(mask1)) {

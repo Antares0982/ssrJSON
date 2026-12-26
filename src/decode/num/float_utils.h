@@ -34,11 +34,11 @@
 #define F64_POW10_EXP_MAX_EXACT 22
 
 /** Cached pow10 table. */
-static const f64 f64_pow10_table[] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
-                                      1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+static const f64 F64Pow10Table[] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
+                                    1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
 
 /** Table: [ 10^0, ..., 10^19 ] (generate with misc/make_tables.c) */
-static const u64 u64_pow10_table[U64_POW10_MAX_EXP + 1] = {
+static const u64 U64Pow10Table[U64_POW10_MAX_EXP + 1] = {
         U64(0x00000000, 0x00000001), U64(0x00000000, 0x0000000A), U64(0x00000000, 0x00000064),
         U64(0x00000000, 0x000003E8), U64(0x00000000, 0x00002710), U64(0x00000000, 0x000186A0),
         U64(0x00000000, 0x000F4240), U64(0x00000000, 0x00989680), U64(0x00000000, 0x05F5E100),
@@ -72,7 +72,7 @@ typedef struct diy_fp {
  @param big A big number (can be 0).
  @param val An unsigned integer (can be 0).
  */
-force_inline void bigint_add_u64(bigint *big, u64 val) {
+finline void bigint_add_u64(bigint *big, u64 val) {
     u32 idx, max;
     u64 num = big->bits[0];
     u64 add = num + val;
@@ -93,7 +93,7 @@ force_inline void bigint_add_u64(bigint *big, u64 val) {
  @param big A big number (can be 0).
  @param val An unsigned integer (cannot be 0).
  */
-force_inline void bigint_mul_u64(bigint *big, u64 val) {
+finline void bigint_mul_u64(bigint *big, u64 val) {
     u32 idx = 0, max = big->used;
     u64 hi, lo, carry = 0;
     for (; idx < max; idx++) {
@@ -112,7 +112,7 @@ force_inline void bigint_mul_u64(bigint *big, u64 val) {
  @param big A big number (can be 0).
  @param exp An exponent integer (can be 0).
  */
-force_inline void bigint_mul_pow2(bigint *big, u32 exp) {
+finline void bigint_mul_pow2(bigint *big, u32 exp) {
     u32 shft = exp % 64;
     u32 move = exp / 64;
     u32 idx = big->used;
@@ -138,18 +138,18 @@ force_inline void bigint_mul_pow2(bigint *big, u32 exp) {
  @param big A big number (can be 0).
  @param exp An exponent integer (cannot be 0).
  */
-force_inline void bigint_mul_pow10(bigint *big, i32 exp) {
+finline void bigint_mul_pow10(bigint *big, i32 exp) {
     for (; exp >= U64_POW10_MAX_EXP; exp -= U64_POW10_MAX_EXP) {
-        bigint_mul_u64(big, u64_pow10_table[U64_POW10_MAX_EXP]);
+        bigint_mul_u64(big, U64Pow10Table[U64_POW10_MAX_EXP]);
     }
-    if (exp) { bigint_mul_u64(big, u64_pow10_table[exp]); }
+    if (exp) { bigint_mul_u64(big, U64Pow10Table[exp]); }
 }
 
 /**
  Compare two bigint.
  @return -1 if 'a < b', +1 if 'a > b', 0 if 'a == b'.
  */
-force_inline i32 bigint_cmp(bigint *a, bigint *b) {
+finline i32 bigint_cmp(bigint *a, bigint *b) {
     u32 idx = a->used;
     if (a->used < b->used) return -1;
     if (a->used > b->used) return +1;
@@ -167,7 +167,7 @@ force_inline i32 bigint_cmp(bigint *a, bigint *b) {
  @param big A big number (can be 0).
  @param val An unsigned integer (can be 0).
  */
-force_inline void bigint_set_u64(bigint *big, u64 val) {
+finline void bigint_set_u64(bigint *big, u64 val) {
     big->used = 1;
     big->bits[0] = val;
 }
@@ -177,7 +177,7 @@ force_inline void bigint_set_u64(bigint *big, u64 val) {
  *============================================================================*/
 /** Get cached rounded diy_fp with pow(10, e) The input value must in range
     [POW10_SIG_TABLE_MIN_EXP, POW10_SIG_TABLE_MAX_EXP]. */
-force_inline diy_fp diy_fp_get_cached_pow10(i32 exp10) {
+finline diy_fp diy_fp_get_cached_pow10(i32 exp10) {
     diy_fp fp;
     u64 sig_ext;
     pow10_table_get_sig(exp10, &fp.sig, &sig_ext);
@@ -187,7 +187,7 @@ force_inline diy_fp diy_fp_get_cached_pow10(i32 exp10) {
 }
 
 /** Returns fp * fp2. */
-force_inline diy_fp diy_fp_mul(diy_fp fp, diy_fp fp2) {
+finline diy_fp diy_fp_mul(diy_fp fp, diy_fp fp2) {
     u64 hi, lo;
     u128_mul(fp.sig, fp2.sig, &hi, &lo);
     fp.sig = hi + (lo >> 63);
@@ -196,7 +196,7 @@ force_inline diy_fp diy_fp_mul(diy_fp fp, diy_fp fp2) {
 }
 
 /** Convert diy_fp to IEEE-754 raw value. */
-force_inline u64 diy_fp_to_ieee_raw(diy_fp fp) {
+finline u64 diy_fp_to_ieee_raw(diy_fp fp) {
     u64 sig = fp.sig;
     i32 exp = fp.exp;
     u32 lz_bits;

@@ -29,15 +29,15 @@
 #include "common.h"
 #include "simd/sse2/common.h"
 
-force_inline void cvt_to_dst_u8_u8_512(u8 *dst, vec_u8_512_a x) { *(vec_u8_512_u *)dst = x; }
+finline void cvt_to_dst_u8_u8_512(u8 *dst, vec_u8_512_a x) { *(vec_u8_512_u *)dst = x; }
 
-force_inline void cvt_to_dst_u16_u16_512(u16 *dst, vec_u16_512_a x) { *(vec_u16_512_u *)dst = x; }
+finline void cvt_to_dst_u16_u16_512(u16 *dst, vec_u16_512_a x) { *(vec_u16_512_u *)dst = x; }
 
-force_inline void cvt_to_dst_u32_u32_512(u32 *dst, vec_u32_512_a x) { *(vec_u32_512_u *)dst = x; }
+finline void cvt_to_dst_u32_u32_512(u32 *dst, vec_u32_512_a x) { *(vec_u32_512_u *)dst = x; }
 
 // cvt_to_dst_u8_u16_512: AVX512VL+DQ+BW
 
-force_inline void cvt_to_dst_u8_u32_512(u32 *dst, vec_u8_512_a z) {
+finline void cvt_to_dst_u8_u32_512(u32 *dst, vec_u8_512_a z) {
     vec_u8_128_a x1, x2, x3, x4;
     x1 = extract_128_from_512(z, 0);
     x2 = extract_128_from_512(z, 1);
@@ -49,16 +49,16 @@ force_inline void cvt_to_dst_u8_u32_512(u32 *dst, vec_u8_512_a z) {
     *(vec_u32_512_u *)(dst + 48) = cvt_u8_to_u32_512(x4);
 }
 
-force_inline void cvt_to_dst_u16_u32_512(u32 *dst, vec_u16_512_a z) {
+finline void cvt_to_dst_u16_u32_512(u32 *dst, vec_u16_512_a z) {
     *(vec_u32_512_u *)(dst + 0) = cvt_u16_to_u32_512(extract_256_from_512(z, 0));
     *(vec_u32_512_u *)(dst + 16) = cvt_u16_to_u32_512(extract_256_from_512(z, 1));
 }
 
 // vec down
 
-force_inline void cvt_to_dst_u32_u16_512(u16 *dst, vec_u32_512_a z) { *(vec_u16_256_u *)dst = cvt_u32_to_u16_512(z); }
+finline void cvt_to_dst_u32_u16_512(u16 *dst, vec_u32_512_a z) { *(vec_u16_256_u *)dst = cvt_u32_to_u16_512(z); }
 
-force_inline void cvt_to_dst_u16_u8_512(u8 *dst, vec_u16_512_a z) { *(vec_u8_256_u *)dst = cvt_u16_to_u8_512(z); }
+finline void cvt_to_dst_u16_u8_512(u8 *dst, vec_u16_512_a z) { *(vec_u8_256_u *)dst = cvt_u16_to_u8_512(z); }
 
 // cvt_to_dst_u32_u8_512: AVX512VL+DQ+BW
 

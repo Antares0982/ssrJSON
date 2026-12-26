@@ -38,18 +38,18 @@
 #define unsigned_max_u16_128 vmaxq_u16
 #define unsigned_max_u32_128 vmaxq_u32
 
-force_inline vec_u8_128_a setzero_128(void) { return vdupq_n_u8(0); }
+finline vec_u8_128_a setzero_128(void) { return vdupq_n_u8(0); }
 
 #define broadcast_u8_128 vdupq_n_u8
 #define broadcast_u16_128 vdupq_n_u16
 #define broadcast_u32_128 vdupq_n_u32
 #define broadcast_u64_128 vdupq_n_u64
 
-force_inline vec_u16_128_a cvt_u8_to_u16_128(vec_u8_128_a a) { return vmovl_u8(*ssrjson_cast(vec_u8_64_a *, &a)); }
+finline vec_u16_128_a cvt_u8_to_u16_128(vec_u8_128_a a) { return vmovl_u8(*cast(vec_u8_64_a *, &a)); }
 
-force_inline vec_u32_128_a cvt_u16_to_u32_128(vec_u16_128_a a) { return vmovl_u16(*ssrjson_cast(vec_u16_64_a *, &a)); }
+finline vec_u32_128_a cvt_u16_to_u32_128(vec_u16_128_a a) { return vmovl_u16(*cast(vec_u16_64_a *, &a)); }
 
-force_inline vec_u32_128_a cvt_u8_to_u32_128(vec_u8_128_a a) {
+finline vec_u32_128_a cvt_u8_to_u32_128(vec_u8_128_a a) {
     vec_u16_128_a b = cvt_u8_to_u16_128(a);
     return cvt_u16_to_u32_128(b);
 }
@@ -57,7 +57,7 @@ force_inline vec_u32_128_a cvt_u8_to_u32_128(vec_u8_128_a a) {
 #define cvt_u32_to_u16_128 vmovn_u32
 #define cvt_u16_to_u8_128 vmovn_u16
 
-force_inline vec_u8_32_a cvt_u32_to_u8_128(vec_u32_128_a x) {
+finline vec_u8_32_a cvt_u32_to_u8_128(vec_u32_128_a x) {
     uint16x8_t y;
     uint8x8_t z;
     *(uint16x4_t *)&y = cvt_u32_to_u16_128(x);
@@ -93,7 +93,7 @@ force_inline vec_u8_32_a cvt_u32_to_u8_128(vec_u32_128_a x) {
  * Right shift 128 bits for the case imm8 cannot be determined at compile time.
  Shifted bits should be multiple of 8; imm8 is the number of "bytes" to shift.
  */
-force_inline vec_u8_128_a runtime_byte_rshift_128(vec_u8_128_a x, int imm8) {
+finline vec_u8_128_a runtime_byte_rshift_128(vec_u8_128_a x, int imm8) {
     return shuffle_128(x, *(const vec_u8_128_a *)byte_rshift_mask_table(imm8));
 }
 

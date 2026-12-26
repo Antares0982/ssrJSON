@@ -36,7 +36,7 @@ typedef enum X86SIMDFeatureLevel {
 
 #    define PLATFORM_SIMD_LEVEL X86SIMDFeatureLevel
 
-force_inline X86SIMDFeatureLevel get_simd_feature(void) {
+finline X86SIMDFeatureLevel get_simd_feature(void) {
     // https://www.intel.com/content/dam/develop/external/us/en/documents/319433-024-697869.pdf
 
     int max_leaf = get_cpuid_max();
@@ -77,90 +77,89 @@ typedef enum AARCH64SIMDFeatureLevel {
 
 #    define PLATFORM_SIMD_LEVEL AARCH64SIMDFeatureLevel
 
-force_inline AARCH64SIMDFeatureLevel get_simd_feature(void) { return AARCH64SIMDFeatureLevelNEON; }
+finline AARCH64SIMDFeatureLevel get_simd_feature(void) { return AARCH64SIMDFeatureLevelNEON; }
 #endif
 
 const char *_update_simd_features(void);
 PyObject *ssrjson_get_current_features(PyObject *self, PyObject *args);
 
 #if BUILD_MULTI_LIB
-#    define MAKE_FORWARD_PYFASTFUNCTION_IMPL(_func_name_)                                               \
+#    define MAKE_FORWARD_PYFASTFUNCTION_IMPL(_func_name_, _disp_var_)                                   \
         PyObject *_func_name_(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames) { \
-            assert(ssrjson_concat2(_func_name_, interface));                                            \
-            return ssrjson_concat2(_func_name_, interface)(self, args, nargsf, kwnames);                \
+            assert(_disp_var_);                                                                         \
+            return _disp_var_(self, args, nargsf, kwnames);                                             \
         }
 
-#    define SET_INTERFACE(_func_name_, _feature_name_) \
-        ssrjson_concat2(_func_name_, interface) = ssrjson_concat2(_func_name_, _feature_name_)
+#    define SET_INTERFACE(_func_name_, _disp_var_, _feature_name_) _disp_var_ = cat2(_func_name_, _feature_name_)
 
-#    define BATCH_SET_INTERFACE(_feature_name_)                   \
-        SET_INTERFACE(ssrjson_Dumps, _feature_name_);             \
-        SET_INTERFACE(ssrjson_Decode, _feature_name_);            \
-        SET_INTERFACE(ssrjson_DumpsToBytes, _feature_name_);      \
-        SET_INTERFACE(long_cvt_noinline_u16_u32, _feature_name_); \
-        SET_INTERFACE(long_cvt_noinline_u8_u32, _feature_name_);  \
-        SET_INTERFACE(long_cvt_noinline_u8_u16, _feature_name_);  \
-        SET_INTERFACE(long_cvt_noinline_u32_u16, _feature_name_); \
-        SET_INTERFACE(long_cvt_noinline_u32_u8, _feature_name_);  \
-        SET_INTERFACE(long_cvt_noinline_u16_u8, _feature_name_);
+#    define BATCH_SET_INTERFACE(_feature_name_)                                      \
+        SET_INTERFACE(ssrjson_dumps, DumpsDispatch, _feature_name_);                 \
+        SET_INTERFACE(ssrjson_loads, LoadsDispatch, _feature_name_);                 \
+        SET_INTERFACE(ssrjson_dumps_to_bytes, DumpsToBytesDispatch, _feature_name_); \
+        SET_INTERFACE(ssrjson_cvt_u16_u32, CvtU16ToU32Dispatch, _feature_name_);     \
+        SET_INTERFACE(ssrjson_cvt_u8_u32, CvtU8ToU32Dispatch, _feature_name_);       \
+        SET_INTERFACE(ssrjson_cvt_u8_u16, CvtU8ToU16Dispatch, _feature_name_);       \
+        SET_INTERFACE(ssrjson_cvt_u32_u16, CvtU32ToU16Dispatch, _feature_name_);     \
+        SET_INTERFACE(ssrjson_cvt_u32_u8, CvtU32ToU8Dispatch, _feature_name_);       \
+        SET_INTERFACE(ssrjson_cvt_u16_u8, CvtU16ToU8Dispatch, _feature_name_);
 #    if SSRJSON_IS_X64
-#        define DECLARE_MULTILIB_PYFASTFUNCTION(_func_name_)                                  \
-            PyObject *ssrjson_concat2(_func_name_, avx512)(                                   \
+#        define DECLARE_MULTILIB_PYFASTFUNCTION(_func_name_, _disp_var_)                      \
+            PyObject *cat2(_func_name_, avx512)(                                              \
                     PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
-            PyObject *ssrjson_concat2(_func_name_, avx2)(                                     \
+            PyObject *cat2(_func_name_, avx2)(                                                \
                     PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
-            PyObject *ssrjson_concat2(_func_name_, scalar)(                                   \
+            PyObject *cat2(_func_name_, scalar)(                                              \
                     PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
-            PyObject *ssrjson_concat2(_func_name_, sse4_2)(                                   \
+            PyObject *cat2(_func_name_, sse4_2)(                                              \
                     PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
-            typedef PyObject *(*ssrjson_concat2(_func_name_, t))(                             \
+            typedef PyObject *(*cat2(_func_name_, t))(                                        \
                     PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
-            extern ssrjson_concat2(_func_name_, t) ssrjson_concat2(_func_name_, interface);
-#        define DECLARE_MULTILIB_ANYFUNCTION(_func_name_, _ret_type_, ...)                        \
-            SSRJSON_EXPORTED_SYMBOL _ret_type_ ssrjson_concat2(_func_name_, avx512)(__VA_ARGS__); \
-            SSRJSON_EXPORTED_SYMBOL _ret_type_ ssrjson_concat2(_func_name_, avx2)(__VA_ARGS__);   \
-            SSRJSON_EXPORTED_SYMBOL _ret_type_ ssrjson_concat2(_func_name_, scalar)(__VA_ARGS__); \
-            SSRJSON_EXPORTED_SYMBOL _ret_type_ ssrjson_concat2(_func_name_, sse4_2)(__VA_ARGS__); \
-            typedef _ret_type_ (*ssrjson_concat2(_func_name_, t))(__VA_ARGS__);                   \
-            extern ssrjson_concat2(_func_name_, t) ssrjson_concat2(_func_name_, interface);
+            extern cat2(_func_name_, t) _disp_var_;
+#        define DECLARE_MULTILIB_ANYFUNCTION(_func_name_, _disp_var_, _ret_type_, ...) \
+            ssr_export _ret_type_ cat2(_func_name_, avx512)(__VA_ARGS__);              \
+            ssr_export _ret_type_ cat2(_func_name_, avx2)(__VA_ARGS__);                \
+            ssr_export _ret_type_ cat2(_func_name_, scalar)(__VA_ARGS__);              \
+            ssr_export _ret_type_ cat2(_func_name_, sse4_2)(__VA_ARGS__);              \
+            typedef _ret_type_ (*cat2(_func_name_, t))(__VA_ARGS__);                   \
+            extern cat2(_func_name_, t) _disp_var_;
 
 #    elif SSRJSON_IS_AARCH64
-#        define DECLARE_MULTILIB_PYFASTFUNCTION(_func_name_)                                  \
-            PyObject *ssrjson_concat2(_func_name_, neon)(                                     \
+#        define DECLARE_MULTILIB_PYFASTFUNCTION(_func_name_, _disp_var_)                      \
+            PyObject *cat2(_func_name_, neon)(                                                \
                     PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
-            typedef PyObject *(*ssrjson_concat2(_func_name_, t))(                             \
+            typedef PyObject *(*cat2(_func_name_, t))(                                        \
                     PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
-            extern ssrjson_concat2(_func_name_, t) ssrjson_concat2(_func_name_, interface);
-#        define DECLARE_MULTILIB_ANYFUNCTION(_func_name_, _ret_type_, ...)                      \
-            SSRJSON_EXPORTED_SYMBOL _ret_type_ ssrjson_concat2(_func_name_, neon)(__VA_ARGS__); \
-            typedef _ret_type_ (*ssrjson_concat2(_func_name_, t))(__VA_ARGS__);                 \
-            extern ssrjson_concat2(_func_name_, t) ssrjson_concat2(_func_name_, interface);
+            extern cat2(_func_name_, t) _disp_var_;
+#        define DECLARE_MULTILIB_ANYFUNCTION(_func_name_, _disp_var_, _ret_type_, ...) \
+            ssr_export _ret_type_ cat2(_func_name_, neon)(__VA_ARGS__);                \
+            typedef _ret_type_ (*cat2(_func_name_, t))(__VA_ARGS__);                   \
+            extern cat2(_func_name_, t) _disp_var_;
 #    endif // SSRJSON_IS_X64
 
 
-DECLARE_MULTILIB_PYFASTFUNCTION(ssrjson_Dumps)
-DECLARE_MULTILIB_PYFASTFUNCTION(ssrjson_Decode)
-DECLARE_MULTILIB_PYFASTFUNCTION(ssrjson_DumpsToBytes)
-DECLARE_MULTILIB_ANYFUNCTION(long_cvt_noinline_u16_u32, void, u32 *restrict write_start, const u16 *restrict read_start,
-                             usize _len)
-DECLARE_MULTILIB_ANYFUNCTION(long_cvt_noinline_u8_u32, void, u32 *restrict write_start, const u8 *restrict read_start,
-                             usize _len)
-DECLARE_MULTILIB_ANYFUNCTION(long_cvt_noinline_u8_u16, void, u16 *restrict write_start, const u8 *restrict read_start,
-                             usize _len)
-DECLARE_MULTILIB_ANYFUNCTION(long_cvt_noinline_u32_u16, void, u16 *restrict write_start, const u32 *restrict read_start,
-                             usize _len)
-DECLARE_MULTILIB_ANYFUNCTION(long_cvt_noinline_u32_u8, void, u8 *restrict write_start, const u32 *restrict read_start,
-                             usize _len)
-DECLARE_MULTILIB_ANYFUNCTION(long_cvt_noinline_u16_u8, void, u8 *restrict write_start, const u16 *restrict read_start,
-                             usize _len)
+DECLARE_MULTILIB_PYFASTFUNCTION(ssrjson_dumps, DumpsDispatch)
+DECLARE_MULTILIB_PYFASTFUNCTION(ssrjson_loads, LoadsDispatch)
+DECLARE_MULTILIB_PYFASTFUNCTION(ssrjson_dumps_to_bytes, DumpsToBytesDispatch)
+DECLARE_MULTILIB_ANYFUNCTION(ssrjson_cvt_u16_u32, CvtU16ToU32Dispatch, void, u32 *restrict write_start,
+                             const u16 *restrict read_start, usize _len)
+DECLARE_MULTILIB_ANYFUNCTION(ssrjson_cvt_u8_u32, CvtU8ToU32Dispatch, void, u32 *restrict write_start,
+                             const u8 *restrict read_start, usize _len)
+DECLARE_MULTILIB_ANYFUNCTION(ssrjson_cvt_u8_u16, CvtU8ToU16Dispatch, void, u16 *restrict write_start,
+                             const u8 *restrict read_start, usize _len)
+DECLARE_MULTILIB_ANYFUNCTION(ssrjson_cvt_u32_u16, CvtU32ToU16Dispatch, void, u16 *restrict write_start,
+                             const u32 *restrict read_start, usize _len)
+DECLARE_MULTILIB_ANYFUNCTION(ssrjson_cvt_u32_u8, CvtU32ToU8Dispatch, void, u8 *restrict write_start,
+                             const u32 *restrict read_start, usize _len)
+DECLARE_MULTILIB_ANYFUNCTION(ssrjson_cvt_u16_u8, CvtU16ToU8Dispatch, void, u8 *restrict write_start,
+                             const u16 *restrict read_start, usize _len)
 
 
 #else // BUILD_MULTI_LIB
-#    define long_cvt_noinline_u16_u32_interface long_cvt_noinline_u16_u32
-#    define long_cvt_noinline_u8_u32_interface long_cvt_noinline_u8_u32
-#    define long_cvt_noinline_u8_u16_interface long_cvt_noinline_u8_u16
-#    define long_cvt_noinline_u32_u16_interface long_cvt_noinline_u32_u16
-#    define long_cvt_noinline_u32_u8_interface long_cvt_noinline_u32_u8
-#    define long_cvt_noinline_u16_u8_interface long_cvt_noinline_u16_u8
+#    define CvtU16ToU32Dispatch ssrjson_cvt_u16_u32
+#    define CvtU8ToU32Dispatch ssrjson_cvt_u8_u32
+#    define CvtU8ToU16Dispatch ssrjson_cvt_u8_u16
+#    define CvtU32ToU16Dispatch ssrjson_cvt_u32_u16
+#    define CvtU32ToU8Dispatch ssrjson_cvt_u32_u8
+#    define CvtU16ToU8Dispatch ssrjson_cvt_u16_u8
 #endif
 #endif // SSRJSON_PYTHONLIB_H

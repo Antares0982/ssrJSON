@@ -38,8 +38,8 @@
 
 #include "compile_context/sr_in.inl.h"
 
-force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
-                                               bool *need_dealloc);
+finline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
+                                          bool *need_dealloc);
 
 /*
  * Required macros:
@@ -55,11 +55,10 @@ force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, 
     } while (0)
 
 /** Read JSON document (accept all style, but optimized for pretty). */
-internal_simd_noinline PyObject *READ_ROOT_IMPL(DecoderBuffers *decoder_context, const src_t *dat,
-                                                ssize len DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
-    static const src_t _CommaReturn[2] = {',', '\n'};
-    static const src_t _CommaSpace[2] = {',', ' '};
-    static const src_t _ColonSpace[2] = {':', ' '};
+simd_noinline PyObject *READ_ROOT_IMPL(DecoderBuffers *decoder_context, const src_t *dat, ssize len kc_param) {
+    static const src_t comma_nl[2] = {',', '\n'};
+    static const src_t comma_sp[2] = {',', ' '};
+    static const src_t colon_sp[2] = {':', ' '};
 
     const src_t *cur = dat;
     const src_t *const end = cur + len;
@@ -128,9 +127,9 @@ arr_val_begin:
         cur++;
         PyObject *str_obj =
 #if COMPILE_UCS_LEVEL == 0
-                decode_str_ascii_not_key(&cur, end, string_buffer_head DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+                decode_str_ascii_not_key(&cur, end, string_buffer_head kc_arg);
 #else
-                decode_str(&cur, end, string_buffer_head, false DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+                decode_str(&cur, end, string_buffer_head, false kc_arg);
 #endif
         if (likely(str_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, str_obj))) {
@@ -200,10 +199,10 @@ arr_val_begin:
 arr_val_end:;
 #if DECODE_READ_PRETTY
     // ",\n"
-    if (cmpeq_2chars(cur, _CommaReturn, end)) {
+    if (cmpeq_2chars(cur, comma_nl, end)) {
 #else
     // ", "
-    if (cmpeq_2chars(cur, _CommaSpace, end)) {
+    if (cmpeq_2chars(cur, comma_sp, end)) {
 #endif
         cur += 2;
         goto arr_val_begin;
@@ -259,7 +258,7 @@ obj_key_begin:
 
     if (likely(*cur == '"')) {
         cur++;
-        PyObject *str_obj = decode_str(&cur, end, string_buffer_head, true DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        PyObject *str_obj = decode_str(&cur, end, string_buffer_head, true kc_arg);
         if (likely(str_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, str_obj))) {
             goto obj_key_end;
@@ -282,7 +281,7 @@ obj_key_begin:
     goto fail_character_obj_key;
 
 obj_key_end:;
-    if (cmpeq_2chars(cur, _ColonSpace, end)) {
+    if (cmpeq_2chars(cur, colon_sp, end)) {
         cur += 2;
         goto obj_val_begin;
     }
@@ -305,9 +304,9 @@ obj_val_begin:
         cur++;
         PyObject *str_obj =
 #if COMPILE_UCS_LEVEL == 0
-                decode_str_ascii_not_key(&cur, end, string_buffer_head DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+                decode_str_ascii_not_key(&cur, end, string_buffer_head kc_arg);
 #else
-                decode_str(&cur, end, string_buffer_head, false DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+                decode_str(&cur, end, string_buffer_head, false kc_arg);
 #endif
         if (likely(str_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, str_obj))) {
@@ -392,10 +391,10 @@ obj_val_begin:
 obj_val_end:;
 #if DECODE_READ_PRETTY
     // ",\n"
-    if (cmpeq_2chars(cur, _CommaReturn, end)) {
+    if (cmpeq_2chars(cur, comma_nl, end)) {
 #else
     // ", "
-    if (cmpeq_2chars(cur, _CommaSpace, end)) {
+    if (cmpeq_2chars(cur, comma_sp, end)) {
 #endif
         cur += 2;
         goto obj_key_begin;
@@ -451,7 +450,7 @@ success:;
     assert(obj->ob_refcnt == 1);
 #endif
     // free string buffer
-    if (need_dealloc) { SSRJSON_FREE((void *)((u8 *)string_buffer_head - _TailPadding)); }
+    if (need_dealloc) { SSRJSON_FREE((void *)((u8 *)string_buffer_head - TAIL_PAD)); }
     // free obj stack buffer if allocated dynamically
     if (unlikely(decode_obj_stack_end - decode_obj_stack > SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE)) {
         SSRJSON_FREE(decode_obj_stack);
@@ -461,8 +460,8 @@ success:;
 
 #define return_err(_pos, _type, _msg)                                                                   \
     do {                                                                                                \
-        if (_type == JSONDecodeError) {                                                                 \
-            PyErr_Format(JSONDecodeError, "%s, at position %zu", _msg, ((src_t *)_pos) - (src_t *)dat); \
+        if (_type == JsonDecodeError) {                                                                 \
+            PyErr_Format(JsonDecodeError, "%s, at position %zu", _msg, ((src_t *)_pos) - (src_t *)dat); \
         } else {                                                                                        \
             PyErr_SetString(_type, _msg);                                                               \
         }                                                                                               \
@@ -470,40 +469,40 @@ success:;
     } while (0)
 
 fail_string:
-    return_err(cur, JSONDecodeError, "invalid string");
+    return_err(cur, JsonDecodeError, "invalid string");
 fail_number:
-    return_err(cur, JSONDecodeError, "invalid number");
+    return_err(cur, JsonDecodeError, "invalid number");
 fail_alloc:
     return_err(cur, PyExc_MemoryError, "memory allocation failed");
 fail_trailing_comma:
-    return_err(cur, JSONDecodeError, "trailing comma is not allowed");
+    return_err(cur, JsonDecodeError, "trailing comma is not allowed");
 fail_literal_true:
-    return_err(cur, JSONDecodeError, "invalid literal, expected a valid literal such as 'true'");
+    return_err(cur, JsonDecodeError, "invalid literal, expected a valid literal such as 'true'");
 fail_literal_false:
-    return_err(cur, JSONDecodeError, "invalid literal, expected a valid literal such as 'false'");
+    return_err(cur, JsonDecodeError, "invalid literal, expected a valid literal such as 'false'");
 fail_literal_null:
-    return_err(cur, JSONDecodeError, "invalid literal, expected a valid literal such as 'null'");
+    return_err(cur, JsonDecodeError, "invalid literal, expected a valid literal such as 'null'");
 fail_character_val:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a valid JSON value");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a valid JSON value");
 fail_character_arr_end:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a comma or a closing bracket");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a comma or a closing bracket");
 fail_character_obj_key:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a string for object key");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a string for object key");
 fail_character_obj_sep:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a colon after object key");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a colon after object key");
 fail_character_obj_end:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a comma or a closing brace");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a comma or a closing brace");
 fail_garbage:
-    return_err(cur, JSONDecodeError, "unexpected content after document");
+    return_err(cur, JsonDecodeError, "unexpected content after document");
 fail_ctn_grow:
-    return_err(cur, JSONDecodeError, "max recursion exceeded");
+    return_err(cur, JsonDecodeError, "max recursion exceeded");
 
 failed_cleanup:
     for (decode_obj_stack_ptr_t obj_ptr = decode_obj_stack; obj_ptr < decode_obj_writer; obj_ptr++) {
         Py_XDECREF(*obj_ptr);
     }
     // free string buffer
-    if (need_dealloc) { SSRJSON_FREE((void *)((u8 *)string_buffer_head - _TailPadding)); }
+    if (need_dealloc) { SSRJSON_FREE((void *)((u8 *)string_buffer_head - TAIL_PAD)); }
     // free obj stack buffer if allocated dynamically
     if (unlikely(decode_obj_stack_end - decode_obj_stack > SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE)) {
         SSRJSON_FREE(decode_obj_stack);

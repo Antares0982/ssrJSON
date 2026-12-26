@@ -29,22 +29,22 @@
 #include <time.h>
 
 #if SSRJSON_IS_X64
-bool _SupportAVX512 = false;
-bool _SupportAVX2 = false;
-bool _SupportSSE4 = false;
+bool SupportAvx512 = false;
+bool SupportAvx2 = false;
+bool SupportSse4 = false;
 
 void check_avx512(void) {
     int info[4];
     cpuid_count(info, 7, 0);
     int ebx = info[1];
-    _SupportAVX512 = (ebx & (1 << 16)) && (ebx & (1 << 30));
+    SupportAvx512 = (ebx & (1 << 16)) && (ebx & (1 << 30));
 }
 
 void check_avx2(void) {
     int info[4];
     cpuid_count(info, 7, 0);
     int ebx = info[1];
-    _SupportAVX2 = ebx & (1 << 5);
+    SupportAvx2 = ebx & (1 << 5);
 }
 #endif
 
@@ -78,23 +78,23 @@ bool wrap_run_test(int (*func)(void), const char *name, TestCounter *counter) {
 
 #define RUN_ONE_TEST(_name) wrap_run_test(_name, #_name, &counter)
 #if BUILD_MULTI_LIB && SSRJSON_IS_X64
-#    define RUN_TESTS(_name)                                  \
-        do {                                                  \
-            RUN_ONE_TEST(_name##_scalar);                     \
-            if (_SupportAVX512) RUN_ONE_TEST(_name##_avx512); \
-            if (_SupportAVX2) RUN_ONE_TEST(_name##_avx2);     \
-            if (_SupportSSE4) RUN_ONE_TEST(_name##_sse4_2);   \
+#    define RUN_TESTS(_name)                                 \
+        do {                                                 \
+            RUN_ONE_TEST(_name##_scalar);                    \
+            if (SupportAvx512) RUN_ONE_TEST(_name##_avx512); \
+            if (SupportAvx2) RUN_ONE_TEST(_name##_avx2);     \
+            if (SupportSse4) RUN_ONE_TEST(_name##_sse4_2);   \
         } while (0)
 #else
 #    define RUN_TESTS(_name) RUN_ONE_TEST(_name);
 #endif
 
 #if BUILD_MULTI_LIB && SSRJSON_IS_X64
-#    define RUN_VECTOR_TESTS(name)                           \
-        do {                                                 \
-            if (_SupportAVX512) RUN_ONE_TEST(name##_avx512); \
-            if (_SupportAVX2) RUN_ONE_TEST(name##_avx2);     \
-            if (_SupportSSE4) RUN_ONE_TEST(name##_sse4_2);   \
+#    define RUN_VECTOR_TESTS(name)                          \
+        do {                                                \
+            if (SupportAvx512) RUN_ONE_TEST(name##_avx512); \
+            if (SupportAvx2) RUN_ONE_TEST(name##_avx2);     \
+            if (SupportSse4) RUN_ONE_TEST(name##_sse4_2);   \
         } while (0)
 #elif SSRJSON_SCALAR
 #    define RUN_VECTOR_TESTS(name) ((void)0)
@@ -116,16 +116,16 @@ bool show_test_counter(TestCounter *counter) {
     return success;
 }
 
-static PyMemAllocatorEx string_allocator;
-static usize string_alloc_size;
-static bool string_alloc_failed;
+static PyMemAllocatorEx StringAllocator;
+static usize StringAllocSize;
+static bool StringAllocFailed;
 
 static void *fail_string_alloc(void *ctx, usize size) {
-    if (size == string_alloc_size) {
-        string_alloc_failed = true;
+    if (size == StringAllocSize) {
+        StringAllocFailed = true;
         return NULL;
     }
-    return string_allocator.malloc(ctx, size);
+    return StringAllocator.malloc(ctx, size);
 }
 
 static int test_string_alloc_failure(void) {
@@ -149,14 +149,14 @@ static int test_string_alloc_failure(void) {
         CHECK(PyUnicode_WriteChar(input, 2, 'n') == 0);
         CHECK(PyUnicode_WriteChar(input, len - 1, '"') == 0);
 
-        PyMem_GetAllocator(PYMEM_DOMAIN_MEM, &string_allocator);
-        PyMemAllocatorEx failing = string_allocator;
+        PyMem_GetAllocator(PYMEM_DOMAIN_MEM, &StringAllocator);
+        PyMemAllocatorEx failing = StringAllocator;
         failing.malloc = fail_string_alloc;
-        string_alloc_size = 4 * len + 2 * _TailPadding;
-        string_alloc_failed = false;
+        StringAllocSize = 4 * len + 2 * TAIL_PAD;
+        StringAllocFailed = false;
         PyMem_SetAllocator(PYMEM_DOMAIN_MEM, &failing);
         result = PyObject_CallOneArg(loads, input);
-        PyMem_SetAllocator(PYMEM_DOMAIN_MEM, &string_allocator);
+        PyMem_SetAllocator(PYMEM_DOMAIN_MEM, &StringAllocator);
 
         bool raised = !result && PyErr_ExceptionMatches(PyExc_MemoryError);
         PyErr_Clear();
@@ -165,7 +165,7 @@ static int test_string_alloc_failure(void) {
         bool recovered = result && PyUnicode_GetLength(result) == len - 3 && PyUnicode_ReadChar(result, 0) == '\n';
         Py_XDECREF(result);
         Py_DECREF(input);
-        CHECK(string_alloc_failed && raised && recovered);
+        CHECK(StringAllocFailed && raised && recovered);
     }
     Py_DECREF(loads);
     return PASSED;
@@ -173,8 +173,8 @@ static int test_string_alloc_failure(void) {
 
 bool run_c_tests(void) {
 #if SSRJSON_IS_X64
-    bool support_avx512 = _SupportAVX512;
-    bool support_avx2 = _SupportAVX2;
+    bool support_avx512 = SupportAvx512;
+    bool support_avx2 = SupportAvx2;
 #endif
     TestCounter counter;
     ZERO_FILL(counter);
@@ -222,7 +222,7 @@ int main(int argc, char **argv) {
 #if SSRJSON_IS_X64
     int info[4];
     cpuid(info, 1);
-    _SupportSSE4 = (info[2] & (1 << 20)) != 0;
+    SupportSse4 = (info[2] & (1 << 20)) != 0;
     check_avx2();
     check_avx512();
 #endif

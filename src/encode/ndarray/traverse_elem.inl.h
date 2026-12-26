@@ -41,7 +41,7 @@
 #endif
 
 #ifndef _ndarray_traverse_fn
-#    define _ndarray_traverse_fn ssrjson_concat3(_ndarray_traverse, NDARRAY_SUFFIX, __INDENT_NAME)
+#    define _ndarray_traverse_fn cat3(_ndarray_traverse, NDARRAY_SUFFIX, __INDENT_NAME)
 #endif
 
 /*
@@ -55,7 +55,7 @@
  *   - leaf depth (nd-1): write all elements inline, set remaining = 0
  *   - remaining == 0: close bracket, pop frame
  */
-static ssrjson_nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array, ssize base_nested_depth) {
+static nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array, ssize base_nested_depth) {
     NdarrayFrame stack[MAX_NDARRAY_DIMENSION];
     int nd = array->nd;
     ssize *shape = array->shape;

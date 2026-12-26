@@ -31,9 +31,8 @@
 //
 #include "compile_context/s_in.inl.h"
 
-force_inline bool write_cache_impl(const void *src_voidp, int src_pykind, usize len, const u8 **utf8_cache_out,
-                                   usize *utf8_length_out, ssrjson_compiletime bool is_key,
-                                   ssrjson_compiletime bool is_compact) {
+finline bool write_cache_impl(const void *src_voidp, int src_pykind, usize len, const u8 **utf8_cache_out,
+                              usize *utf8_length_out, ct_arg bool is_key, ct_arg bool is_compact) {
     /* Callers already reserved the JSON string. */
     assert(len < SIZE_MAX / 8);
     // Alloc to max size
@@ -46,8 +45,8 @@ force_inline bool write_cache_impl(const void *src_voidp, int src_pykind, usize 
             static_assert(__excess_bytes_write_ucs1_raw_utf8_trailing <= SIZE_MAX / 4, "UTF-8 padding bound");
             usize size = len * max_utf8_bytes_per_ucs1 + __excess_bytes_write_ucs1_raw_utf8_trailing;
             new_buffer = pymem_malloc_wrapped(size);
-            return_if_unlikely(!new_buffer);
-            writer = ssrjson_cast(u8 *, new_buffer);
+            ret_if(!new_buffer);
+            writer = cast(u8 *, new_buffer);
             writer = bytes_write_ucs1_raw_utf8_wrapped(writer, src_voidp, len, is_key, is_compact);
             break;
         }
@@ -56,8 +55,8 @@ force_inline bool write_cache_impl(const void *src_voidp, int src_pykind, usize 
             static_assert(__excess_bytes_write_ucs2_raw_utf8_trailing <= SIZE_MAX / 4, "UTF-8 padding bound");
             usize size = len * max_utf8_bytes_per_ucs2 + __excess_bytes_write_ucs2_raw_utf8_trailing;
             new_buffer = pymem_malloc_wrapped(size);
-            return_if_unlikely(!new_buffer);
-            writer = ssrjson_cast(u8 *, new_buffer);
+            ret_if(!new_buffer);
+            writer = cast(u8 *, new_buffer);
             writer = bytes_write_ucs2_raw_utf8_wrapped(writer, src_voidp, len, is_key, is_compact);
             if (unlikely(!writer)) goto fail;
             break;
@@ -67,24 +66,24 @@ force_inline bool write_cache_impl(const void *src_voidp, int src_pykind, usize 
             static_assert(__excess_bytes_write_ucs4_raw_utf8_trailing <= SIZE_MAX / 4, "UTF-8 padding bound");
             usize size = len * max_utf8_bytes_per_ucs4 + __excess_bytes_write_ucs4_raw_utf8_trailing;
             new_buffer = pymem_malloc_wrapped(size);
-            return_if_unlikely(!new_buffer);
-            writer = ssrjson_cast(u8 *, new_buffer);
+            ret_if(!new_buffer);
+            writer = cast(u8 *, new_buffer);
             writer = bytes_write_ucs4_raw_utf8_wrapped(writer, src_voidp, len, is_key, is_compact);
             if (unlikely(!writer)) goto fail;
             break;
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
         }
     }
     //
-    usize utf8_length = (usize)(writer - ssrjson_cast(u8 *, new_buffer));
+    usize utf8_length = (usize)(writer - cast(u8 *, new_buffer));
     *utf8_length_out = utf8_length;
     // resize buffer
     void *resized_buffer = pymem_realloc_wrapped(new_buffer, utf8_length + 1);
     if (unlikely(!resized_buffer)) goto fail;
     //
-    u8 *final_buffer = ssrjson_cast(u8 *, resized_buffer);
+    u8 *final_buffer = cast(u8 *, resized_buffer);
     final_buffer[utf8_length] = 0;
     *utf8_cache_out = final_buffer;
     return true;
@@ -93,8 +92,8 @@ fail:;
     return false;
 }
 
-force_inline u8 *b_buf_apd_nonascii_str_write_cache(u8 *writer, const void *src_voidp, usize len, int src_pykind,
-                                                    PyObject *str, ssrjson_compiletime bool is_compact) {
+finline u8 *b_buf_apd_nonascii_str_write_cache(u8 *writer, const void *src_voidp, usize len, int src_pykind,
+                                               PyObject *str, ct_arg bool is_compact) {
     const u8 *utf8_cache;
     usize utf8_length;
     get_utf8_cache(str, &utf8_cache, &utf8_length);
@@ -138,7 +137,7 @@ force_inline u8 *b_buf_apd_nonascii_str_write_cache(u8 *writer, const void *src_
                 break;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
         *writer++ = '"';
@@ -147,8 +146,8 @@ force_inline u8 *b_buf_apd_nonascii_str_write_cache(u8 *writer, const void *src_
     }
 }
 
-force_inline u8 *b_buf_apd_nonascii_str_no_write_cache(u8 *writer, const void *src_voidp, usize len, int src_pykind,
-                                                       PyObject *str, ssrjson_compiletime bool is_compact) {
+finline u8 *b_buf_apd_nonascii_str_no_write_cache(u8 *writer, const void *src_voidp, usize len, int src_pykind,
+                                                  PyObject *str, ct_arg bool is_compact) {
     const u8 *utf8_cache;
     usize utf8_length;
     get_utf8_cache(str, &utf8_cache, &utf8_length);
@@ -178,7 +177,7 @@ force_inline u8 *b_buf_apd_nonascii_str_no_write_cache(u8 *writer, const void *s
                 break;
             }
             default: {
-                ssrjson_unreachable();
+                unreachable();
             }
         }
         *writer++ = '"';

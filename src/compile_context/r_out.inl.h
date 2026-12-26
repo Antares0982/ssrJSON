@@ -27,6 +27,7 @@
 #undef READ_BIT_SIZEx4
 #undef READ_BIT_SIZEx8
 #undef AVX512BITMASK_SIZE
+#undef SRC_CAP
 //
 #undef src_t
 #undef avx512_bitmask_t

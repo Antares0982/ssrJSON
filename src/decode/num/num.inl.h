@@ -31,20 +31,20 @@
 
 #include "compile_context/r_in.inl.h"
 
-force_inline bool digi_is_digit(src_t d) { return d <= U8MAX && _digi_is_digit((u8)d); }
+finline bool digi_is_digit(src_t d) { return d <= U8MAX && _digi_is_digit((u8)d); }
 
-force_inline bool digi_is_digit_or_fp(src_t d) { return d <= U8MAX && _digi_is_digit_or_fp((u8)d); }
+finline bool digi_is_digit_or_fp(src_t d) { return d <= U8MAX && _digi_is_digit_or_fp((u8)d); }
 
-force_inline bool digi_is_exp(src_t d) { return d <= U8MAX && _digi_is_exp((u8)d); }
+finline bool digi_is_exp(src_t d) { return d <= U8MAX && _digi_is_exp((u8)d); }
 
-force_inline bool digi_is_sign(src_t d) { return d <= U8MAX && _digi_is_sign((u8)d); }
+finline bool digi_is_sign(src_t d) { return d <= U8MAX && _digi_is_sign((u8)d); }
 
-force_inline bool digi_is_fp(src_t d) { return d <= U8MAX && _digi_is_fp((u8)d); }
+finline bool digi_is_fp(src_t d) { return d <= U8MAX && _digi_is_fp((u8)d); }
 
 #define DIGI_IS_NONZERO make_r_name(digi_is_nonzero)
 
 ////////////////
-force_inline bool DIGI_IS_NONZERO(src_t d) { return d <= U8MAX && _digi_is_nonzero((u8)d); }
+finline bool DIGI_IS_NONZERO(src_t d) { return d <= U8MAX && _digi_is_nonzero((u8)d); }
 
 /*==============================================================================
  * JSON Number Reader (IEEE-754)
@@ -58,10 +58,10 @@ force_inline bool DIGI_IS_NONZERO(src_t d) { return d <= U8MAX && _digi_is_nonze
     number is infinite, the return value is based on flag.
  3. This function (with inline attribute) may generate a lot of instructions.
  */
-internal_simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end) {
+simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *buffer_end) {
 #define return_err(_end, _msg)                                                  \
     do {                                                                        \
-        PyErr_Format(JSONDecodeError, "%s, at position %zu", _msg, _end - hdr); \
+        PyErr_Format(JsonDecodeError, "%s, at position %zu", _msg, _end - hdr); \
         return NULL;                                                            \
     } while (0)
 
@@ -71,12 +71,12 @@ internal_simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *bu
         return PyLong_FromLongLong(0); \
     } while (false)
 
-#define return_i64(_v)                                                                                \
-    do {                                                                                              \
-        *end = cur;                                                                                   \
-        u64 temp = (sign ? (u64)(~(_v) + 1) : (u64)(_v));                                             \
-        if (unlikely(ssrjson_cast(i64, temp) < 0 && !sign)) return PyLong_FromUnsignedLongLong(temp); \
-        return PyLong_FromLongLong((i64)temp);                                                        \
+#define return_i64(_v)                                                                        \
+    do {                                                                                      \
+        *end = cur;                                                                           \
+        u64 temp = (sign ? (u64)(~(_v) + 1) : (u64)(_v));                                     \
+        if (unlikely(cast(i64, temp) < 0 && !sign)) return PyLong_FromUnsignedLongLong(temp); \
+        return PyLong_FromLongLong((i64)temp);                                                \
     } while (false)
 
 #define return_u64(_v)                                                                  \
@@ -334,9 +334,9 @@ digi_finish:
     if (sig < ((u64)1 << 53) && exp >= -F64_POW10_EXP_MAX_EXACT && exp <= +F64_POW10_EXP_MAX_EXACT) {
         f64 dbl = (f64)sig;
         if (exp < 0) {
-            dbl /= f64_pow10_table[-exp];
+            dbl /= F64Pow10Table[-exp];
         } else {
-            dbl *= f64_pow10_table[+exp];
+            dbl *= F64Pow10Table[+exp];
         }
         return_f64(dbl);
     }

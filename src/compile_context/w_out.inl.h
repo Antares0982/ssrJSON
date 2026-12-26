@@ -24,6 +24,7 @@
 //
 #undef WRITE_BIT_SIZE
 #undef _CAST_WRITER
+#undef DST_CAP
 //
 #undef dst_t
 //

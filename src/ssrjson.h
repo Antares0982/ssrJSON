@@ -91,12 +91,12 @@
 /* export symbol */
 #if defined(_WIN32) || defined(__CYGWIN__)
 #    ifdef SSRJSON_EXPORTS
-#        define SSRJSON_EXPORTED_SYMBOL __declspec(dllexport)
+#        define ssr_export __declspec(dllexport)
 #    else
-#        define SSRJSON_EXPORTED_SYMBOL __declspec(dllimport)
+#        define ssr_export __declspec(dllimport)
 #    endif
 #elif ssrjson_has_attribute(visibility)
-#    define SSRJSON_EXPORTED_SYMBOL __attribute__((visibility("default")))
+#    define ssr_export __attribute__((visibility("default")))
 #endif
 
 /** C version (STDC) */
@@ -123,13 +123,13 @@
 #    endif
 #endif
 
-#ifndef ssrjson_compiletime
+#ifndef ct_arg
 // indicates that an argument is immediate
-#    define ssrjson_compiletime
+#    define ct_arg
 // indicates that an `if` statement is evaluated at compile time
-#    define ssrjson_consteval(_x_) (_x_)
+#    define ct_if(_x_) (_x_)
 // indicates that a writer function does not fail
-#    define ssrjson_nofail
+#    define nofail
 #endif
 
 #if SSRJSON_SCALAR || (!SSRJSON_IS_AARCH64 && !__SSE4_2__)
@@ -196,7 +196,7 @@ static_assert(ssrjson_ftoa_allocate_length >= ssrjson_ftoa_write_length, "");
 #    if SSRJSON_MSC_VER >= 1400
 #        define ssrjson_noinline __declspec(noinline)
 #    elif ssrjson_has_attribute(noinline) || SSRJSON_GCC_VER >= 4
-#        define ssrjson_noinline __attribute__((noinline))
+#        define ssrjson_noinline __attribute__((__noinline__))
 #    else
 #        define ssrjson_noinline
 #    endif
@@ -221,13 +221,14 @@ static_assert(ssrjson_ftoa_allocate_length >= ssrjson_ftoa_write_length, "");
 #endif
 
 /* Shortcuts for inline and noinline */
-#define force_inline static ssrjson_inline
-#define force_noinline ssrjson_noinline
+#define finline static ssrjson_inline
+#define fnoinline static ssrjson_noinline
+#define noinline ssrjson_noinline
 /* For functions only used in one SIMD compile unit. */
 #if DISABLE_INTERNAL_NOINLINE
-#    define internal_simd_noinline static_assert(0, "internal_simd_noinline is disabled");
+#    define simd_noinline static_assert(0, "simd_noinline is disabled");
 #else
-#    define internal_simd_noinline static ssrjson_noinline
+#    define simd_noinline static ssrjson_noinline
 #endif
 
 /* Shortcuts for likely and unlikely */
@@ -261,14 +262,14 @@ static_assert(ssrjson_ftoa_allocate_length >= ssrjson_ftoa_write_length, "");
 #    else
 #        include <cpuid.h>
 
-force_inline void cpuid_count(int *info, int leaf, int count) {
+finline void cpuid_count(int *info, int leaf, int count) {
     __cpuid_count(leaf, count, info[0], info[1], info[2], info[3]);
 }
 
-force_inline void cpuid(int *info, int x) { __cpuid(x, info[0], info[1], info[2], info[3]); }
+finline void cpuid(int *info, int x) { __cpuid(x, info[0], info[1], info[2], info[3]); }
 #    endif
 
-force_inline int get_cpuid_max(void) {
+finline int get_cpuid_max(void) {
     int info[4];
     cpuid(info, 0);
     return info[0];
@@ -283,18 +284,21 @@ force_inline int get_cpuid_max(void) {
 #define REPEAT_32(x) REPEAT_16(x) REPEAT_16(x)
 #define REPEAT_64(x) REPEAT_32(x) REPEAT_32(x)
 
+#ifdef unreachable
+#    undef unreachable
+#endif
 #if defined(SSRJSON_COVERAGE) || defined(NDEBUG)
-#    define ssrjson_unreachable() __builtin_unreachable()
+#    define unreachable() __builtin_unreachable()
 #else
-#    define ssrjson_unreachable() assert(false)
+#    define unreachable() assert(false)
 #endif
 
-#define ssrjson_cast(type, expr) ((type)(expr))
-#define ssrjson_pyobj_cast(expr) ssrjson_cast(PyObject *, (expr))
-#define ssrjson_pyascii_cast(expr) ssrjson_cast(PyASCIIObject *, (expr))
-#define ssrjson_pycompactunicode_cast(expr) ssrjson_cast(PyCompactUnicodeObject *, (expr))
-#define ssrjson_pyunicode_cast(expr) ssrjson_cast(PyUnicodeObject *, (expr))
-#define ssrjson_pybytes_cast(expr) ssrjson_cast(PyBytesObject *, (expr))
+#define cast(type, expr) ((type)(expr))
+#define py_obj(expr) cast(PyObject *, (expr))
+#define py_ascii(expr) cast(PyASCIIObject *, (expr))
+#define py_compact(expr) cast(PyCompactUnicodeObject *, (expr))
+#define py_uni(expr) cast(PyUnicodeObject *, (expr))
+#define py_bytes(expr) cast(PyBytesObject *, (expr))
 
 /*==============================================================================
  * Macros
@@ -312,42 +316,48 @@ force_inline int get_cpuid_max(void) {
 
 
 /** align for compiler */
-#ifndef ssrjson_align
+#ifndef ssr_align
 #    if defined(_MSC_VER) && _MSC_VER >= 1300
-#        define ssrjson_align(x) __declspec(align(x))
+#        define ssr_align(x) __declspec(align(x))
 #    elif ssrjson_has_attribute(aligned) || defined(__GNUC__)
-#        define ssrjson_align(x) __attribute__((aligned(x)))
+#        define ssr_align(x) __attribute__((aligned(x)))
 #    else
-#        define ssrjson_align(x)
+#        define ssr_align(x)
 #    endif
 #endif
 
 
 /* Concat macros */
-#define ssrjson_concat2_ex(a, b) a##_##b
-#define ssrjson_concat2(a, b) ssrjson_concat2_ex(a, b)
+#define cat2_ex(a, b) a##_##b
+#define cat2(a, b) cat2_ex(a, b)
 
-#define ssrjson_concat3_ex(a, b, c) a##_##b##_##c
-#define ssrjson_concat3(a, b, c) ssrjson_concat3_ex(a, b, c)
+#define cat3_ex(a, b, c) a##_##b##_##c
+#define cat3(a, b, c) cat3_ex(a, b, c)
 
-#define ssrjson_concat4_ex(a, b, c, d) a##_##b##_##c##_##d
-#define ssrjson_concat4(a, b, c, d) ssrjson_concat4_ex(a, b, c, d)
+#define cat4_ex(a, b, c, d) a##_##b##_##c##_##d
+#define cat4(a, b, c, d) cat4_ex(a, b, c, d)
 
-#define ssrjson_concat5_ex(a, b, c, d, e) a##_##b##_##c##_##d##_##e
-#define ssrjson_concat5(a, b, c, d, e) ssrjson_concat5_ex(a, b, c, d, e)
+#define cat5_ex(a, b, c, d, e) a##_##b##_##c##_##d##_##e
+#define cat5(a, b, c, d, e) cat5_ex(a, b, c, d, e)
 
-#define ssrjson_simple_concat2_ex(a, b) a##b
-#define ssrjson_simple_concat2(a, b) ssrjson_simple_concat2_ex(a, b)
+#define paste2_ex(a, b) a##b
+#define paste2(a, b) paste2_ex(a, b)
 
-#define ssrjson_max(x, y) ((x) > (y) ? (x) : (y))
-#define ssrjson_min(x, y) ((x) < (y) ? (x) : (y))
+#define paste3_ex(a, b, c) a##b##c
+#define paste3(a, b, c) paste3_ex(a, b, c)
+
+#define paste4_ex(a, b, c, d) a##b##c##d
+#define paste4(a, b, c, d) paste4_ex(a, b, c, d)
+
+#define max_of(x, y) ((x) > (y) ? (x) : (y))
+#define min_of(x, y) ((x) < (y) ? (x) : (y))
 
 #ifdef _MSC_VER
-#    define ssrjson_aligned_alloc(_align, _size) _aligned_malloc(_size, _align)
-#    define ssrjson_aligned_free(_ptr) _aligned_free(_ptr)
+#    define aligned_malloc(_align, _size) _aligned_malloc(_size, _align)
+#    define aligned_free(_ptr) _aligned_free(_ptr)
 #else
-#    define ssrjson_aligned_alloc(_align, _size) aligned_alloc(_align, _size)
-#    define ssrjson_aligned_free(_ptr) free(_ptr)
+#    define aligned_malloc(_align, _size) aligned_alloc(_align, _size)
+#    define aligned_free(_ptr) free(_ptr)
 #endif
 
 #ifndef SSRJSON_HAS_IEEE_754
@@ -378,34 +388,33 @@ __extension__ typedef unsigned __int128 u128;
 
 
 /* Helper for quickly write an err handle. */
-#define return_if_unlikely(_x_)            \
+#define ret_if(_x_)                        \
     do {                                   \
         if (unlikely((_x_))) { return 0; } \
     } while (0)
 
-#define return_if_no_memory(_x_) \
-    do {                         \
-        if (unlikely(!(_x_))) {  \
-            PyErr_NoMemory();    \
-            return 0;            \
-        }                        \
+#define ret_oom(_x_)            \
+    do {                        \
+        if (unlikely(!(_x_))) { \
+            PyErr_NoMemory();   \
+            return 0;           \
+        }                       \
     } while (0)
 
 
 /* Some constants. */
-#define _Quote (34)
-#define _Slash (92)
-#define _MinusOne (-1)
-#define _ControlMax (32)
+#define CH_QUOTE (34)
+#define CH_SLASH (92)
+#define CH_CTRL_MAX (32)
 
 /* Default padding. */
-#define _TailPadding (512 / 8)
+#define TAIL_PAD (512 / 8)
 
 /* String type macros. */
-#define SSRJSON_STRING_TYPE_ASCII 0  // ASCII string, 1 byte per character, u8, [0, 0x7F]
-#define SSRJSON_STRING_TYPE_LATIN1 1 // UCS1 string (Latin-1), 1 byte per character, u8, [0, 0xFF]
-#define SSRJSON_STRING_TYPE_UCS2 2   // UCS2 string, 2 bytes per character, u16, [0, 0xFFFF]
-#define SSRJSON_STRING_TYPE_UCS4 4   // UCS4 string, 4 bytes per character, u32, [0, 0x10FFFF]
+#define STR_KIND_ASCII 0 // ASCII string, 1 byte per character, u8, [0, 0x7F]
+#define STR_KIND_UCS1 1  // UCS1 string (Latin-1), 1 byte per character, u8, [0, 0xFF]
+#define STR_KIND_UCS2 2  // UCS2 string, 2 bytes per character, u16, [0, 0xFFFF]
+#define STR_KIND_UCS4 4  // UCS4 string, 4 bytes per character, u32, [0, 0x10FFFF]
 
 /* Tool macros for calculating how long the buffer should be reserved to. */
 #define max_json_bytes_per_unicode (6) // per unicode can be JSON encoded to at most 6 bytes
@@ -423,7 +432,7 @@ __extension__ typedef unsigned __int128 u128;
 /*==============================================================================
  * KHash
  *============================================================================*/
-force_inline void *ssrjson_calloc(usize num, usize size) {
+finline void *ssrjson_calloc(usize num, usize size) {
     void *ret = SSRJSON_MALLOC(num * size);
     if (unlikely(!ret)) { return NULL; }
     memset(ret, 0, num * size);
@@ -446,7 +455,7 @@ force_inline void *ssrjson_calloc(usize num, usize size) {
 
 /** Multiplies two 64-bit unsigned integers (a * b),
     returns the 128-bit result as 'hi' and 'lo'. */
-force_inline void u128_mul(u64 a, u64 b, u64 *hi, u64 *lo) {
+finline void u128_mul(u64 a, u64 b, u64 *hi, u64 *lo) {
 #if SSRJSON_HAS_INT128
     u128 m = (u128)a * b;
     *hi = (u64)(m >> 64);
@@ -469,7 +478,7 @@ force_inline void u128_mul(u64 a, u64 b, u64 *hi, u64 *lo) {
 
 /** Multiplies two 64-bit unsigned integers and add a value (a * b + c),
     returns the 128-bit result as 'hi' and 'lo'. */
-force_inline void u128_mul_add(u64 a, u64 b, u64 c, u64 *hi, u64 *lo) {
+finline void u128_mul_add(u64 a, u64 b, u64 c, u64 *hi, u64 *lo) {
 #if SSRJSON_HAS_INT128
     u128 m = (u128)a * b + c;
     *hi = (u64)(m >> 64);
@@ -485,9 +494,9 @@ force_inline void u128_mul_add(u64 a, u64 b, u64 c, u64 *hi, u64 *lo) {
 }
 
 /* Return true on overflow; output otherwise. */
-force_inline bool size_add(usize a, usize b, usize *out) { return __builtin_add_overflow(a, b, out); }
+finline bool size_add(usize a, usize b, usize *out) { return __builtin_add_overflow(a, b, out); }
 
-force_inline bool size_mul_add_overflow(usize a, usize b, usize c, usize *out) {
+finline bool size_mul_add_overflow(usize a, usize b, usize c, usize *out) {
     if (b && a > SIZE_MAX / b) return true;
     return __builtin_add_overflow(a * b, c, out);
 }
@@ -538,7 +547,7 @@ extern const u64 Pow10SigTable[];
  @param hi    The highest 64 bits of pow(10, e).
  @param lo    The lower 64 bits after `hi`.
  */
-force_inline void pow10_table_get_sig(i32 exp10, u64 *hi, u64 *lo) {
+finline void pow10_table_get_sig(i32 exp10, u64 *hi, u64 *lo) {
     i32 idx = exp10 - (POW10_SIG_TABLE_MIN_EXP);
     *hi = Pow10SigTable[idx * 2];
     *lo = Pow10SigTable[idx * 2 + 1];
@@ -547,7 +556,7 @@ force_inline void pow10_table_get_sig(i32 exp10, u64 *hi, u64 *lo) {
 /**
  Get the exponent (base 2) for highest 64 bits significand in Pow10SigTable.
  */
-force_inline void pow10_table_get_exp(i32 exp10, i32 *exp2) {
+finline void pow10_table_get_exp(i32 exp10, i32 *exp2) {
     /* e2 = floor(log2(pow(10, e))) - 64 + 1 */
     /*    = floor(e * log2(10) - 63)         */
     *exp2 = (exp10 * 217706 - 4128768) >> 16;
@@ -607,30 +616,30 @@ static const u8 CHAR_TYPE_HEX = 1 << 7;
 extern const u8 DigiTypeTable[256];
 
 /** Match a character with specified type. */
-force_inline bool digi_is_type(u8 d, u8 type) { return (DigiTypeTable[d] & type) != 0; }
+finline bool digi_is_type(u8 d, u8 type) { return (DigiTypeTable[d] & type) != 0; }
 
 /** Match a sign: '+', '-' */
-force_inline bool _digi_is_sign(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_POS | DIGI_TYPE_NEG)); }
+finline bool _digi_is_sign(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_POS | DIGI_TYPE_NEG)); }
 
 /** Match a none zero digit: [1-9] */
-force_inline bool _digi_is_nonzero(u8 d) { return digi_is_type(d, (u8)DIGI_TYPE_NONZERO); }
+finline bool _digi_is_nonzero(u8 d) { return digi_is_type(d, (u8)DIGI_TYPE_NONZERO); }
 
 /** Match a digit: [0-9] */
-force_inline bool _digi_is_digit(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_ZERO | DIGI_TYPE_NONZERO)); }
+finline bool _digi_is_digit(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_ZERO | DIGI_TYPE_NONZERO)); }
 
 /** Match an exponent sign: 'e', 'E'. */
-force_inline bool _digi_is_exp(u8 d) { return digi_is_type(d, (u8)DIGI_TYPE_EXP); }
+finline bool _digi_is_exp(u8 d) { return digi_is_type(d, (u8)DIGI_TYPE_EXP); }
 
 /** Match a floating point indicator: '.', 'e', 'E'. */
-force_inline bool _digi_is_fp(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_DOT | DIGI_TYPE_EXP)); }
+finline bool _digi_is_fp(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_DOT | DIGI_TYPE_EXP)); }
 
 /** Match a digit or floating point indicator: [0-9], '.', 'e', 'E'. */
-force_inline bool _digi_is_digit_or_fp(u8 d) {
+finline bool _digi_is_digit_or_fp(u8 d) {
     return digi_is_type(d, (u8)(DIGI_TYPE_ZERO | DIGI_TYPE_NONZERO | DIGI_TYPE_DOT | DIGI_TYPE_EXP));
 }
 
 /** Returns the number of leading 0-bits in value (input should not be 0). */
-force_inline u32 u32_lz_bits(u32 v) {
+finline u32 u32_lz_bits(u32 v) {
     assert(v);
 #if GCC_HAS_CLZ
     return (u32)__builtin_clz(v);
@@ -656,7 +665,7 @@ force_inline u32 u32_lz_bits(u32 v) {
 }
 
 /** Returns the number of leading 0-bits in value (input should not be 0). */
-force_inline u32 u64_lz_bits(u64 v) {
+finline u32 u64_lz_bits(u64 v) {
     assert(v);
 #if GCC_HAS_CLZLL
     return (u32)__builtin_clzll(v);
@@ -689,7 +698,7 @@ force_inline u32 u64_lz_bits(u64 v) {
 }
 
 /** Returns the number of trailing 0-bits in value (input should not be 0). */
-force_inline u32 u32_tz_bits(u32 v) {
+finline u32 u32_tz_bits(u32 v) {
     assert(v);
 #if GCC_HAS_CTZ
     return (u32)__builtin_ctz(v);
@@ -710,7 +719,7 @@ force_inline u32 u32_tz_bits(u32 v) {
 }
 
 /** Returns the number of trailing 0-bits in value (input should not be 0). */
-force_inline u32 u64_tz_bits(u64 v) {
+finline u32 u64_tz_bits(u64 v) {
     // assert(v);
 #if GCC_HAS_CTZLL
     return (u32)__builtin_ctzll(v);
@@ -741,10 +750,10 @@ force_inline u32 u64_tz_bits(u64 v) {
  *============================================================================*/
 
 /** Returns whether the size is power of 2 (size should not be 0). */
-force_inline bool size_is_pow2(usize size) { return (size & (size - 1)) == 0; }
+finline bool size_is_pow2(usize size) { return (size & (size - 1)) == 0; }
 
 /** Align size upwards (may overflow). */
-force_inline usize size_align_up(usize size, usize align) {
+finline usize size_align_up(usize size, usize align) {
     if (size_is_pow2(align)) {
         return (size + (align - 1)) & ~(align - 1);
     } else {
@@ -755,8 +764,7 @@ force_inline usize size_align_up(usize size, usize align) {
 /*
  * Split tail length into multi parts.
  */
-force_inline void split_tail_len_two_parts(usize tail_len, usize check_count, usize *restrict part1,
-                                           usize *restrict part2) {
+finline void split_tail_len_two_parts(usize tail_len, usize check_count, usize *restrict part1, usize *restrict part2) {
     assert(tail_len > 0 && tail_len < check_count);
     assert(check_count / 2 * 2 == check_count);
     const usize check_half = check_count / 2;
@@ -771,11 +779,11 @@ force_inline void split_tail_len_two_parts(usize tail_len, usize check_count, us
 }
 
 /* Get tail length at specific part.*/
-force_inline usize get_tail_len_parts_by_index(usize tail_len, usize batch_count, usize parts, usize index) {
+finline usize get_tail_len_parts_by_index(usize tail_len, usize batch_count, usize parts, usize index) {
     usize small_batch = batch_count / parts;
     assert(batch_count == small_batch * parts);
-    usize ret = ssrjson_min(tail_len, (index + 1) * small_batch);
-    ret = ssrjson_max(ret, index * small_batch);
+    usize ret = min_of(tail_len, (index + 1) * small_batch);
+    ret = max_of(ret, index * small_batch);
     ret -= index * small_batch;
     return ret;
 }
@@ -791,8 +799,8 @@ typedef struct {
 /*==============================================================================
  * Global Vars
  *============================================================================*/
-extern int _WriteUTF8CacheValue;
-extern int _NonstrictArgparse;
-extern int _InvalidArgChecked;
+extern int WriteUtf8Cache;
+extern int NonstrictArgparse;
+extern int InvalidArgWarned;
 
 #endif // SSRJSON_H

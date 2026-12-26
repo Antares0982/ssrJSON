@@ -22,7 +22,7 @@
 
 #include "ssrjson.h"
 
-force_inline bool initialize_cpython(void) {
+finline bool initialize_cpython(void) {
     PyObject *sys_module = NULL, *path = NULL, *add_path = NULL;
     //
     Py_Initialize();
@@ -51,7 +51,7 @@ fail:;
 #else
 #    include <dlfcn.h>
 
-force_inline PyObject *_make_dlopen_flag_arg(void) {
+finline PyObject *_make_dlopen_flag_arg(void) {
     PyObject *args = NULL;
     PyObject *flag = NULL;
     args = PyTuple_New(1);
@@ -65,7 +65,7 @@ force_inline PyObject *_make_dlopen_flag_arg(void) {
     return args;
 }
 
-force_inline bool set_dlopen_flags(void) {
+finline bool set_dlopen_flags(void) {
     PyObject *setdlopenflags = NULL;
     PyObject *args = NULL;
     PyObject *ret = NULL;
@@ -88,7 +88,7 @@ fail:;
 #endif
 
 // returns a new reference
-force_inline PyObject *import_ssrjson(void) {
+finline PyObject *import_ssrjson(void) {
 #ifdef _WIN32
 #else
     if (!set_dlopen_flags()) return NULL;

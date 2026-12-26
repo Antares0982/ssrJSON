@@ -41,10 +41,10 @@
 /*==============================================================================
  * Thread local key definition
  *============================================================================*/
-TLS_KEY_TYPE _DecoderBufferLinkedList_Key;
+TLS_KEY_TYPE DecBufTlsKey;
 #if !SSRJSON_GIL_ENABLED
-TLS_KEY_TYPE _EncoderContainerBuffer_Key;
-TLS_KEY_TYPE _DecoderKeyCache_Key;
+TLS_KEY_TYPE EncStackTlsKey;
+TLS_KEY_TYPE DecKeyCacheTlsKey;
 #endif
 
 /*==============================================================================
@@ -58,10 +58,10 @@ static void TLS_CALLBACK _tls_decode_buffer_destructor(void *ptr) {
         DecoderTLSData *tls_data_ptr = (DecoderTLSData *)ptr;
         if (tls_data_ptr->cur_buffer) {
             if (tls_data_ptr->cur_buffer->next) {
-                ssrjson_aligned_free(tls_data_ptr->cur_buffer->next);
+                aligned_free(tls_data_ptr->cur_buffer->next);
                 tls_data_ptr->cur_buffer->next = NULL;
             }
-            ssrjson_aligned_free(tls_data_ptr->cur_buffer);
+            aligned_free(tls_data_ptr->cur_buffer);
             tls_data_ptr->cur_buffer = NULL;
         }
 #endif
@@ -87,20 +87,20 @@ static void TLS_CALLBACK _tls_decode_key_cache_destructor(void *ptr) {
  *============================================================================*/
 bool _ssrjson_library_tls_init(void) {
     bool success = true;
-    DO_TLS_INIT(_DecoderBufferLinkedList_Key, _tls_decode_buffer_destructor);
+    DO_TLS_INIT(DecBufTlsKey, _tls_decode_buffer_destructor);
 #if !SSRJSON_GIL_ENABLED
-    DO_TLS_INIT(_EncoderContainerBuffer_Key, _tls_simple_destructor);
-    DO_TLS_INIT(_DecoderKeyCache_Key, _tls_decode_key_cache_destructor);
+    DO_TLS_INIT(EncStackTlsKey, _tls_simple_destructor);
+    DO_TLS_INIT(DecKeyCacheTlsKey, _tls_decode_key_cache_destructor);
 #endif
     return success;
 }
 
 bool _ssrjson_library_tls_free(void) {
     bool success = true;
-    DO_TLS_FREE(_DecoderBufferLinkedList_Key);
+    DO_TLS_FREE(DecBufTlsKey);
 #if !SSRJSON_GIL_ENABLED
-    DO_TLS_FREE(_EncoderContainerBuffer_Key);
-    DO_TLS_FREE(_DecoderKeyCache_Key);
+    DO_TLS_FREE(EncStackTlsKey);
+    DO_TLS_FREE(DecKeyCacheTlsKey);
 #endif
     return success;
 }

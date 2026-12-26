@@ -28,13 +28,12 @@
 
 #include "compile_context/rw_in.inl.h"
 
-force_inline void ssrjson_concat4(long_cvt, src_t, dst_t, scalar)(dst_t *dst, const src_t *src, usize len) {
+finline void cat4(long_cvt, src_t, dst_t, scalar)(dst_t *dst, const src_t *src, usize len) {
     for (usize i = 0; i < len; ++i) dst[i] = (dst_t)src[i];
 }
 
 #if COMPILE_READ_UCS_LEVEL < COMPILE_WRITE_UCS_LEVEL
-force_inline void ssrjson_concat4(long_back_cvt, src_t, dst_t, scalar)(dst_t *dst_end, const src_t *src_end,
-                                                                       usize len) {
+finline void cat4(long_back_cvt, src_t, dst_t, scalar)(dst_t *dst_end, const src_t *src_end, usize len) {
     while (len--) {
         src_t ch;
         memcpy(&ch, --src_end, sizeof(ch));

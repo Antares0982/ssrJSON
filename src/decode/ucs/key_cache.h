@@ -28,17 +28,17 @@
 //
 #include "compile_context/s_in.inl.h"
 
-force_inline void get_cache_key_hash_and_size_ucs1(const void **hash_string_ptr_addr, usize *hash_string_u8size_addr,
-                                                   const u8 *src, usize count, usize tpsize, bool need_size_cvt,
-                                                   void *temp_buffer) {
+finline void get_cache_key_hash_and_size_ucs1(const void **hash_string_ptr_addr, usize *hash_string_u8size_addr,
+                                              const u8 *src, usize count, usize tpsize, bool need_size_cvt,
+                                              void *temp_buffer) {
     // inplace case
     *hash_string_ptr_addr = src;
     *hash_string_u8size_addr = count * 1;
 }
 
-force_inline void get_cache_key_hash_and_size_ucs2(const void **hash_string_ptr_addr, usize *hash_string_u8size_addr,
-                                                   const u16 *src, usize count, usize tpsize, bool need_size_cvt,
-                                                   void *temp_buffer) {
+finline void get_cache_key_hash_and_size_ucs2(const void **hash_string_ptr_addr, usize *hash_string_u8size_addr,
+                                              const u16 *src, usize count, usize tpsize, bool need_size_cvt,
+                                              void *temp_buffer) {
     // complicated case when ucs level > 1
     if (need_size_cvt) {
 #if SSRJSON_SCALAR
@@ -73,9 +73,9 @@ force_inline void get_cache_key_hash_and_size_ucs2(const void **hash_string_ptr_
     }
 }
 
-force_inline void get_cache_key_hash_and_size_ucs4(const void **hash_string_ptr_addr, usize *hash_string_u8size_addr,
-                                                   const u32 *src, usize count, usize tpsize, bool need_size_cvt,
-                                                   void *temp_buffer) {
+finline void get_cache_key_hash_and_size_ucs4(const void **hash_string_ptr_addr, usize *hash_string_u8size_addr,
+                                              const u32 *src, usize count, usize tpsize, bool need_size_cvt,
+                                              void *temp_buffer) {
     // complicated case when ucs level > 1
     if (need_size_cvt) {
 #if SSRJSON_SCALAR

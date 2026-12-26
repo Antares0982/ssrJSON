@@ -35,18 +35,18 @@
 
 #include "compile_context/sr_in.inl.h"
 
-force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
-                                               bool *need_dealloc);
+finline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
+                                          bool *need_dealloc);
 
 #define TYPED_SKIP_STR make_ucs_name(typed_skip_str)
 
 /* Validate a string without building it, as decode_str would; cur at the opening quote. */
-force_inline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
+finline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
     const src_t *p = *cur_addr + 1;
     while (true) {
 #if !SSRJSON_SCALAR
         // str data has no padding after its terminator
-        while (end - p >= ssrjson_cast(ssize, READ_BATCH_COUNT)) {
+        while (end - p >= cast(ssize, READ_BATCH_COUNT)) {
             anymask_t mask = get_escape_anymask(*(const vec_u *)p);
             if (!testz_escape_mask(mask)) {
                 p += escape_anymask_to_done_count(mask);
@@ -55,20 +55,20 @@ force_inline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
             p += READ_BATCH_COUNT;
         }
 #endif
-        while (*p != _Quote && *p != _Slash && *p >= _ControlMax) p++;
+        while (*p != CH_QUOTE && *p != CH_SLASH && *p >= CH_CTRL_MAX) p++;
     stopped:;
         src_t c = *p;
-        if (likely(c == _Quote)) {
+        if (likely(c == CH_QUOTE)) {
             *cur_addr = p + 1;
             return true;
         }
-        if (likely(c == _Slash)) {
+        if (likely(c == CH_SLASH)) {
             EscapeInfo escape = do_decode_escape(p, end);
-            if (unlikely(escape.escape_val == _DECODE_UNICODE_ERR)) break;
+            if (unlikely(escape.escape_val == DEC_UNICODE_ERR)) break;
             p += escape.escape_size;
             continue;
         }
-        PyErr_SetString(JSONDecodeError, p >= end ? "Unexpected end of string" : "Invalid control character in string");
+        PyErr_SetString(JsonDecodeError, p >= end ? "Unexpected end of string" : "Invalid control character in string");
         break;
     }
     *cur_addr = p;
@@ -78,18 +78,17 @@ force_inline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
 #define TYPED_IMPL make_ucs_name(loads_typed)
 #define TD_RESERVE_BUFFER(_len, _head_addr, _dealloc_addr) \
     check_and_reserve_str_buffer(decoder_context, (_len), (_head_addr), (_dealloc_addr))
-#define TD_FREE_BUFFER(_head, _dealloc)                                     \
-    do {                                                                    \
-        if (_dealloc) SSRJSON_FREE((void *)((u8 *)(_head) - _TailPadding)); \
+#define TD_FREE_BUFFER(_head, _dealloc)                                 \
+    do {                                                                \
+        if (_dealloc) SSRJSON_FREE((void *)((u8 *)(_head) - TAIL_PAD)); \
     } while (0)
 #define TD_FN(_f) _f
 #define TD_IS_SPACE(_ptr) (*(_ptr) <= U8MAX && char_is_space(*(_ptr)))
-#define TD_READ_KEY() (cur++, decode_str(&cur, end, string_buffer_head, true DECODER_TLS_KEYCACHE_ADDITIONAL_ARG))
+#define TD_READ_KEY() (cur++, decode_str(&cur, end, string_buffer_head, true kc_arg))
 #if COMPILE_UCS_LEVEL == 0
-#    define TD_READ_STR() \
-        (cur++, decode_str_ascii_not_key(&cur, end, string_buffer_head DECODER_TLS_KEYCACHE_ADDITIONAL_ARG))
+#    define TD_READ_STR() (cur++, decode_str_ascii_not_key(&cur, end, string_buffer_head kc_arg))
 #else
-#    define TD_READ_STR() (cur++, decode_str(&cur, end, string_buffer_head, false DECODER_TLS_KEYCACHE_ADDITIONAL_ARG))
+#    define TD_READ_STR() (cur++, decode_str(&cur, end, string_buffer_head, false kc_arg))
 #endif
 #define TD_SKIP_STR() TYPED_SKIP_STR(&cur, end)
 

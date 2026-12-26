@@ -37,15 +37,15 @@
 #include "compile_context/sr_in.inl.h"
 #include "simd/mask_table.h"
 
-force_inline usize escape_mask_to_done_count_track_max(vec_a mask, vec_a *max_vec, vec_a src_vec) {
+finline usize escape_mask_to_done_count_track_max(vec_a mask, vec_a *max_vec, vec_a src_vec) {
     usize ret = escape_mask_to_done_count(mask);
     vec_a part = low_mask(src_vec, ret);
     *max_vec = unsigned_max(part, *max_vec);
     return ret;
 }
 
-force_inline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4,
-                                                               vec_a *max_vec, vec4_a src_vecs) {
+finline usize joined4_escape_mask_to_done_count_track_max(vec_a mask1, vec_a mask2, vec_a mask3, vec_a mask4,
+                                                          vec_a *max_vec, vec4_a src_vecs) {
     const usize bitsize = 16;
     usize cnt;
     u16 bitmask1, bitmask2, bitmask3, bitmask4;

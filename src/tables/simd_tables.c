@@ -23,7 +23,7 @@
 #include "encode/ndarray/common.h"
 #include "simd/mask_table.h"
 
-ssrjson_align(64) const u8 _TailmaskTable_8[65][64] = {
+ssr_align(64) const u8 TailMaskTableU8[65][64] = {
         {(u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1,
          (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1,
          (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1, (u8)-1,
@@ -352,7 +352,7 @@ ssrjson_align(64) const u8 _TailmaskTable_8[65][64] = {
 };
 
 
-ssrjson_align(64) const u8 _HeadmaskTable_8[65][64] = {
+ssr_align(64) const u8 HeadMaskTableU8[65][64] = {
         {(u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0,
          (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0,
          (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0, (u8)0,
@@ -681,7 +681,7 @@ ssrjson_align(64) const u8 _HeadmaskTable_8[65][64] = {
 };
 
 
-ssrjson_align(64) const u8 _RShiftMaskTable[17][16] = {
+ssr_align(64) const u8 RShiftMaskTable[17][16] = {
         {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
         {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0x80},
         {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0x80, 0x80},
@@ -702,7 +702,7 @@ ssrjson_align(64) const u8 _RShiftMaskTable[17][16] = {
 };
 
 
-ssrjson_align(16) const u8 _AVX2TrailingCvtRShiftMaskTable32to8[5][16] = {
+ssr_align(16) const u8 Avx2CvtRShiftMaskU32ToU8[5][16] = {
         {0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80},
         {4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80},
         {8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80},
@@ -710,7 +710,7 @@ ssrjson_align(16) const u8 _AVX2TrailingCvtRShiftMaskTable32to8[5][16] = {
         {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80},
 };
 
-ssrjson_align(16) const u64 _LenToMaskZTable[64] = {
+ssr_align(16) const u64 LenToMaskZTable[64] = {
         (1ULL << 0) - 1,  (1ULL << 1) - 1,  (1ULL << 2) - 1,  (1ULL << 3) - 1,  (1ULL << 4) - 1,  (1ULL << 5) - 1,
         (1ULL << 6) - 1,  (1ULL << 7) - 1,  (1ULL << 8) - 1,  (1ULL << 9) - 1,  (1ULL << 10) - 1, (1ULL << 11) - 1,
         (1ULL << 12) - 1, (1ULL << 13) - 1, (1ULL << 14) - 1, (1ULL << 15) - 1, (1ULL << 16) - 1, (1ULL << 17) - 1,
@@ -724,64 +724,64 @@ ssrjson_align(16) const u64 _LenToMaskZTable[64] = {
         (1ULL << 60) - 1, (1ULL << 61) - 1, (1ULL << 62) - 1, (1ULL << 63) - 1,
 };
 
-ssrjson_align(16) const u8 _CheckerMasks_u8_128[3][16] = {
-        {REPEAT_16(_Quote)},
-        {REPEAT_16(_Slash)},
-        {REPEAT_16(_ControlMax)},
+ssr_align(16) const u8 CheckerMasksU8x128[3][16] = {
+        {REPEAT_16(CH_QUOTE)},
+        {REPEAT_16(CH_SLASH)},
+        {REPEAT_16(CH_CTRL_MAX)},
 };
 
-ssrjson_align(16) const u16 _CheckerMasks_u16_128[3][8] = {
-        {REPEAT_8(_Quote)},
-        {REPEAT_8(_Slash)},
-        {REPEAT_8(_ControlMax)},
+ssr_align(16) const u16 CheckerMasksU16x128[3][8] = {
+        {REPEAT_8(CH_QUOTE)},
+        {REPEAT_8(CH_SLASH)},
+        {REPEAT_8(CH_CTRL_MAX)},
 };
 
-ssrjson_align(16) const u32 _CheckerMasks_u32_128[3][4] = {
-        {REPEAT_4(_Quote)},
-        {REPEAT_4(_Slash)},
-        {REPEAT_4(_ControlMax)},
+ssr_align(16) const u32 CheckerMasksU32x128[3][4] = {
+        {REPEAT_4(CH_QUOTE)},
+        {REPEAT_4(CH_SLASH)},
+        {REPEAT_4(CH_CTRL_MAX)},
 };
 
 
-ssrjson_align(32) const u8 _CheckerMasks_u8_256[3][32] = {
-        {REPEAT_32(_Quote)},
-        {REPEAT_32(_Slash)},
-        {REPEAT_32(_ControlMax)},
+ssr_align(32) const u8 CheckerMasksU8x256[3][32] = {
+        {REPEAT_32(CH_QUOTE)},
+        {REPEAT_32(CH_SLASH)},
+        {REPEAT_32(CH_CTRL_MAX)},
 };
 
-ssrjson_align(32) const u16 _CheckerMasks_u16_256[3][16] = {
-        {REPEAT_16(_Quote)},
-        {REPEAT_16(_Slash)},
-        {REPEAT_16(_ControlMax)},
+ssr_align(32) const u16 CheckerMasksU16x256[3][16] = {
+        {REPEAT_16(CH_QUOTE)},
+        {REPEAT_16(CH_SLASH)},
+        {REPEAT_16(CH_CTRL_MAX)},
 };
 
-ssrjson_align(32) const u32 _CheckerMasks_u32_256[3][8] = {
-        {REPEAT_8(_Quote)},
-        {REPEAT_8(_Slash)},
-        {REPEAT_8(_ControlMax)},
+ssr_align(32) const u32 CheckerMasksU32x256[3][8] = {
+        {REPEAT_8(CH_QUOTE)},
+        {REPEAT_8(CH_SLASH)},
+        {REPEAT_8(CH_CTRL_MAX)},
 };
 
-ssrjson_align(64) const u8 _CheckerMasks_u8_512[3][64] = {
-        {REPEAT_64(_Quote)},
-        {REPEAT_64(_Slash)},
-        {REPEAT_64(_ControlMax)},
+ssr_align(64) const u8 CheckerMasksU8x512[3][64] = {
+        {REPEAT_64(CH_QUOTE)},
+        {REPEAT_64(CH_SLASH)},
+        {REPEAT_64(CH_CTRL_MAX)},
 };
 
-ssrjson_align(64) const u16 _CheckerMasks_u16_512[3][32] = {
-        {REPEAT_32(_Quote)},
-        {REPEAT_32(_Slash)},
-        {REPEAT_32(_ControlMax)},
+ssr_align(64) const u16 CheckerMasksU16x512[3][32] = {
+        {REPEAT_32(CH_QUOTE)},
+        {REPEAT_32(CH_SLASH)},
+        {REPEAT_32(CH_CTRL_MAX)},
 };
 
-ssrjson_align(64) const u32 _CheckerMasks_u32_512[3][16] = {
-        {REPEAT_16(_Quote)},
-        {REPEAT_16(_Slash)},
-        {REPEAT_16(_ControlMax)},
+ssr_align(64) const u32 CheckerMasksU32x512[3][16] = {
+        {REPEAT_16(CH_QUOTE)},
+        {REPEAT_16(CH_SLASH)},
+        {REPEAT_16(CH_CTRL_MAX)},
 };
 
 // Indexed by NDATypes: {NDA_f64, NDA_f32, NDA_f16, NDA_i64, NDA_i32, NDA_i16,
 //                       NDA_i8, NDA_u64, NDA_u32, NDA_u16, NDA_u8, NDA_bool, NDA_err}
-const usize _NdaElemWriteSizeTable[] = {
+const usize NdaElemSizeTable[] = {
         ssrjson_dtoa_output_maxlen, // NDA_f64
         ssrjson_ftoa_output_maxlen, // NDA_f32
         ssrjson_ftoa_output_maxlen, // NDA_f16

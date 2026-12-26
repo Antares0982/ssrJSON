@@ -185,7 +185,7 @@ Frequently used macros should be concise and lowercase:
 | CPython casts | `py_obj(x)`, `py_ascii(x)`, `py_compact(x)`, `py_uni(x)`, `py_bytes(x)` | Cast to `PyObject *`, `PyASCIIObject *`, `PyCompactUnicodeObject *`, `PyUnicodeObject *`, `PyBytesObject *` |
 | CPython str data | `py_ascii_data(x)`, `py_ucs1_data(x)`, `py_ucs2_data(x)`, `py_ucs4_data(x)` | Pointer to inline compact character buffer |
 | Writer view | `dst_u8(w)`, `dst_u16(w)`, `dst_u32(w)` | Typed lvalue view of `enc_writer_t` |
-| Attributes & hints | `finline`, `fnoinline`, `simd_noinline`, `noinline`, `ssr_export` | `static always_inline`, `static noinline`, SIMD TU `static noinline`, non-static `noinline`, symbol export |
+| Attributes & hints | `finline`, `fnoinline`, `simd_noinline`, `noinline`, `ssr_export`, `ssr_align(x)` | `static always_inline`, `static noinline`, SIMD TU `static noinline`, non-static `noinline`, symbol export, alignment |
 | Compile-time annotations | `ct_arg`, `ct_if(x)`, `nofail` | Compile-time constant param / branch / non-failing writer |
 | Branch & control | `likely(x)`, `unlikely(x)`, `assume(x)`, `unreachable()`, `ret_if(x)`, `ret_oom(x)` | Branch hints, assumptions, early-return guards |
 | Token pasting | `cat2..5(...)`, `paste2..4(...)` | Underscore-joined vs direct token concatenation |

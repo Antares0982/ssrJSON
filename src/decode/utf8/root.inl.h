@@ -46,11 +46,9 @@
         do { _u8ptr++; } while (char_is_space(*_u8ptr)); \
     } while (0)
 
-internal_simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer,
-                                                     const u8 *src_end DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF);
+simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param);
 
-internal_simd_noinline PyObject *READ_ROOT_IMPL(DecoderBuffers *decoder_context, const u8 *dat,
-                                                usize len DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
+simd_noinline PyObject *READ_ROOT_IMPL(DecoderBuffers *decoder_context, const u8 *dat, usize len kc_param) {
     // container stack info
     DecodeCtnWithSize *ctn = NULL;
     DecodeCtnWithSize *ctn_start = NULL;
@@ -115,7 +113,7 @@ arr_val_begin:
         goto fail_number;
     }
     if (*cur == '"') {
-        PyObject *str_obj = loads_bytes_not_key(&cur, string_buffer_head, end DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        PyObject *str_obj = loads_bytes_not_key(&cur, string_buffer_head, end kc_arg);
         if (likely(str_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, str_obj))) {
             incr_decode_ctn_size(ctn);
@@ -235,7 +233,7 @@ obj_key_begin:
 #endif
 
     if (likely(*cur == '"')) {
-        PyObject *str_obj = loads_bytes(&cur, string_buffer_head, end, true DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        PyObject *str_obj = loads_bytes(&cur, string_buffer_head, end, true kc_arg);
         if (likely(str_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, str_obj))) {
             goto obj_key_end;
@@ -277,7 +275,7 @@ obj_key_end:
 
 obj_val_begin:
     if (*cur == '"') {
-        PyObject *str_obj = loads_bytes_not_key(&cur, string_buffer_head, end DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        PyObject *str_obj = loads_bytes_not_key(&cur, string_buffer_head, end kc_arg);
         if (likely(str_obj &&
                    _decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, str_obj))) {
             incr_decode_ctn_size(ctn);
@@ -428,8 +426,8 @@ success:;
 
 #define return_err(_pos, _type, _msg)                                                             \
     do {                                                                                          \
-        if (_type == JSONDecodeError) {                                                           \
-            PyErr_Format(JSONDecodeError, "%s, at position %zu", _msg, ((u8 *)_pos) - (u8 *)dat); \
+        if (_type == JsonDecodeError) {                                                           \
+            PyErr_Format(JsonDecodeError, "%s, at position %zu", _msg, ((u8 *)_pos) - (u8 *)dat); \
         } else {                                                                                  \
             PyErr_SetString(_type, _msg);                                                         \
         }                                                                                         \
@@ -437,33 +435,33 @@ success:;
     } while (0)
 
 fail_string:
-    return_err(cur, JSONDecodeError, "invalid string");
+    return_err(cur, JsonDecodeError, "invalid string");
 fail_number:
-    return_err(cur, JSONDecodeError, "invalid number");
+    return_err(cur, JsonDecodeError, "invalid number");
 fail_alloc:
     return_err(cur, PyExc_MemoryError, "memory allocation failed");
 fail_trailing_comma:
-    return_err(cur, JSONDecodeError, "trailing comma is not allowed");
+    return_err(cur, JsonDecodeError, "trailing comma is not allowed");
 fail_literal_true:
-    return_err(cur, JSONDecodeError, "invalid literal, expected a valid literal such as 'true'");
+    return_err(cur, JsonDecodeError, "invalid literal, expected a valid literal such as 'true'");
 fail_literal_false:
-    return_err(cur, JSONDecodeError, "invalid literal, expected a valid literal such as 'false'");
+    return_err(cur, JsonDecodeError, "invalid literal, expected a valid literal such as 'false'");
 fail_literal_null:
-    return_err(cur, JSONDecodeError, "invalid literal, expected a valid literal such as 'null'");
+    return_err(cur, JsonDecodeError, "invalid literal, expected a valid literal such as 'null'");
 fail_character_val:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a valid JSON value");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a valid JSON value");
 fail_character_arr_end:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a comma or a closing bracket");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a comma or a closing bracket");
 fail_character_obj_key:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a string for object key");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a string for object key");
 fail_character_obj_sep:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a colon after object key");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a colon after object key");
 fail_character_obj_end:
-    return_err(cur, JSONDecodeError, "unexpected character, expected a comma or a closing brace");
+    return_err(cur, JsonDecodeError, "unexpected character, expected a comma or a closing brace");
 fail_garbage:
-    return_err(cur, JSONDecodeError, "unexpected content after document");
+    return_err(cur, JsonDecodeError, "unexpected content after document");
 fail_ctn_grow:
-    return_err(cur, JSONDecodeError, "max recursion exceeded");
+    return_err(cur, JsonDecodeError, "max recursion exceeded");
 
 failed_cleanup:
     for (decode_obj_stack_ptr_t obj_ptr = decode_obj_stack; obj_ptr < decode_obj_writer; obj_ptr++) {

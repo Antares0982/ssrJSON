@@ -44,10 +44,10 @@
  * Only consider vector in ASCII range,
  * because most of 2-bytes UTF-8 code points cannot be presented by UCS1.
  */
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_trailing_128(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *bytes_write_ucs1_trailing_128(u8 *writer, const u8 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     // constants
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -59,7 +59,7 @@ force_inline ssrjson_nofail u8 *bytes_write_ucs1_trailing_128(u8 *writer, const 
 restart:;
     vec_a x, m;
     int shift;
-    shift = ssrjson_cast(int, READ_BATCH_COUNT - len);
+    shift = cast(int, READ_BATCH_COUNT - len);
     x = runtime_byte_rshift_128(vec, shift);
     m = runtime_byte_rshift_128(m0, shift);
     *(vec_u *)writer = x;
@@ -82,7 +82,7 @@ restart:;
 #define __readbefore_bytes_write_ucs1_raw_utf8_trailing_128 (16)
 #define __excess_bytes_write_ucs1_raw_utf8_trailing_128 (16 - max_utf8_bytes_per_ucs1)
 
-force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_trailing_128(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *bytes_write_ucs1_raw_utf8_trailing_128(u8 *writer, const u8 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     // constants
     const u8 *src_end = src + len;
@@ -92,7 +92,7 @@ force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_trailing_128(u8 *write
 restart:;
     vec_a x, m;
     int shift;
-    shift = ssrjson_cast(int, READ_BATCH_COUNT - len);
+    shift = cast(int, READ_BATCH_COUNT - len);
     x = runtime_byte_rshift_128(vec, shift);
     m = runtime_byte_rshift_128(m0, shift);
     *(vec_u *)writer = x;

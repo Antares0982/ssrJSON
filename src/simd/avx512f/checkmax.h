@@ -31,7 +31,7 @@
 //
 #include "common.h"
 
-force_inline bool checkmax_u32_512(vec_u32_512_a z, u32 lower_bound_minus_1) {
+finline bool checkmax_u32_512(vec_u32_512_a z, u32 lower_bound_minus_1) {
     const vec_u32_512_a t = broadcast_u32_512(lower_bound_minus_1);
     return 0 == unsigned_cmpgt_bitmask_u32_512(z, t);
 }

@@ -34,7 +34,7 @@
 #define _CompileVectorBits 128
 #include "compile_context/sr_in.inl.h"
 
-force_inline void fast_skip_spaces(const src_t **cur_addr, const src_t *end) {
+finline void fast_skip_spaces(const src_t **cur_addr, const src_t *end) {
     const vec_a template = broadcast(' ');
     const src_t *cur = *cur_addr;
     assert(*cur == ' ');
@@ -51,10 +51,10 @@ loop:;
             cur += done_count;
         }
     } else {
-        static const src_t _t[2] = {' ', ' '};
+        static const src_t two_spaces[2] = {' ', ' '};
         while (true)
             repeat_call_16({
-                if (cmpeq_2chars(cur, _t, end)) cur += 2;
+                if (cmpeq_2chars(cur, two_spaces, end)) cur += 2;
                 else
                     break;
             }) if (*cur == ' ') cur++;

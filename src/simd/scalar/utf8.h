@@ -26,55 +26,52 @@
 
 #define __excess_bytes_write_ucs1_trailing_scalar 8
 
-force_inline u8 *bytes_write_ucs1_key(u8 *writer, const u8 *src, usize len, ssrjson_compiletime bool is_compact) {
+finline u8 *bytes_write_ucs1_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
     return encode_bytes_ucs1_scalar(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs1_str(u8 *writer, const u8 *src, usize len, ssrjson_compiletime bool is_compact) {
+finline u8 *bytes_write_ucs1_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
     return encode_bytes_ucs1_scalar(writer, src, len);
 }
 
 #define __excess_bytes_write_ucs1_raw_utf8_trailing_scalar 8
 
-force_inline u8 *bytes_write_ucs1_raw_utf8_wrapped(u8 *writer, const u8 *src, usize len,
-                                                   ssrjson_compiletime bool is_key,
-                                                   ssrjson_compiletime bool is_compact) {
+finline u8 *bytes_write_ucs1_raw_utf8_wrapped(u8 *writer, const u8 *src, usize len, ct_arg bool is_key,
+                                              ct_arg bool is_compact) {
     return encode_bytes_ucs1_raw_utf8_scalar(writer, src, len);
 }
 
 #define __excess_bytes_write_ucs2_trailing_scalar 8
 
-force_inline u8 *bytes_write_ucs2_key(u8 *writer, const u16 *src, usize len, ssrjson_compiletime bool is_compact) {
+finline u8 *bytes_write_ucs2_key(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
     return encode_bytes_ucs2_scalar(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs2_str(u8 *writer, const u16 *src, usize len, ssrjson_compiletime bool is_compact) {
+finline u8 *bytes_write_ucs2_str(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
     return encode_bytes_ucs2_scalar(writer, src, len);
 }
 
 #define __excess_bytes_write_ucs2_raw_utf8_trailing_scalar 8
 
-force_inline u8 *bytes_write_ucs2_raw_utf8_wrapped(u8 *writer, const u16 *src, usize len,
-                                                   ssrjson_compiletime bool is_key,
-                                                   ssrjson_compiletime bool is_compact) {
+finline u8 *bytes_write_ucs2_raw_utf8_wrapped(u8 *writer, const u16 *src, usize len, ct_arg bool is_key,
+                                              ct_arg bool is_compact) {
     return encode_bytes_ucs2_raw_utf8_scalar(writer, src, len);
 }
 
 #define __excess_bytes_write_ucs4_trailing_scalar 8
 
-force_inline u8 *bytes_write_ucs4_key(u8 *writer, const u32 *src, usize len, ssrjson_compiletime bool is_compact) {
+finline u8 *bytes_write_ucs4_key(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
     return encode_bytes_ucs4_scalar(writer, src, len);
 }
 
-force_inline u8 *bytes_write_ucs4_str(u8 *writer, const u32 *src, usize len, ssrjson_compiletime bool is_compact) {
+finline u8 *bytes_write_ucs4_str(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
     return encode_bytes_ucs4_scalar(writer, src, len);
 }
 
 #define __excess_bytes_write_ucs4_raw_utf8_trailing_scalar 8
 
-force_inline u8 *bytes_write_ucs4_raw_utf8_wrapped(u8 *writer, const u32 *src, usize len,
-                                                   ssrjson_compiletime bool is_key,
-                                                   ssrjson_compiletime bool is_compact) {
+finline u8 *bytes_write_ucs4_raw_utf8_wrapped(u8 *writer, const u32 *src, usize len, ct_arg bool is_key,
+                                              ct_arg bool is_compact) {
     return encode_bytes_ucs4_raw_utf8_scalar(writer, src, len);
 }
 

@@ -36,7 +36,7 @@
  *============================================================================*/
 
 // bool expands to _Bool in C, so pre-define the fn name to keep "bool" literal in it.
-#define _ndarray_traverse_fn ssrjson_concat2(_ndarray_traverse_bool, __INDENT_NAME)
+#define _ndarray_traverse_fn cat2(_ndarray_traverse_bool, __INDENT_NAME)
 #define NDARRAY_SUFFIX bool
 #define NDARRAY_ELEM_T u8
 #define NDARRAY_WRITE_ELEM _write_unicode_bool_numpy_u8
@@ -99,8 +99,8 @@
 
 #include "reserve_cnt.inl.h"
 
-force_inline bool get_ndarray_reserve_cnt(const PyArrayInterface *array, ssize base_nested_depth, NDATypes ndatype,
-                                          bool is_in_obj, usize *out) {
+finline bool get_ndarray_reserve_cnt(const PyArrayInterface *array, ssize base_nested_depth, NDATypes ndatype,
+                                     bool is_in_obj, usize *out) {
     int nd = array->nd;
     ssize *shape = array->shape;
     usize ret = 0;
@@ -120,8 +120,8 @@ force_inline bool get_ndarray_reserve_cnt(const PyArrayInterface *array, ssize b
     return true;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_traverse_dispatch(u8 *writer, const PyArrayInterface *array,
-                                                          ssize base_nested_depth, NDATypes ndatype) {
+finline nofail u8 *ndarray_traverse_dispatch(u8 *writer, const PyArrayInterface *array, ssize base_nested_depth,
+                                             NDATypes ndatype) {
     switch (ndatype) {
         case NDA_f64:
             return make_i_name(_ndarray_traverse_f64)(writer, array, base_nested_depth);
@@ -148,7 +148,7 @@ force_inline ssrjson_nofail u8 *ndarray_traverse_dispatch(u8 *writer, const PyAr
         case NDA_bool:
             return make_i_name(_ndarray_traverse_bool)(writer, array, base_nested_depth);
         default:
-            ssrjson_unreachable();
+            unreachable();
             return writer;
     }
 }
@@ -160,13 +160,13 @@ force_inline ssrjson_nofail u8 *ndarray_traverse_dispatch(u8 *writer, const PyAr
  * Returns updated writer on success, NULL on error (PyErr set).
  *============================================================================*/
 
-static force_noinline u8 *u8_buffer_append_ndarray(u8 *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
-                                                   PyObject *obj, bool is_in_obj) {
+fnoinline u8 *u8_buffer_append_ndarray(u8 *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, PyObject *obj,
+                                       bool is_in_obj) {
     PyObject *capsule_obj = get_ndarray_array_struct(obj);
     if (unlikely(!capsule_obj)) { return NULL; }
     if (unlikely(!PyCapsule_IsValid(capsule_obj, NULL))) {
         Py_DECREF(capsule_obj);
-        PyErr_SetString(JSONEncodeError, "__array_struct__ is not a valid PyCapsule");
+        PyErr_SetString(JsonEncodeError, "__array_struct__ is not a valid PyCapsule");
         return NULL;
     }
 
@@ -178,37 +178,37 @@ static force_noinline u8 *u8_buffer_append_ndarray(u8 *writer, EncodeUBufInfo *u
 
     if (unlikely(array->two != 2)) {
         Py_DECREF(capsule_obj);
-        PyErr_SetString(JSONEncodeError, "Malformed __array_struct__");
+        PyErr_SetString(JsonEncodeError, "Malformed __array_struct__");
         return NULL;
     }
 
     if (unlikely(!(array->flags & NPY_ARRAY_C_CONTIGUOUS))) {
         Py_DECREF(capsule_obj);
-        PyErr_SetString(JSONEncodeError, "numpy array must be C-contiguous");
+        PyErr_SetString(JsonEncodeError, "numpy array must be C-contiguous");
         return NULL;
     }
 
     if (unlikely(!(array->flags & NPY_ARRAY_NOTSWAPPED))) {
         Py_DECREF(capsule_obj);
-        PyErr_SetString(JSONEncodeError, "numpy array must have native byte order");
+        PyErr_SetString(JsonEncodeError, "numpy array must have native byte order");
         return NULL;
     }
 
     if (unlikely(array->nd < 1)) {
         Py_DECREF(capsule_obj);
-        PyErr_SetString(JSONEncodeError, "numpy 0-d array should not reach ndarray encoder");
+        PyErr_SetString(JsonEncodeError, "numpy 0-d array should not reach ndarray encoder");
         return NULL;
     }
     if (unlikely(array->nd > MAX_NDARRAY_DIMENSION)) {
         Py_DECREF(capsule_obj);
-        PyErr_SetString(JSONEncodeError, "numpy array has too many dimensions");
+        PyErr_SetString(JsonEncodeError, "numpy array has too many dimensions");
         return NULL;
     }
 
     NDATypes ndatype = to_ndatype(array->typekind, array->itemsize); /* returns NDA_err if invalid */
     if (unlikely(ndatype == NDA_err)) {
         Py_DECREF(capsule_obj);
-        PyErr_SetString(JSONEncodeError, "unsupported numpy dtype");
+        PyErr_SetString(JsonEncodeError, "unsupported numpy dtype");
         return NULL;
     }
 

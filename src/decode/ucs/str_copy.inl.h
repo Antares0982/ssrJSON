@@ -35,8 +35,8 @@
 #include "compile_context/srw_in.inl.h"
 
 #if SSRJSON_SCALAR
-force_inline int decode_str_copy_loop(dst_t **dst_addr, const src_t **src_addr, const src_t *end, EscapeInfo *escape,
-                                      src_t *maximum) {
+finline int decode_str_copy_loop(dst_t **dst_addr, const src_t **src_addr, const src_t *end, EscapeInfo *escape,
+                                 src_t *maximum) {
     const src_t *start = *src_addr;
     int ret = scan_string(src_addr, end, escape, maximum);
     dst_t *dst = *dst_addr;
@@ -46,8 +46,8 @@ force_inline int decode_str_copy_loop(dst_t **dst_addr, const src_t **src_addr, 
 }
 
 #else
-force_inline int decode_str_copy_loop4(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
-                                       EscapeInfo *escapeval_addr, vec_a *maxvec_addr) {
+finline int decode_str_copy_loop4(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
+                                  EscapeInfo *escapeval_addr, vec_a *maxvec_addr) {
     int ret;
     //
     vec4_a vec;
@@ -66,8 +66,8 @@ force_inline int decode_str_copy_loop4(dst_t **dst_addr, const src_t **src_addr,
     return ret;
 }
 
-force_inline int decode_str_copy_loop(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
-                                      EscapeInfo *escapeval_addr, vec_a *maxvec_addr) {
+finline int decode_str_copy_loop(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
+                                 EscapeInfo *escapeval_addr, vec_a *maxvec_addr) {
     int ret;
     //
     vec_a vec;
@@ -82,8 +82,8 @@ force_inline int decode_str_copy_loop(dst_t **dst_addr, const src_t **src_addr, 
     return ret;
 }
 
-force_inline int decode_str_copy_trailing(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
-                                          EscapeInfo *escape_info_addr, vec_a *maxvec_addr) {
+finline int decode_str_copy_trailing(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
+                                     EscapeInfo *escape_info_addr, vec_a *maxvec_addr) {
     int ret;
     //
     vec_a vec;

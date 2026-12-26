@@ -60,13 +60,13 @@
 
 #define setzero_512 _mm512_setzero_si512
 
-force_inline u64 len_to_maskz(usize len) { return _LenToMaskZTable[len]; }
+finline u64 len_to_maskz(usize len) { return LenToMaskZTable[len]; }
 
-force_inline vec_u32_512_a cvt_u16_to_u32_512(vec_u16_256_a y) { return _mm512_cvtepu16_epi32(y); }
+finline vec_u32_512_a cvt_u16_to_u32_512(vec_u16_256_a y) { return _mm512_cvtepu16_epi32(y); }
 
-force_inline vec_u32_512_a cvt_u8_to_u32_512(vec_u8_128_a x) { return _mm512_cvtepu8_epi32(x); }
+finline vec_u32_512_a cvt_u8_to_u32_512(vec_u8_128_a x) { return _mm512_cvtepu8_epi32(x); }
 
-force_inline vec_u16_256_a cvt_u32_to_u16_512(vec_u32_512_a z) {
+finline vec_u16_256_a cvt_u32_to_u16_512(vec_u32_512_a z) {
     vec_u32_128_a x1 = extract_128_from_512(z, 0);
     vec_u32_128_a x2 = extract_128_from_512(z, 1);
     vec_u32_128_a x3 = extract_128_from_512(z, 2);
@@ -76,7 +76,7 @@ force_inline vec_u16_256_a cvt_u32_to_u16_512(vec_u32_512_a z) {
     return _mm256_packus_epi32(y1, y2);
 }
 
-force_inline vec_u8_256_a cvt_u16_to_u8_512(vec_u16_512_a z) {
+finline vec_u8_256_a cvt_u16_to_u8_512(vec_u16_512_a z) {
     vec_u32_128_a x1 = extract_128_from_512(z, 0);
     vec_u32_128_a x2 = extract_128_from_512(z, 1);
     vec_u32_128_a x3 = extract_128_from_512(z, 2);
@@ -88,8 +88,8 @@ force_inline vec_u8_256_a cvt_u16_to_u8_512(vec_u16_512_a z) {
     return _mm256_packus_epi16(y1, y2);
 }
 
-force_inline u64 get_low_bitmask_512(usize len) { return (1ULL << len) - 1; }
+finline u64 get_low_bitmask_512(usize len) { return (1ULL << len) - 1; }
 
-force_inline u64 get_high_bitmask_512(usize len) { return ~get_low_bitmask_512(64 - len); }
+finline u64 get_high_bitmask_512(usize len) { return ~get_low_bitmask_512(64 - len); }
 
 #endif // SSRJSON_SIMD_AVX512FCD_COMMON_H

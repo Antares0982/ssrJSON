@@ -33,13 +33,13 @@
 #define setzero_256 _mm256_setzero_si256
 
 /* Return true if y is all zero. */
-force_inline bool testz_256(__m256i y) { return (bool)_mm256_testz_si256(y, y); }
+finline bool testz_256(__m256i y) { return (bool)_mm256_testz_si256(y, y); }
 
-force_inline vec_u8_256_a broadcast_u8_256(u8 v) { return _mm256_set1_epi8((char)v); }
+finline vec_u8_256_a broadcast_u8_256(u8 v) { return _mm256_set1_epi8((char)v); }
 
-force_inline vec_u16_256_a broadcast_u16_256(u16 v) { return _mm256_set1_epi16((short)v); }
+finline vec_u16_256_a broadcast_u16_256(u16 v) { return _mm256_set1_epi16((short)v); }
 
-force_inline vec_u32_256_a broadcast_u32_256(u32 v) { return _mm256_set1_epi32((int)v); }
+finline vec_u32_256_a broadcast_u32_256(u32 v) { return _mm256_set1_epi32((int)v); }
 
 
 #endif // SSRJSON_SIMD_AVX_COMMON_H

@@ -32,18 +32,16 @@ PyObject *make_unicode_from_raw_ucs4(void *raw_buffer, usize u8size, usize u16si
     PyObject *unicode = create_empty_unicode(totalsize, 4);
     if (!unicode) return NULL;
     usize u32size = totalsize - u16size - u8size;
-    u32 *writer = ssrjson_pyunicode_ucs4_start(unicode);
+    u32 *writer = py_ucs4_data(unicode);
     // write u32 part
     if (u32size) {
-        memcpy(writer + u8size + u16size, ssrjson_cast(u32 *, raw_buffer) + u8size + u16size, u32size * sizeof(u32));
+        memcpy(writer + u8size + u16size, cast(u32 *, raw_buffer) + u8size + u16size, u32size * sizeof(u32));
     }
     // write u16 part
-    if (u16size) {
-        long_cvt_noinline_u16_u32_interface(writer + u8size, ssrjson_cast(u16 *, raw_buffer) + u8size, u16size);
-    }
+    if (u16size) { CvtU16ToU32Dispatch(writer + u8size, cast(u16 *, raw_buffer) + u8size, u16size); }
     // write u8 part
-    if (u8size) { long_cvt_noinline_u8_u32_interface(writer, ssrjson_cast(u8 *, raw_buffer), u8size); }
-    if (do_hash && totalsize) { make_hash(ssrjson_pyascii_cast(unicode), writer, totalsize * 4); }
+    if (u8size) { CvtU8ToU32Dispatch(writer, cast(u8 *, raw_buffer), u8size); }
+    if (do_hash && totalsize) { make_hash(py_ascii(unicode), writer, totalsize * 4); }
     return unicode;
 }
 
@@ -51,64 +49,64 @@ PyObject *make_unicode_from_raw_ucs2(void *raw_buffer, usize u8size, usize total
     PyObject *unicode = create_empty_unicode(totalsize, 2);
     if (!unicode) return NULL;
     usize u16size = totalsize - u8size;
-    u16 *writer = ssrjson_pyunicode_ucs2_start(unicode);
+    u16 *writer = py_ucs2_data(unicode);
     // write u16 part
-    if (u16size) { memcpy(writer + u8size, ssrjson_cast(u16 *, raw_buffer) + u8size, u16size * sizeof(u16)); }
+    if (u16size) { memcpy(writer + u8size, cast(u16 *, raw_buffer) + u8size, u16size * sizeof(u16)); }
     // write u8 part
-    if (u8size) { long_cvt_noinline_u8_u16_interface(writer, ssrjson_cast(u8 *, raw_buffer), u8size); }
-    if (do_hash && totalsize) { make_hash(ssrjson_pyascii_cast(unicode), writer, totalsize * 2); }
+    if (u8size) { CvtU8ToU16Dispatch(writer, cast(u8 *, raw_buffer), u8size); }
+    if (do_hash && totalsize) { make_hash(py_ascii(unicode), writer, totalsize * 2); }
     return unicode;
 }
 
 PyObject *make_unicode_from_raw_ucs1(void *raw_buffer, usize size, bool do_hash) {
     PyObject *unicode = create_empty_unicode(size, 1);
     if (!unicode) return NULL;
-    u8 *writer = ssrjson_pyunicode_ucs1_start(unicode);
+    u8 *writer = py_ucs1_data(unicode);
     // write u8 part
     if (size) { memcpy(writer, raw_buffer, size); }
-    if (do_hash && size) { make_hash(ssrjson_pyascii_cast(unicode), writer, size); }
+    if (do_hash && size) { make_hash(py_ascii(unicode), writer, size); }
     return unicode;
 }
 
 PyObject *make_unicode_from_raw_ascii(void *raw_buffer, usize size, bool do_hash) {
     PyObject *unicode = create_empty_unicode(size, 0);
     if (!unicode) return NULL;
-    u8 *writer = ssrjson_pyunicode_ascii_start(unicode);
+    u8 *writer = py_ascii_data(unicode);
     // write u8 part
     if (size) { memcpy(writer, raw_buffer, size); }
-    if (do_hash && size) { make_hash(ssrjson_pyascii_cast(unicode), writer, size); }
+    if (do_hash && size) { make_hash(py_ascii(unicode), writer, size); }
     return unicode;
 }
 
 PyObject *make_unicode_down_ucs2_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii) {
     PyObject *unicode = create_empty_unicode(size, is_ascii ? 0 : 1);
     if (!unicode) return NULL;
-    u8 *writer = is_ascii ? ssrjson_pyunicode_ascii_start(unicode) : ssrjson_pyunicode_ucs1_start(unicode);
-    if (size) { long_cvt_noinline_u16_u8_interface(writer, ssrjson_cast(u16 *, raw_buffer), size); }
-    if (do_hash && size) { make_hash(ssrjson_pyascii_cast(unicode), writer, size); }
+    u8 *writer = is_ascii ? py_ascii_data(unicode) : py_ucs1_data(unicode);
+    if (size) { CvtU16ToU8Dispatch(writer, cast(u16 *, raw_buffer), size); }
+    if (do_hash && size) { make_hash(py_ascii(unicode), writer, size); }
     return unicode;
 }
 
 PyObject *make_unicode_down_ucs4_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii) {
     PyObject *unicode = create_empty_unicode(size, is_ascii ? 0 : 1);
     if (!unicode) return NULL;
-    u8 *writer = is_ascii ? ssrjson_pyunicode_ascii_start(unicode) : ssrjson_pyunicode_ucs1_start(unicode);
-    if (size) { long_cvt_noinline_u32_u8_interface(writer, ssrjson_cast(u32 *, raw_buffer), size); }
-    if (do_hash && size) { make_hash(ssrjson_pyascii_cast(unicode), writer, size); }
+    u8 *writer = is_ascii ? py_ascii_data(unicode) : py_ucs1_data(unicode);
+    if (size) { CvtU32ToU8Dispatch(writer, cast(u32 *, raw_buffer), size); }
+    if (do_hash && size) { make_hash(py_ascii(unicode), writer, size); }
     return unicode;
 }
 
 PyObject *make_unicode_down_ucs4_ucs2(void *raw_buffer, usize size, bool do_hash) {
     PyObject *unicode = create_empty_unicode(size, 2);
     if (!unicode) return NULL;
-    u16 *writer = ssrjson_pyunicode_ucs2_start(unicode);
-    if (size) { long_cvt_noinline_u32_u16_interface(writer, ssrjson_cast(u32 *, raw_buffer), size); }
-    if (do_hash && size) { make_hash(ssrjson_pyascii_cast(unicode), writer, size * 2); }
+    u16 *writer = py_ucs2_data(unicode);
+    if (size) { CvtU32ToU16Dispatch(writer, cast(u32 *, raw_buffer), size); }
+    if (do_hash && size) { make_hash(py_ascii(unicode), writer, size * 2); }
     return unicode;
 }
 
-ssrjson_align(64) u64 _PyFastType[8];
+ssr_align(64) u64 PyFastType[8];
 
 // Numpy type pointers
-NumpyTypes _NumpyTypes = {0};
-NumpyGetters _NumpyGetters = {0};
+numpy_types_t NumpyTypes = {0};
+numpy_getters_t NumpyGetters = {0};

@@ -33,115 +33,109 @@
 
 
 // 1
-force_inline void __partial_back_cvt_1_u8_u8(u8 **dst_addr, const u8 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+finline void __partial_back_cvt_1_u8_u8(u8 **dst_addr, const u8 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
 
-force_inline void __partial_back_cvt_1_u16_u8(u8 **dst_addr, const u16 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+finline void __partial_back_cvt_1_u16_u8(u8 **dst_addr, const u16 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
 
-force_inline void __partial_back_cvt_1_u32_u8(u8 **dst_addr, const u32 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+finline void __partial_back_cvt_1_u32_u8(u8 **dst_addr, const u32 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
 
-force_inline void __partial_back_cvt_1_u8_u16(u16 **dst_addr, const u8 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+finline void __partial_back_cvt_1_u8_u16(u16 **dst_addr, const u8 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
 
-force_inline void __partial_back_cvt_1_u16_u16(u16 **dst_addr, const u16 **src_addr) {
-    *--(*dst_addr) = *--(*src_addr);
-}
+finline void __partial_back_cvt_1_u16_u16(u16 **dst_addr, const u16 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
 
-force_inline void __partial_back_cvt_1_u32_u16(u16 **dst_addr, const u32 **src_addr) {
-    *--(*dst_addr) = *--(*src_addr);
-}
+finline void __partial_back_cvt_1_u32_u16(u16 **dst_addr, const u32 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
 
-force_inline void __partial_back_cvt_1_u8_u32(u32 **dst_addr, const u8 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+finline void __partial_back_cvt_1_u8_u32(u32 **dst_addr, const u8 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
 
-force_inline void __partial_back_cvt_1_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_1_u16_u32(u32 **dst_addr, const u16 **src_addr) {
     /* Overlapping widths must alias. */
     u16 ch;
     memcpy(&ch, --(*src_addr), sizeof(ch));
     *--(*dst_addr) = ch;
 }
 
-force_inline void __partial_back_cvt_1_u32_u32(u32 **dst_addr, const u32 **src_addr) {
-    *--(*dst_addr) = *--(*src_addr);
-}
+finline void __partial_back_cvt_1_u32_u32(u32 **dst_addr, const u32 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
 
 // 2
-force_inline void __partial_back_cvt_2_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_2_u8_u8(u8 **dst_addr, const u8 **src_addr) {
     __partial_back_cvt_1_u8_u8(dst_addr, src_addr);
     __partial_back_cvt_1_u8_u8(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_2_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_2_u16_u8(u8 **dst_addr, const u16 **src_addr) {
     __partial_back_cvt_1_u16_u8(dst_addr, src_addr);
     __partial_back_cvt_1_u16_u8(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_2_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_2_u32_u8(u8 **dst_addr, const u32 **src_addr) {
     __partial_back_cvt_1_u32_u8(dst_addr, src_addr);
     __partial_back_cvt_1_u32_u8(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_2_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_2_u8_u16(u16 **dst_addr, const u8 **src_addr) {
     __partial_back_cvt_1_u8_u16(dst_addr, src_addr);
     __partial_back_cvt_1_u8_u16(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_2_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_2_u16_u16(u16 **dst_addr, const u16 **src_addr) {
     __partial_back_cvt_1_u16_u16(dst_addr, src_addr);
     __partial_back_cvt_1_u16_u16(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_2_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_2_u32_u16(u16 **dst_addr, const u32 **src_addr) {
     __partial_back_cvt_1_u32_u16(dst_addr, src_addr);
     __partial_back_cvt_1_u32_u16(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_2_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_2_u8_u32(u32 **dst_addr, const u8 **src_addr) {
     __partial_back_cvt_1_u8_u32(dst_addr, src_addr);
     __partial_back_cvt_1_u8_u32(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_2_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_2_u16_u32(u32 **dst_addr, const u16 **src_addr) {
     __partial_back_cvt_1_u16_u32(dst_addr, src_addr);
     __partial_back_cvt_1_u16_u32(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_2_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_2_u32_u32(u32 **dst_addr, const u32 **src_addr) {
     __partial_back_cvt_1_u32_u32(dst_addr, src_addr);
     __partial_back_cvt_1_u32_u32(dst_addr, src_addr);
 }
 
 // 4
-force_inline void __partial_back_cvt_4_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_4_u8_u8(u8 **dst_addr, const u8 **src_addr) {
     __partial_back_cvt_2_u8_u8(dst_addr, src_addr);
     __partial_back_cvt_2_u8_u8(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_4_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_4_u16_u8(u8 **dst_addr, const u16 **src_addr) {
     __partial_back_cvt_2_u16_u8(dst_addr, src_addr);
     __partial_back_cvt_2_u16_u8(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_4_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_4_u32_u8(u8 **dst_addr, const u32 **src_addr) {
     cvt_to_dst_u32_u8_128(*dst_addr, *(vec_u32_128_u *)*src_addr);
     *dst_addr -= 4;
     *src_addr -= 4;
 }
 
-force_inline void __partial_back_cvt_4_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_4_u8_u16(u16 **dst_addr, const u8 **src_addr) {
     __partial_back_cvt_2_u8_u16(dst_addr, src_addr);
     __partial_back_cvt_2_u8_u16(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_4_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_4_u16_u16(u16 **dst_addr, const u16 **src_addr) {
     __partial_back_cvt_2_u16_u16(dst_addr, src_addr);
     __partial_back_cvt_2_u16_u16(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_4_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_4_u32_u16(u16 **dst_addr, const u32 **src_addr) {
     *dst_addr -= 4;
     *src_addr -= 4;
     cvt_to_dst_u32_u16_128(*dst_addr, *(vec_u32_128_u *)*src_addr);
 }
 
-force_inline void __partial_back_cvt_4_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_4_u8_u32(u32 **dst_addr, const u8 **src_addr) {
     *dst_addr -= 4;
     *src_addr -= 4;
     vec_u8_128_a x;
@@ -149,7 +143,7 @@ force_inline void __partial_back_cvt_4_u8_u32(u32 **dst_addr, const u8 **src_add
     *(vec_u32_128_u *)(*dst_addr) = cvt_u8_to_u32_128(x);
 }
 
-force_inline void __partial_back_cvt_4_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_4_u16_u32(u32 **dst_addr, const u16 **src_addr) {
     *dst_addr -= 4;
     *src_addr -= 4;
     vec_u16_128_a x;
@@ -157,24 +151,24 @@ force_inline void __partial_back_cvt_4_u16_u32(u32 **dst_addr, const u16 **src_a
     *(vec_u32_128_u *)(*dst_addr) = cvt_u16_to_u32_128(x);
 }
 
-force_inline void __partial_back_cvt_4_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_4_u32_u32(u32 **dst_addr, const u32 **src_addr) {
     __partial_back_cvt_2_u32_u32(dst_addr, src_addr);
     __partial_back_cvt_2_u32_u32(dst_addr, src_addr);
 }
 
 // 8
-force_inline void __partial_back_cvt_8_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_8_u8_u8(u8 **dst_addr, const u8 **src_addr) {
     __partial_back_cvt_4_u8_u8(dst_addr, src_addr);
     __partial_back_cvt_4_u8_u8(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_8_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_8_u16_u8(u8 **dst_addr, const u16 **src_addr) {
     *dst_addr -= 8;
     *src_addr -= 8;
     cvt_to_dst_u16_u8_128(*dst_addr, *(vec_u16_128_u *)*src_addr);
 }
 
-force_inline void __partial_back_cvt_8_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_8_u32_u8(u8 **dst_addr, const u32 **src_addr) {
 #if _CompileVectorBits >= 256
     *dst_addr -= 8;
     *src_addr -= 8;
@@ -186,7 +180,7 @@ force_inline void __partial_back_cvt_8_u32_u8(u8 **dst_addr, const u32 **src_add
 #endif
 }
 
-force_inline void __partial_back_cvt_8_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_8_u8_u16(u16 **dst_addr, const u8 **src_addr) {
     *dst_addr -= 8;
     *src_addr -= 8;
     vec_u8_128_a x;
@@ -194,12 +188,12 @@ force_inline void __partial_back_cvt_8_u8_u16(u16 **dst_addr, const u8 **src_add
     *(vec_u16_128_u *)(*dst_addr) = cvt_u8_to_u16_128(x);
 }
 
-force_inline void __partial_back_cvt_8_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_8_u16_u16(u16 **dst_addr, const u16 **src_addr) {
     __partial_back_cvt_4_u16_u16(dst_addr, src_addr);
     __partial_back_cvt_4_u16_u16(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_8_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_8_u32_u16(u16 **dst_addr, const u32 **src_addr) {
 #if _CompileVectorBits >= 256
     *dst_addr -= 8;
     *src_addr -= 8;
@@ -210,7 +204,7 @@ force_inline void __partial_back_cvt_8_u32_u16(u16 **dst_addr, const u32 **src_a
 #endif
 }
 
-force_inline void __partial_back_cvt_8_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_8_u8_u32(u32 **dst_addr, const u8 **src_addr) {
 #if _CompileVectorBits >= 256
     *dst_addr -= 8;
     *src_addr -= 8;
@@ -223,7 +217,7 @@ force_inline void __partial_back_cvt_8_u8_u32(u32 **dst_addr, const u8 **src_add
 #endif
 }
 
-force_inline void __partial_back_cvt_8_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_8_u16_u32(u32 **dst_addr, const u16 **src_addr) {
 #if _CompileVectorBits >= 256
     *dst_addr -= 8;
     *src_addr -= 8;
@@ -234,18 +228,18 @@ force_inline void __partial_back_cvt_8_u16_u32(u32 **dst_addr, const u16 **src_a
 #endif
 }
 
-force_inline void __partial_back_cvt_8_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_8_u32_u32(u32 **dst_addr, const u32 **src_addr) {
     __partial_back_cvt_4_u32_u32(dst_addr, src_addr);
     __partial_back_cvt_4_u32_u32(dst_addr, src_addr);
 }
 
 // 16
-force_inline void __partial_back_cvt_16_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_16_u8_u8(u8 **dst_addr, const u8 **src_addr) {
     __partial_back_cvt_8_u8_u8(dst_addr, src_addr);
     __partial_back_cvt_8_u8_u8(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_16_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_16_u16_u8(u8 **dst_addr, const u16 **src_addr) {
 #if _CompileVectorBits >= 256
     *dst_addr -= 16;
     *src_addr -= 16;
@@ -257,7 +251,7 @@ force_inline void __partial_back_cvt_16_u16_u8(u8 **dst_addr, const u16 **src_ad
 #endif
 }
 
-force_inline void __partial_back_cvt_16_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_16_u32_u8(u8 **dst_addr, const u32 **src_addr) {
 #if _CompileVectorBits >= 512
     *dst_addr -= 16;
     *src_addr -= 16;
@@ -268,7 +262,7 @@ force_inline void __partial_back_cvt_16_u32_u8(u8 **dst_addr, const u32 **src_ad
 #endif
 }
 
-force_inline void __partial_back_cvt_16_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_16_u8_u16(u16 **dst_addr, const u8 **src_addr) {
 #if _CompileVectorBits >= 256
     *dst_addr -= 16;
     *src_addr -= 16;
@@ -279,12 +273,12 @@ force_inline void __partial_back_cvt_16_u8_u16(u16 **dst_addr, const u8 **src_ad
 #endif
 }
 
-force_inline void __partial_back_cvt_16_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_16_u16_u16(u16 **dst_addr, const u16 **src_addr) {
     __partial_back_cvt_8_u16_u16(dst_addr, src_addr);
     __partial_back_cvt_8_u16_u16(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_16_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_16_u32_u16(u16 **dst_addr, const u32 **src_addr) {
 #if _CompileVectorBits >= 512
     *dst_addr -= 16;
     *src_addr -= 16;
@@ -295,7 +289,7 @@ force_inline void __partial_back_cvt_16_u32_u16(u16 **dst_addr, const u32 **src_
 #endif
 }
 
-force_inline void __partial_back_cvt_16_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_16_u8_u32(u32 **dst_addr, const u8 **src_addr) {
 #if _CompileVectorBits >= 512
     *dst_addr -= 16;
     *src_addr -= 16;
@@ -306,7 +300,7 @@ force_inline void __partial_back_cvt_16_u8_u32(u32 **dst_addr, const u8 **src_ad
 #endif
 }
 
-force_inline void __partial_back_cvt_16_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_16_u16_u32(u32 **dst_addr, const u16 **src_addr) {
 #if _CompileVectorBits >= 512
     *dst_addr -= 16;
     *src_addr -= 16;
@@ -317,18 +311,18 @@ force_inline void __partial_back_cvt_16_u16_u32(u32 **dst_addr, const u16 **src_
 #endif
 }
 
-force_inline void __partial_back_cvt_16_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_16_u32_u32(u32 **dst_addr, const u32 **src_addr) {
     __partial_back_cvt_8_u32_u32(dst_addr, src_addr);
     __partial_back_cvt_8_u32_u32(dst_addr, src_addr);
 }
 
 // 32
-force_inline void __partial_back_cvt_32_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_32_u8_u8(u8 **dst_addr, const u8 **src_addr) {
     __partial_back_cvt_16_u8_u8(dst_addr, src_addr);
     __partial_back_cvt_16_u8_u8(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_32_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_32_u16_u8(u8 **dst_addr, const u16 **src_addr) {
 #if _CompileVectorBits >= 512
     *dst_addr -= 32;
     *src_addr -= 32;
@@ -339,12 +333,12 @@ force_inline void __partial_back_cvt_32_u16_u8(u8 **dst_addr, const u16 **src_ad
 #endif
 }
 
-force_inline void __partial_back_cvt_32_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_32_u32_u8(u8 **dst_addr, const u32 **src_addr) {
     __partial_back_cvt_16_u32_u8(dst_addr, src_addr);
     __partial_back_cvt_16_u32_u8(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_32_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_32_u8_u16(u16 **dst_addr, const u8 **src_addr) {
 #if _CompileVectorBits >= 512
     *dst_addr -= 32;
     *src_addr -= 32;
@@ -355,27 +349,27 @@ force_inline void __partial_back_cvt_32_u8_u16(u16 **dst_addr, const u8 **src_ad
 #endif
 }
 
-force_inline void __partial_back_cvt_32_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_32_u16_u16(u16 **dst_addr, const u16 **src_addr) {
     __partial_back_cvt_16_u16_u16(dst_addr, src_addr);
     __partial_back_cvt_16_u16_u16(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_32_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_32_u32_u16(u16 **dst_addr, const u32 **src_addr) {
     __partial_back_cvt_16_u32_u16(dst_addr, src_addr);
     __partial_back_cvt_16_u32_u16(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_32_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+finline void __partial_back_cvt_32_u8_u32(u32 **dst_addr, const u8 **src_addr) {
     __partial_back_cvt_16_u8_u32(dst_addr, src_addr);
     __partial_back_cvt_16_u8_u32(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_32_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+finline void __partial_back_cvt_32_u16_u32(u32 **dst_addr, const u16 **src_addr) {
     __partial_back_cvt_16_u16_u32(dst_addr, src_addr);
     __partial_back_cvt_16_u16_u32(dst_addr, src_addr);
 }
 
-force_inline void __partial_back_cvt_32_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+finline void __partial_back_cvt_32_u32_u32(u32 **dst_addr, const u32 **src_addr) {
     __partial_back_cvt_16_u32_u32(dst_addr, src_addr);
     __partial_back_cvt_16_u32_u32(dst_addr, src_addr);
 }

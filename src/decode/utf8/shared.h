@@ -31,8 +31,8 @@
 #define _BytesDstPadding (4 * SSRJSON_MEMCPY_SIMD_SIZE)
 
 /* Allocation failure leaves exceptions unset. */
-force_inline bool check_and_reserve_bytes_str_buffer(DecoderBuffers *decoder_context, ssize len, u8 **buffer_head_addr,
-                                                     bool *need_dealloc) {
+finline bool check_and_reserve_bytes_str_buffer(DecoderBuffers *decoder_context, ssize len, u8 **buffer_head_addr,
+                                                bool *need_dealloc) {
     /* Reserve UCS4 worst case. */
     if (unlikely(len > ((ssize)SSR_SSIZE_MAX - _BytesDstPadding * 2) / 4)) return false;
     static_assert(((ssize)SSRJSON_STRING_BUFFER_SIZE - _BytesDstPadding * 2) > 4,
@@ -50,7 +50,7 @@ force_inline bool check_and_reserve_bytes_str_buffer(DecoderBuffers *decoder_con
     return true;
 }
 
-force_inline void free_bytes_str_buffer(u8 *buffer_head, bool need_dealloc) {
+finline void free_bytes_str_buffer(u8 *buffer_head, bool need_dealloc) {
     if (unlikely(need_dealloc)) { SSRJSON_FREE((void *)(buffer_head - _BytesDstPadding)); }
 }
 
@@ -65,17 +65,17 @@ force_inline void free_bytes_str_buffer(u8 *buffer_head, bool need_dealloc) {
      (((_tmp_) & 0x00000004UL) == 0 || ((_tmp_) & 0x00003003UL) == 0))
 
 /* Keep error handling off hot path. */
-internal_simd_noinline void utf8_set_seq_error(const u8 *src, const u8 *src_end) {
+simd_noinline void utf8_set_seq_error(const u8 *src, const u8 *src_end) {
     u8 c = src[0];
     usize want = (c < 0xE0) ? 2 : ((c < 0xF0) ? 3 : 4);
     if ((usize)(src_end - src) < want) {
-        PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+        PyErr_SetString(JsonDecodeError, "Unexpected end of string");
     } else {
-        PyErr_SetString(JSONDecodeError, "Invalid UTF-8 encoding in string");
+        PyErr_SetString(JsonDecodeError, "Invalid UTF-8 encoding in string");
     }
 }
 
-force_inline int utf8_lead_min_ucs_level(u8 c) {
+finline int utf8_lead_min_ucs_level(u8 c) {
     assert(c >= 0x80);
     if (c < 0xC4) return 1;
     if (c < 0xF0) return 2;
@@ -83,29 +83,27 @@ force_inline int utf8_lead_min_ucs_level(u8 c) {
 }
 
 /* Store widths in adjacent regions. */
-force_inline void promote_buffer_u8_to_u16(u8 **u8writer_addr, u16 **u16writer_addr, usize *u8size_addr,
-                                           void *temp_buffer) {
-    usize u8size = (*u8writer_addr) - ssrjson_cast(u8 *, temp_buffer);
+finline void promote_buffer_u8_to_u16(u8 **u8writer_addr, u16 **u16writer_addr, usize *u8size_addr, void *temp_buffer) {
+    usize u8size = (*u8writer_addr) - cast(u8 *, temp_buffer);
     *u8size_addr = u8size;
     *u8writer_addr = NULL;
-    *u16writer_addr = ssrjson_cast(u16 *, temp_buffer) + u8size;
+    *u16writer_addr = cast(u16 *, temp_buffer) + u8size;
 }
 
-force_inline void promote_buffer_u8_to_u32(u8 **u8writer_addr, u32 **u32writer_addr, usize *u8size_addr,
-                                           void *temp_buffer) {
-    usize u8size = (*u8writer_addr) - ssrjson_cast(u8 *, temp_buffer);
+finline void promote_buffer_u8_to_u32(u8 **u8writer_addr, u32 **u32writer_addr, usize *u8size_addr, void *temp_buffer) {
+    usize u8size = (*u8writer_addr) - cast(u8 *, temp_buffer);
     *u8size_addr = u8size;
     *u8writer_addr = NULL;
-    *u32writer_addr = ssrjson_cast(u32 *, temp_buffer) + u8size;
+    *u32writer_addr = cast(u32 *, temp_buffer) + u8size;
 }
 
-force_inline void promote_buffer_u16_to_u32(u16 **u16writer_addr, u32 **u32writer_addr, usize *u16size_addr,
-                                            usize u8size, void *temp_buffer) {
-    usize total = (*u16writer_addr) - ssrjson_cast(u16 *, temp_buffer);
+finline void promote_buffer_u16_to_u32(u16 **u16writer_addr, u32 **u32writer_addr, usize *u16size_addr, usize u8size,
+                                       void *temp_buffer) {
+    usize total = (*u16writer_addr) - cast(u16 *, temp_buffer);
     assert(total >= u8size);
     *u16size_addr = total - u8size;
     *u16writer_addr = NULL;
-    *u32writer_addr = ssrjson_cast(u32 *, temp_buffer) + total;
+    *u32writer_addr = cast(u32 *, temp_buffer) + total;
 }
 
 #endif // SSRJSON_DECODE_BYTES_UTF8_SHARED_H

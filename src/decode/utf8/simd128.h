@@ -30,8 +30,8 @@
 #include "ssrjson.h"
 
 #if SSRJSON_SIMD_X64
-extern const u8 _Utf8ToUcsShuffle[64][16];
-extern const u8 _Utf8ToUcsIndex[4096][2];
+extern const u8 Utf8ToUcsShuffle[64][16];
+extern const u8 Utf8ToUcsIndex[4096][2];
 #endif
 
 #if SSRJSON_SIMD_X64
@@ -47,29 +47,29 @@ extern const u8 _Utf8ToUcsIndex[4096][2];
 #endif
 
 #if SSRJSON_SIMD_X64 && __AVX512VL__ && __AVX512BW__
-force_inline bool utf8_has_stop_128(vec_u8_128_a x) {
-    vec_u8_128_a quote = cmpeq_u8_128(x, broadcast_u8_128(_Quote));
-    vec_u8_128_a slash = cmpeq_u8_128(x, broadcast_u8_128(_Slash));
+finline bool utf8_has_stop_128(vec_u8_128_a x) {
+    vec_u8_128_a quote = cmpeq_u8_128(x, broadcast_u8_128(CH_QUOTE));
+    vec_u8_128_a slash = cmpeq_u8_128(x, broadcast_u8_128(CH_SLASH));
     vec_u8_128_a ctrl = cmpeq_u8_128(
-            unsigned_saturate_minus_u8_128(x, broadcast_u8_128(_ControlMax - 1)), setzero_128());
+            unsigned_saturate_minus_u8_128(x, broadcast_u8_128(CH_CTRL_MAX - 1)), setzero_128());
     return get_bitmask_from_u8_128(quote | slash | ctrl) != 0;
 }
 #else
-force_inline bool utf8_has_stop_128(vec_u8_128_a x) {
-    vec_u8_128_a quote = cmpeq_u8_128(x, broadcast_u8_128(_Quote));
-    vec_u8_128_a slash = cmpeq_u8_128(x, broadcast_u8_128(_Slash));
-    vec_u8_128_a ctrl = unsigned_saturate_minus_u8_128(broadcast_u8_128(_ControlMax), x);
+finline bool utf8_has_stop_128(vec_u8_128_a x) {
+    vec_u8_128_a quote = cmpeq_u8_128(x, broadcast_u8_128(CH_QUOTE));
+    vec_u8_128_a slash = cmpeq_u8_128(x, broadcast_u8_128(CH_SLASH));
+    vec_u8_128_a ctrl = unsigned_saturate_minus_u8_128(broadcast_u8_128(CH_CTRL_MAX), x);
     return !testz_128(quote | slash | ctrl);
 }
 #endif
 
 #if SSRJSON_SIMD_X64
-force_inline bool utf8_all_ascii_128(vec_u8_128_a x) { return get_bitmask_from_u8_128(x) == 0; }
+finline bool utf8_all_ascii_128(vec_u8_128_a x) { return get_bitmask_from_u8_128(x) == 0; }
 #else
-force_inline bool utf8_all_ascii_128(vec_u8_128_a x) { return testz_128(x & broadcast_u8_128(0x80)); }
+finline bool utf8_all_ascii_128(vec_u8_128_a x) { return testz_128(x & broadcast_u8_128(0x80)); }
 #endif
 
-force_inline bool utf8_any_byte_above_128(vec_u8_128_a x, u8 limit) {
+finline bool utf8_any_byte_above_128(vec_u8_128_a x, u8 limit) {
     return !testz_128(unsigned_saturate_minus_u8_128(x, broadcast_u8_128(limit)));
 }
 
@@ -84,7 +84,7 @@ typedef u32 utf8_eocp_t;
 #    define _UTF8_EOCP_SEQ4X4 0x8888u
 #    define _UTF8_EOCP_SEQ3X4 0x924u
 
-force_inline utf8_eocp_t utf8_end_of_cp_bitmask_128(vec_u8_128_a x, u8 next) {
+finline utf8_eocp_t utf8_end_of_cp_bitmask_128(vec_u8_128_a x, u8 next) {
     vec_u8_128_a is_cont = cmpeq_u8_128(x & broadcast_u8_128(0xc0), broadcast_u8_128(0x80));
     u32 cont = (u32)get_bitmask_from_u8_128(is_cont) | ((u32)(((next) & 0xc0) == 0x80) << 16);
     return ~(cont >> 1);
@@ -98,7 +98,7 @@ typedef u64 utf8_eocp_t;
 #    define _UTF8_EOCP_SEQ4X4 0xf000f000f000f000ull
 #    define _UTF8_EOCP_SEQ3X4 0x0000f00f00f00f00ull
 
-force_inline utf8_eocp_t utf8_end_of_cp_bitmask_128(vec_u8_128_a x, u8 next) {
+finline utf8_eocp_t utf8_end_of_cp_bitmask_128(vec_u8_128_a x, u8 next) {
     vec_u8_128_a is_cont = cmpeq_u8_128(x & broadcast_u8_128(0xc0), broadcast_u8_128(0x80));
     /* Pack high nibbles into one lane. */
     u64 cont = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(u8v_as_u16v(is_cont), 4)), 0);
@@ -107,12 +107,12 @@ force_inline utf8_eocp_t utf8_end_of_cp_bitmask_128(vec_u8_128_a x, u8 next) {
 }
 #endif
 
-force_inline vec_u8_128_a _utf8_high_nibble_128(vec_u8_128_a x) {
+finline vec_u8_128_a _utf8_high_nibble_128(vec_u8_128_a x) {
     return u16v_as_u8v(rshift_u16_128(u8v_as_u16v(x), 4)) & broadcast_u8_128(0x0f);
 }
 
 /* Validate boundary-aligned UTF-8 blocks. */
-force_inline bool utf8_block_has_error_128(vec_u8_128_a x) {
+finline bool utf8_block_has_error_128(vec_u8_128_a x) {
     const u8 TOO_SHORT = 1 << 0;
     const u8 TOO_LONG = 1 << 1;
     const u8 OVERLONG_3 = 1 << 2;
@@ -172,7 +172,7 @@ force_inline bool utf8_block_has_error_128(vec_u8_128_a x) {
 /* Lead checks reject masked invalid prefixes. */
 
 /* Eight two-byte sequences. */
-force_inline bool utf8_seq2x8_has_error_128(vec_u8_128_a x) {
+finline bool utf8_seq2x8_has_error_128(vec_u8_128_a x) {
     /* Reject overlong two-byte forms. */
     const vec_u8_128_a lo = {
             0xc2, 0x80, 0xc2, 0x80, 0xc2, 0x80, 0xc2, 0x80, 0xc2, 0x80, 0xc2, 0x80, 0xc2, 0x80, 0xc2, 0x80};
@@ -182,7 +182,7 @@ force_inline bool utf8_seq2x8_has_error_128(vec_u8_128_a x) {
 }
 
 /* Four three-byte sequences. */
-force_inline bool utf8_seq3x4_has_error_128(vec_u8_128_a x, vec_u32_128_a cp) {
+finline bool utf8_seq3x4_has_error_128(vec_u8_128_a x, vec_u32_128_a cp) {
     const vec_u8_128_a lead_mask = {0xf0, 0, 0, 0xf0, 0, 0, 0xf0, 0, 0, 0xf0, 0, 0, 0, 0, 0, 0};
     const vec_u8_128_a lead_patt = {0xe0, 0, 0, 0xe0, 0, 0, 0xe0, 0, 0, 0xe0, 0, 0, 0, 0, 0, 0};
     /* Reject overlong and surrogate code points. */
@@ -193,7 +193,7 @@ force_inline bool utf8_seq3x4_has_error_128(vec_u8_128_a x, vec_u32_128_a cp) {
 }
 
 /* Four four-byte sequences. */
-force_inline bool utf8_seq4x4_has_error_128(vec_u8_128_a x, vec_u32_128_a cp) {
+finline bool utf8_seq4x4_has_error_128(vec_u8_128_a x, vec_u32_128_a cp) {
     const vec_u8_128_a lead_mask = {0xf8, 0, 0, 0, 0xf8, 0, 0, 0, 0xf8, 0, 0, 0, 0xf8, 0, 0, 0};
     const vec_u8_128_a lead_patt = {0xf0, 0, 0, 0, 0xf0, 0, 0, 0, 0xf0, 0, 0, 0, 0xf0, 0, 0, 0};
     /* Wrapped subtraction checks both range bounds. */
@@ -208,18 +208,18 @@ force_inline bool utf8_seq4x4_has_error_128(vec_u8_128_a x, vec_u32_128_a cp) {
 #define _UTF8_SHUF_REV4 {3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12}
 
 /* Compose gathered bytes into code points. */
-force_inline vec_u16_128_a utf8_compose_upto2_128(vec_u8_128_a perm) {
+finline vec_u16_128_a utf8_compose_upto2_128(vec_u8_128_a perm) {
     vec_u16_128_a p = u8v_as_u16v(perm);
     return (p & broadcast_u16_128(0x007f)) | rshift_u16_128(p & broadcast_u16_128(0x1f00), 2);
 }
 
-force_inline vec_u32_128_a utf8_compose_upto3_128(vec_u8_128_a perm) {
+finline vec_u32_128_a utf8_compose_upto3_128(vec_u8_128_a perm) {
     vec_u32_128_a p = u8v_as_u32v(perm);
     return (p & broadcast_u32_128(0x0000007f)) | rshift_u32_128(p & broadcast_u32_128(0x00003f00), 2) |
            rshift_u32_128(p & broadcast_u32_128(0x000f0000), 4);
 }
 
-force_inline vec_u32_128_a utf8_compose_4_128(vec_u8_128_a perm) {
+finline vec_u32_128_a utf8_compose_4_128(vec_u8_128_a perm) {
     vec_u32_128_a p = u8v_as_u32v(perm);
     return (p & broadcast_u32_128(0x0000003f)) | rshift_u32_128(p & broadcast_u32_128(0x00003f00), 2) |
            rshift_u32_128(p & broadcast_u32_128(0x003f0000), 4) | rshift_u32_128(p & broadcast_u32_128(0x07000000), 6);

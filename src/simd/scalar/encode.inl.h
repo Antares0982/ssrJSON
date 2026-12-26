@@ -27,18 +27,18 @@
 #endif
 #include "compile_context/srw_in.inl.h"
 extern const dst_t ControlEscapeTable[256 * 8];
-extern const ssize _ControlJump[256];
+extern const ssize ControlJumpTable[256];
 
-force_inline dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
+finline dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
     for (usize i = 0; i < len; ++i) {
         src_t ch = src[i];
 #if COMPILE_READ_UCS_LEVEL == 1
         if (ControlEscapeTable[ch * 8 + 1]) {
 #else
-        if (ch < _ControlMax || ch == _Quote || ch == _Slash) {
+        if (ch < CH_CTRL_MAX || ch == CH_QUOTE || ch == CH_SLASH) {
 #endif
             memcpy(dst, ControlEscapeTable + ch * 8, 8 * sizeof(dst_t));
-            dst += _ControlJump[ch];
+            dst += ControlJumpTable[ch];
         } else
             *dst++ = (dst_t)ch;
     }

@@ -66,7 +66,7 @@ bool _decode_obj_stack_resize(decode_obj_stack_ptr_t *decode_obj_writer_addr,
  * Global Vars
  *============================================================================*/
 #if SSRJSON_GIL_ENABLED
-DecoderBuffers _DefaultDecoderCtx;
-bool _DefaultDecoderCtxInUse = false;
-decode_cache_t _DecodeKeyCache[SSRJSON_KEY_CACHE_SIZE];
+DecoderBuffers DefaultDecCtx;
+bool DefaultDecCtxInUse = false;
+decode_cache_t DecKeyCache[SSRJSON_KEY_CACHE_SIZE];
 #endif

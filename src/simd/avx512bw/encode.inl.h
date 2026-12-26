@@ -38,9 +38,9 @@
 #include "compile_context/srw_in.inl.h"
 
 extern const dst_t ControlEscapeTable[256 * 8];
-extern const ssize _ControlJump[256];
+extern const ssize ControlJumpTable[256];
 
-force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
+finline nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
     register usize len = *len_addr;
     register const src_t *src = *src_addr;
     while (len >= READ_BATCH_COUNT) {
@@ -56,12 +56,12 @@ force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, cons
             const src_t *escape_pos = src + done_count;
             src += done_count + 1;
             src_t escape_unicode = *escape_pos;
-            assert(escape_unicode == _Quote || escape_unicode == _Slash || escape_unicode < _ControlMax);
+            assert(escape_unicode == CH_QUOTE || escape_unicode == CH_SLASH || escape_unicode < CH_CTRL_MAX);
             dst += done_count;
             len -= done_count + 1;
             // excess write
             memcpy(dst, &ControlEscapeTable[escape_unicode * 8], 8 * sizeof(dst_t));
-            dst += _ControlJump[escape_unicode];
+            dst += ControlJumpTable[escape_unicode];
         }
     }
     *len_addr = len;
@@ -69,7 +69,7 @@ force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, cons
     return dst;
 }
 
-force_inline ssrjson_nofail dst_t *encode_trailing_copy_with_cvt(register dst_t *dst, const src_t *src, usize len) {
+finline nofail dst_t *encode_trailing_copy_with_cvt(register dst_t *dst, const src_t *src, usize len) {
     vec_a vec;
     usize maskz = len_to_maskz(len);
     vec = maskz_loadu(maskz, src);
@@ -86,11 +86,11 @@ restart:;
         src += done_count + 1;
         len -= done_count + 1;
         src_t escape_unicode = *escape_pos;
-        assert(escape_unicode == _Quote || escape_unicode == _Slash || escape_unicode < _ControlMax);
+        assert(escape_unicode == CH_QUOTE || escape_unicode == CH_SLASH || escape_unicode < CH_CTRL_MAX);
         dst += done_count;
         // excess write
         memcpy(dst, &ControlEscapeTable[escape_unicode * 8], 8 * sizeof(dst_t));
-        dst += _ControlJump[escape_unicode];
+        dst += ControlJumpTable[escape_unicode];
         if (len) {
             // no need to compute bitmask again
             bitmask = bitmask >> (done_count + 1);
@@ -103,7 +103,7 @@ restart:;
 
 // excess written count = READ_BATCH_COUNT - max_json_bytes_per_unicode
 // 58 >= excess written count >= 10
-force_inline ssrjson_nofail dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
+finline nofail dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
     dst = encode_unicode_loop(dst, &src, &len);
     if (len) dst = encode_trailing_copy_with_cvt(dst, src, len);
     return dst;

@@ -26,7 +26,7 @@
 #endif
 #include "compile_context/sr_in.inl.h"
 
-force_inline void fast_skip_spaces(const src_t **cur, const src_t *end) {
+finline void fast_skip_spaces(const src_t **cur, const src_t *end) {
     while (*cur < end && **cur == ' ') ++*cur;
 }
 

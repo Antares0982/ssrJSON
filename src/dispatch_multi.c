@@ -24,23 +24,22 @@
 #include "ssrjson.h"
 
 
-#define IMPL_MULTILIB_FUNCTION_INTERFACE(_func_name_) \
-    ssrjson_concat2(_func_name_, t) ssrjson_concat2(_func_name_, interface);
+#define IMPL_MULTILIB_FUNCTION_INTERFACE(_func_name_, _disp_var_) cat2(_func_name_, t) _disp_var_;
 
-IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_Dumps)
-IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_Decode)
-IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_DumpsToBytes)
-IMPL_MULTILIB_FUNCTION_INTERFACE(long_cvt_noinline_u16_u32)
-IMPL_MULTILIB_FUNCTION_INTERFACE(long_cvt_noinline_u8_u32)
-IMPL_MULTILIB_FUNCTION_INTERFACE(long_cvt_noinline_u8_u16)
-IMPL_MULTILIB_FUNCTION_INTERFACE(long_cvt_noinline_u32_u16)
-IMPL_MULTILIB_FUNCTION_INTERFACE(long_cvt_noinline_u32_u8)
-IMPL_MULTILIB_FUNCTION_INTERFACE(long_cvt_noinline_u16_u8)
+IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_dumps, DumpsDispatch)
+IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_loads, LoadsDispatch)
+IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_dumps_to_bytes, DumpsToBytesDispatch)
+IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_cvt_u16_u32, CvtU16ToU32Dispatch)
+IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_cvt_u8_u32, CvtU8ToU32Dispatch)
+IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_cvt_u8_u16, CvtU8ToU16Dispatch)
+IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_cvt_u32_u16, CvtU32ToU16Dispatch)
+IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_cvt_u32_u8, CvtU32ToU8Dispatch)
+IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_cvt_u16_u8, CvtU16ToU8Dispatch)
 
 #if SSRJSON_IS_X64
 
 
-int CurrentSIMDFeatureLevel = -1;
+int CurrentSimdLevel = -1;
 
 const char *_update_simd_features(void) {
     const char *err = NULL;
@@ -67,13 +66,13 @@ const char *_update_simd_features(void) {
         }
     }
     // mark as ready
-    CurrentSIMDFeatureLevel = (int)simd_feature;
+    CurrentSimdLevel = (int)simd_feature;
     return err;
 }
 
-MAKE_FORWARD_PYFASTFUNCTION_IMPL(ssrjson_Dumps)
-MAKE_FORWARD_PYFASTFUNCTION_IMPL(ssrjson_Decode)
-MAKE_FORWARD_PYFASTFUNCTION_IMPL(ssrjson_DumpsToBytes)
+MAKE_FORWARD_PYFASTFUNCTION_IMPL(ssrjson_dumps, DumpsDispatch)
+MAKE_FORWARD_PYFASTFUNCTION_IMPL(ssrjson_loads, LoadsDispatch)
+MAKE_FORWARD_PYFASTFUNCTION_IMPL(ssrjson_dumps_to_bytes, DumpsToBytesDispatch)
 
 PyObject *ssrjson_get_current_features(PyObject *self, PyObject *args) {
     int err;
@@ -82,10 +81,10 @@ PyObject *ssrjson_get_current_features(PyObject *self, PyObject *args) {
     // Only x86-64 has multiple SIMD levels
     err = PyDict_SetItemString(ret, "multi_lib", Py_True);
     if (err) goto fail;
-    PyObject *write_cache_bool = _WriteUTF8CacheValue ? Py_True : Py_False;
+    PyObject *write_cache_bool = WriteUtf8Cache ? Py_True : Py_False;
     err = PyDict_SetItemString(ret, "write_utf8_cache", write_cache_bool);
     if (err) goto fail;
-    PyObject *strict_argparse_bool = _NonstrictArgparse ? Py_False : Py_True;
+    PyObject *strict_argparse_bool = NonstrictArgparse ? Py_False : Py_True;
     err = PyDict_SetItemString(ret, "strict_arg_parse", strict_argparse_bool);
     if (err) goto fail;
     err = PyDict_SetItemString(ret, "free_threading", SSRJSON_GIL_ENABLED ? Py_False : Py_True);
@@ -108,7 +107,7 @@ PyObject *ssrjson_get_current_features(PyObject *self, PyObject *args) {
             Py_DECREF(val);                              \
             if (err) goto fail;                          \
         } while (0)
-    switch (CurrentSIMDFeatureLevel) {
+    switch (CurrentSimdLevel) {
         case X86SIMDFeatureLevelScalar: {
             DICT_SET_STRING_ITEM("simd", "SCALAR");
             break;

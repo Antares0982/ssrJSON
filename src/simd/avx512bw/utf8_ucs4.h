@@ -39,7 +39,7 @@
 
 #define __reserve_ucs4_encode_2bytes_utf8_avx512 (32)
 
-force_inline void ucs4_encode_2bytes_utf8_avx512(u8 *writer, vec_a z) {
+finline void ucs4_encode_2bytes_utf8_avx512(u8 *writer, vec_a z) {
     /* abcdefgh|12300000|00000000|00000000 -> gh123[mmm]|abcdef[mm] */
     vec_u8_256_a t1 = {0x80, 0, 0x80, 2, 0x80, 4, 0x80, 6, 0x80, 8, 0x80, 10, 0x80, 12, 0x80, 14,
                        //
@@ -58,7 +58,7 @@ force_inline void ucs4_encode_2bytes_utf8_avx512(u8 *writer, vec_a z) {
 
 #define __reserve_ucs4_encode_3bytes_utf8_avx512 (48)
 
-force_inline void ucs4_encode_3bytes_utf8_avx512(u8 *writer, vec_a z) {
+finline void ucs4_encode_3bytes_utf8_avx512(u8 *writer, vec_a z) {
     /* abcdefgh|12345678|00000000|00000000 -> 5678[mmmm]|gh1234[mm]|abcdef[mm] */
     vec_u8_512_a t1 = {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0x80, 0x80, 4, 0x80, 0x80, 8, 0x80, 0x80, 12,
                        //
@@ -122,10 +122,10 @@ force_inline void ucs4_encode_3bytes_utf8_avx512(u8 *writer, vec_a z) {
  *   vector in 3-bytes range
  * 4-bytes case is considered as *unlikely*.
  */
-force_inline u8 *bytes_write_ucs4_trailing_512(u8 *writer, const u32 *src, usize len) {
+finline u8 *bytes_write_ucs4_trailing_512(u8 *writer, const u32 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     //
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -146,8 +146,8 @@ restart:;
         case 1: {
             if (unlikely(is_escaped)) {
                 is_escaped = false;
-                memcpy(writer, &ControlEscapeTable_u8[cur_unicode * 8], 8);
-                writer += _ControlJump[cur_unicode];
+                memcpy(writer, &ControlEscapeTableU8[cur_unicode * 8], 8);
+                writer += ControlJumpTable[cur_unicode];
                 src++;
                 len--;
                 if (len) {
@@ -182,10 +182,10 @@ restart:;
             goto finished;
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
         }
     }
-    ssrjson_unreachable();
+    unreachable();
 ascii:;
     {
         avx512_bitmask_t m_not_ascii = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) |
@@ -202,9 +202,9 @@ ascii:;
             src += done_count + 1;
             len -= done_count + 1;
             writer += done_count;
-            if (escape_unicode >= _ControlMax && escape_unicode < 0x80 && escape_unicode != _Slash &&
-                escape_unicode != _Quote) {
-                ssrjson_unreachable();
+            if (escape_unicode >= CH_CTRL_MAX && escape_unicode < 0x80 && escape_unicode != CH_SLASH &&
+                escape_unicode != CH_QUOTE) {
+                unreachable();
             } else {
                 writer = encode_one_ucs4(writer, escape_unicode);
                 if (unlikely(!writer)) return NULL;
@@ -213,8 +213,8 @@ ascii:;
                 maskz = maskz >> (done_count + 1);
                 cur_unicode = *src;
                 vec = maskz_loadu(maskz, src);
-                if (escape_unicode >= _ControlMax && escape_unicode < 0x80 && escape_unicode != _Slash &&
-                    escape_unicode != _Quote) {
+                if (escape_unicode >= CH_CTRL_MAX && escape_unicode < 0x80 && escape_unicode != CH_SLASH &&
+                    escape_unicode != CH_QUOTE) {
                     m_not_ascii = m_not_ascii >> (done_count + 1);
                     goto __ascii;
                 }
@@ -240,7 +240,7 @@ _2bytes:;
             len -= done_count + 1;
             writer += done_count * 2;
             if (escape_unicode >= 0x80 && escape_unicode <= 0x7ff) {
-                ssrjson_unreachable();
+                unreachable();
             } else {
                 writer = encode_one_ucs4(writer, escape_unicode);
                 if (unlikely(!writer)) return NULL;
@@ -278,7 +278,7 @@ _3bytes:;
             writer += done_count * 3;
             if (escape_unicode >= 0x800 && escape_unicode <= 0xffff &&
                 (escape_unicode <= 0xd7ff || escape_unicode >= 0xe000)) {
-                ssrjson_unreachable();
+                unreachable();
             } else {
                 writer = encode_one_ucs4(writer, escape_unicode);
                 if (unlikely(!writer)) return NULL;
@@ -304,7 +304,7 @@ finished:;
 #define __readbefore_bytes_write_ucs4_raw_utf8_trailing_512 (0)
 #define __excess_bytes_write_ucs4_raw_utf8_trailing_512 (48 - max_utf8_bytes_per_ucs4)
 
-force_inline u8 *bytes_write_ucs4_raw_utf8_trailing_512(u8 *writer, const u32 *src, usize len) {
+finline u8 *bytes_write_ucs4_raw_utf8_trailing_512(u8 *writer, const u32 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     //
     u16 maskz = len_to_maskz(len);
@@ -344,7 +344,7 @@ restart:;
             goto finished;
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
         }
     }
     // ---unreachable here---

@@ -29,12 +29,12 @@
 #include "common.h"
 #include "simd/avx512f/cvt.h"
 
-force_inline void cvt_to_dst_u8_u16_512(u16 *dst, vec_u8_512_a y) {
+finline void cvt_to_dst_u8_u16_512(u16 *dst, vec_u8_512_a y) {
     *(vec_u16_512_u *)(dst + 0) = cvt_u8_to_u16_512(extract_256_from_512(y, 0));
     *(vec_u16_512_u *)(dst + 32) = cvt_u8_to_u16_512(extract_256_from_512(y, 1));
 }
 
-force_inline void cvt_to_dst_u32_u8_512(u8 *dst, vec_u32_512_a z) { *(vec_u8_128_u *)dst = cvt_u32_to_u8_512(z); }
+finline void cvt_to_dst_u32_u8_512(u8 *dst, vec_u32_512_a z) { *(vec_u8_128_u *)dst = cvt_u32_to_u8_512(z); }
 
 // other: AVX512F+CD
 

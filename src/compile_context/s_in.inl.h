@@ -47,9 +47,9 @@
 
 /* Generate function names with SIMD level. */
 #if SSRJSON_SCALAR
-#    define make_s_name(_x_) ssrjson_concat2(_x_, scalar)
+#    define make_s_name(_x_) cat2(_x_, scalar)
 #else
-#    define make_s_name(_x_) ssrjson_concat2(_x_, _CompileVectorBits)
+#    define make_s_name(_x_) cat2(_x_, _CompileVectorBits)
 #endif
 
 /*

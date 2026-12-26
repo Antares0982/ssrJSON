@@ -44,15 +44,15 @@
 //     return x & get_high_mask(count);
 // }
 
-force_inline vec_a get_low_mask(usize count) {
+finline vec_a get_low_mask(usize count) {
     const vec_a *mask_ptr = read_head_mask_table_8(count * sizeof(src_t));
     return *mask_ptr;
 }
 
-force_inline vec_a low_mask(vec_a x, usize count) { return x & get_low_mask(count); }
+finline vec_a low_mask(vec_a x, usize count) { return x & get_low_mask(count); }
 
-force_inline avx512_bitmask_t get_escape_bitmask(vec_a x) {
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+finline avx512_bitmask_t get_escape_bitmask(vec_a x) {
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -63,21 +63,21 @@ force_inline avx512_bitmask_t get_escape_bitmask(vec_a x) {
     return bitmask_1 | bitmask_2 | bitmask_3;
 }
 
-force_inline usize escape_bitmask_to_done_count(avx512_bitmask_t bitmask) {
+finline usize escape_bitmask_to_done_count(avx512_bitmask_t bitmask) {
     if (sizeof(avx512_bitmask_t) == 8) { return u64_tz_bits((u64)bitmask); }
     assert(sizeof(avx512_bitmask_t) == 2 || sizeof(avx512_bitmask_t) == 4);
     return u32_tz_bits((u32)bitmask);
 }
 
-force_inline usize escape_bitmask_to_done_count_track_max(avx512_bitmask_t bitmask, vec_a *max_vec, vec_a src_vec) {
+finline usize escape_bitmask_to_done_count_track_max(avx512_bitmask_t bitmask, vec_a *max_vec, vec_a src_vec) {
     usize ret = escape_bitmask_to_done_count(bitmask);
     vec_a part = low_mask(src_vec, ret);
     *max_vec = unsigned_max(part, *max_vec);
     return ret;
 }
 
-force_inline usize joined4_escape_bitmask_to_done_count(avx512_bitmask_t bitmask1, avx512_bitmask_t bitmask2,
-                                                        avx512_bitmask_t bitmask3, avx512_bitmask_t bitmask4) {
+finline usize joined4_escape_bitmask_to_done_count(avx512_bitmask_t bitmask1, avx512_bitmask_t bitmask2,
+                                                   avx512_bitmask_t bitmask3, avx512_bitmask_t bitmask4) {
 #if COMPILE_READ_UCS_LEVEL == 1
 #    define TZBITS u64_tz_bits
 #else
@@ -93,9 +93,9 @@ force_inline usize joined4_escape_bitmask_to_done_count(avx512_bitmask_t bitmask
 #undef TZBITS
 }
 
-force_inline usize joined4_escape_bitmask_to_done_count_track_max(avx512_bitmask_t bitmask1, avx512_bitmask_t bitmask2,
-                                                                  avx512_bitmask_t bitmask3, avx512_bitmask_t bitmask4,
-                                                                  vec_a *max_vec, vec4_a src_vecs) {
+finline usize joined4_escape_bitmask_to_done_count_track_max(avx512_bitmask_t bitmask1, avx512_bitmask_t bitmask2,
+                                                             avx512_bitmask_t bitmask3, avx512_bitmask_t bitmask4,
+                                                             vec_a *max_vec, vec4_a src_vecs) {
 #if COMPILE_READ_UCS_LEVEL == 1
 #    define TZBITS u64_tz_bits
 #else

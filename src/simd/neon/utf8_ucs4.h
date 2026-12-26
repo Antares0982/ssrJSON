@@ -38,7 +38,7 @@
 
 #define __reserve_ucs4_encode_3bytes_utf8_neon (12)
 
-force_inline void ucs4_encode_3bytes_utf8_neon(u8 *writer, vec_a x) {
+finline void ucs4_encode_3bytes_utf8_neon(u8 *writer, vec_a x) {
     static const vec_u8_128_a t1 = {
             0x80, 0x80, 0, 0x80, 0x80, 4, 0x80, 0x80, 8, 0x80, 0x80, 12, 0x80, 0x80, 0x80, 0x80};
     static const vec_u8_128_a t2 = {
@@ -59,7 +59,7 @@ force_inline void ucs4_encode_3bytes_utf8_neon(u8 *writer, vec_a x) {
 
 #define __reserve_ucs4_encode_2bytes_utf8_neon (8)
 
-force_inline void ucs4_encode_2bytes_utf8_neon(u8 *writer, vec_a x) {
+finline void ucs4_encode_2bytes_utf8_neon(u8 *writer, vec_a x) {
     /* abcdefgh|12300000|00000000|00000000 -> gh123[mmm]|abcdef[mm] */
     vec_u8_128_a m1 = broadcast_u32_128(0xfff83f00);
     vec_u16_64_a m2 = {0x80c0, 0x80c0, 0x80c0, 0x80c0};
@@ -89,9 +89,9 @@ force_inline void ucs4_encode_2bytes_utf8_neon(u8 *writer, vec_a x) {
  *   vector in 3-bytes range
  * 4-bytes case is considered as *unlikely*.
  */
-force_inline u8 *bytes_write_ucs4_trailing_128(u8 *writer, const u32 *src, usize len) {
+finline u8 *bytes_write_ucs4_trailing_128(u8 *writer, const u32 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
-    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
     vec_a t1 = checker_masks[0];
     vec_a t2 = checker_masks[1];
@@ -115,8 +115,8 @@ restart:;
     switch (unicode_type) {
         case 1: {
             if (unlikely(is_escaped)) {
-                memcpy(writer, &ControlEscapeTable_u8[cur_unicode * 8], 8);
-                writer += _ControlJump[cur_unicode];
+                memcpy(writer, &ControlEscapeTableU8[cur_unicode * 8], 8);
+                writer += ControlJumpTable[cur_unicode];
                 src++;
                 len--;
                 if (len) goto restart;
@@ -139,7 +139,7 @@ restart:;
             goto finished;
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
         }
     }
     // Unreachable
@@ -162,9 +162,9 @@ ascii:;
             src = last_batch_start + done_count + 1;
             writer += real_done_count;
             len = READ_BATCH_COUNT - done_count - 1;
-            if (escape_unicode >= _ControlMax && escape_unicode < 0x80 && escape_unicode != _Slash &&
-                escape_unicode != _Quote) {
-                ssrjson_unreachable();
+            if (escape_unicode >= CH_CTRL_MAX && escape_unicode < 0x80 && escape_unicode != CH_SLASH &&
+                escape_unicode != CH_QUOTE) {
+                unreachable();
             } else {
                 writer = encode_one_ucs4(writer, escape_unicode);
                 if (unlikely(!writer)) return NULL;
@@ -172,7 +172,7 @@ ascii:;
             if (len) goto restart;
             goto finished;
         }
-        ssrjson_unreachable();
+        unreachable();
     }
 _2bytes:;
     {
@@ -193,7 +193,7 @@ _2bytes:;
             writer += real_done_count * 2;
             len = READ_BATCH_COUNT - done_count - 1;
             if (escape_unicode >= 0x80 && escape_unicode <= 0x7ff) {
-                ssrjson_unreachable();
+                unreachable();
             } else {
                 writer = encode_one_ucs4(writer, escape_unicode);
                 if (unlikely(!writer)) return NULL;
@@ -201,7 +201,7 @@ _2bytes:;
             if (len) goto restart;
             goto finished;
         }
-        ssrjson_unreachable();
+        unreachable();
     }
 _3bytes:;
     {
@@ -225,7 +225,7 @@ _3bytes:;
             len = READ_BATCH_COUNT - done_count - 1;
             if (escape_unicode >= 0x800 && escape_unicode <= 0xffff &&
                 (escape_unicode <= 0xd7ff || escape_unicode >= 0xe000)) {
-                ssrjson_unreachable();
+                unreachable();
             } else {
                 writer = encode_one_ucs4(writer, escape_unicode);
                 if (unlikely(!writer)) return NULL;
@@ -233,7 +233,7 @@ _3bytes:;
             if (len) goto restart;
             goto finished;
         }
-        ssrjson_unreachable();
+        unreachable();
     }
 finished:;
     return writer;
@@ -243,7 +243,7 @@ finished:;
 #define __readbefore_bytes_write_ucs4_raw_utf8_trailing_128 (16)
 #define __excess_bytes_write_ucs4_raw_utf8_trailing_128 (12 - max_utf8_bytes_per_ucs4)
 
-force_inline u8 *bytes_write_ucs4_raw_utf8_trailing_128(u8 *writer, const u32 *src, usize len) {
+finline u8 *bytes_write_ucs4_raw_utf8_trailing_128(u8 *writer, const u32 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     const u32 *const src_end = src + len;
     const u32 *const last_batch_start = src_end - READ_BATCH_COUNT;
@@ -280,7 +280,7 @@ restart:;
             goto finished;
         }
         default: {
-            ssrjson_unreachable();
+            unreachable();
         }
     }
     // Unreachable
@@ -331,7 +331,7 @@ _2bytes:;
             writer += real_done_count * 2;
             len = READ_BATCH_COUNT - done_count - 1;
             if (escape_unicode >= 0x80 && escape_unicode <= 0x7ff) {
-                ssrjson_unreachable();
+                unreachable();
             } else {
                 writer = encode_one_ucs4_noescape(writer, escape_unicode);
                 if (unlikely(!writer)) return NULL;

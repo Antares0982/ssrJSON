@@ -27,22 +27,22 @@
 
 #include "compile_context/w_in.inl.h"
 
-force_inline dst_t *u_buf_reserve(dst_t *writer, EncodeUBufInfo *u_buf_info, usize size) {
+finline dst_t *u_buf_reserve(dst_t *writer, EncodeUBufInfo *u_buf_info, usize size) {
 #ifdef SSRJSON_64BIT
     if (__builtin_constant_p(size) && size <= SSRJSON_ENCODE_DST_BUFFER_INIT_SIZE / sizeof(dst_t)) {
         // Buffers only grow from their initial capacity.
-        uptr limit = ssrjson_cast(uptr, u_buf_info->end) - size * sizeof(dst_t);
-        if (likely(ssrjson_cast(uptr, writer) <= limit)) return writer;
+        uptr limit = cast(uptr, u_buf_info->end) - size * sizeof(dst_t);
+        if (likely(cast(uptr, writer) <= limit)) return writer;
     } else {
         // memorize_*_to_* can move writer beyond end.
-        ssize avail = ssrjson_cast(u8 *, u_buf_info->end) - ssrjson_cast(u8 *, writer);
-        if (likely(size <= SSR_SSIZE_MAX / sizeof(dst_t) && ssrjson_cast(ssize, size * sizeof(dst_t)) <= avail)) {
+        ssize avail = cast(u8 *, u_buf_info->end) - cast(u8 *, writer);
+        if (likely(size <= SSR_SSIZE_MAX / sizeof(dst_t) && cast(ssize, size * sizeof(dst_t)) <= avail)) {
             return writer;
         }
     }
 #endif
-    usize offset = ssrjson_cast(u8 *, writer) - ssrjson_cast(u8 *, u_buf_info->head);
-    usize capacity = ssrjson_cast(u8 *, u_buf_info->end) - ssrjson_cast(u8 *, u_buf_info->head);
+    usize offset = cast(u8 *, writer) - cast(u8 *, u_buf_info->head);
+    usize capacity = cast(u8 *, u_buf_info->end) - cast(u8 *, u_buf_info->head);
 #ifdef SSRJSON_32BIT
     // Avoid overflowing signed end - writer.
     if (likely(offset <= capacity && size <= (capacity - offset) / sizeof(dst_t))) { return writer; }
@@ -58,14 +58,14 @@ force_inline dst_t *u_buf_reserve(dst_t *writer, EncodeUBufInfo *u_buf_info, usi
     }
     if (unlikely(target_size > capacity)) {
         EncodeUBufInfo new_info = _u_buf_reserve(*u_buf_info, target_size);
-        return_if_unlikely(!new_info.head);
+        ret_if(!new_info.head);
         *u_buf_info = new_info;
-        writer = ssrjson_cast(dst_t *, ssrjson_cast(u8 *, u_buf_info->head) + offset);
+        writer = cast(dst_t *, cast(u8 *, u_buf_info->head) + offset);
     }
     return writer;
 }
 
-force_inline dst_t *u_buf_reserve_str(dst_t *writer, EncodeUBufInfo *u_buf_info, usize len, usize padding) {
+finline dst_t *u_buf_reserve_str(dst_t *writer, EncodeUBufInfo *u_buf_info, usize len, usize padding) {
     // Conservative AArch64 bounds reduce hot-path instructions.
     assert(padding <= ENCODE_STRING_PADDING_MAX);
     // Enormous strings are rare in practice.
@@ -76,8 +76,8 @@ force_inline dst_t *u_buf_reserve_str(dst_t *writer, EncodeUBufInfo *u_buf_info,
     usize size = len * max_json_bytes_per_unicode + padding;
 #ifdef SSRJSON_64BIT
     // Preserve negative availability after character-width promotion.
-    ssize avail = ssrjson_cast(u8 *, u_buf_info->end) - ssrjson_cast(u8 *, writer);
-    if (likely(ssrjson_cast(ssize, size * sizeof(dst_t)) <= avail)) return writer;
+    ssize avail = cast(u8 *, u_buf_info->end) - cast(u8 *, writer);
+    if (likely(cast(ssize, size * sizeof(dst_t)) <= avail)) return writer;
 #endif
     return u_buf_reserve(writer, u_buf_info, size);
 }

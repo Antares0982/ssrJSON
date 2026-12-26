@@ -31,10 +31,10 @@
 #define ASCII_OFFSET sizeof(PyASCIIObject)
 #define UNICODE_OFFSET sizeof(PyCompactUnicodeObject)
 
-#define ssrjson_pyunicode_ascii_start(_obj_) ssrjson_cast(u8 *, ssrjson_pyascii_cast((_obj_)) + 1)
-#define ssrjson_pyunicode_ucs1_start(_obj_) ssrjson_cast(u8 *, ssrjson_pycompactunicode_cast((_obj_)) + 1)
-#define ssrjson_pyunicode_ucs2_start(_obj_) ssrjson_cast(u16 *, ssrjson_pycompactunicode_cast((_obj_)) + 1)
-#define ssrjson_pyunicode_ucs4_start(_obj_) ssrjson_cast(u32 *, ssrjson_pycompactunicode_cast((_obj_)) + 1)
+#define py_ascii_data(_obj_) cast(u8 *, py_ascii((_obj_)) + 1)
+#define py_ucs1_data(_obj_) cast(u8 *, py_compact((_obj_)) + 1)
+#define py_ucs2_data(_obj_) cast(u16 *, py_compact((_obj_)) + 1)
+#define py_ucs4_data(_obj_) cast(u32 *, py_compact((_obj_)) + 1)
 
 // _PyUnicode_CheckConsistency is hidden in Python 3.13
 #if PY_MINOR_VERSION >= 13
@@ -52,18 +52,18 @@ extern int _PyDict_SetItem_KnownHash_LockHeld(PyObject *mp, PyObject *key, PyObj
 
 #if PY_MINOR_VERSION >= 13
 // _PyNone_Type is hidden in Python 3.13
-extern PyTypeObject *PyNone_Type;
+extern PyTypeObject *PyNoneType;
 #else
-#    define PyNone_Type &_PyNone_Type
+#    define PyNoneType &_PyNone_Type
 #endif
 
 // Initialize a PyUnicode object with the given size and kind.
-force_inline void init_pyunicode(void *head, ssize size, int kind) {
-    u8 *const u8head = ssrjson_cast(u8 *, head);
-    PyCompactUnicodeObject *unicode = ssrjson_pycompactunicode_cast(head);
-    PyASCIIObject *ascii = ssrjson_pyascii_cast(head);
-    PyObject_Init(ssrjson_pyobj_cast(head), &PyUnicode_Type);
-    void *data = ssrjson_cast(void *, u8head + (kind ? UNICODE_OFFSET : ASCII_OFFSET));
+finline void init_pyunicode(void *head, ssize size, int kind) {
+    u8 *const u8head = cast(u8 *, head);
+    PyCompactUnicodeObject *unicode = py_compact(head);
+    PyASCIIObject *ascii = py_ascii(head);
+    PyObject_Init(py_obj(head), &PyUnicode_Type);
+    void *data = cast(void *, u8head + (kind ? UNICODE_OFFSET : ASCII_OFFSET));
     //
     ascii->length = size;
     ascii->hash = -1;
@@ -121,7 +121,7 @@ force_inline void init_pyunicode(void *head, ssize size, int kind) {
 
 // Create an empty unicode object with the given size and kind, like PyUnicode_New.
 // This is a force_inline function to avoid the overhead of function calls in performance-critical paths.
-force_inline PyObject *create_empty_unicode(usize size, int kind) {
+finline PyObject *create_empty_unicode(usize size, int kind) {
     if (unlikely(!size)) return PyUnicode_New(0, 0);
     assert(kind == 0 || kind == 1 || kind == 2 || kind == 4);
     usize offset = kind ? sizeof(PyCompactUnicodeObject) : sizeof(PyASCIIObject);
@@ -138,13 +138,13 @@ force_inline PyObject *create_empty_unicode(usize size, int kind) {
         return NULL;
     }
     PyObject *str = PyObject_Malloc(offset + (size + 1) * tpsize);
-    return_if_no_memory(str);
+    ret_oom(str);
     init_pyunicode(str, size, kind);
     return str;
 }
 
 // Calculate the hash for a PyUnicodeObject based on the given unicode string and its real length.
-force_inline void make_hash(PyASCIIObject *ascii, const void *unicode_str, usize real_len) {
+finline void make_hash(PyASCIIObject *ascii, const void *unicode_str, usize real_len) {
 #if PY_MINOR_VERSION >= 14
     ascii->hash = Py_HashBuffer(unicode_str, real_len);
 #else
@@ -152,7 +152,7 @@ force_inline void make_hash(PyASCIIObject *ascii, const void *unicode_str, usize
 #endif
 }
 
-force_noinline void init_pyunicode_noinline(void *head, ssize size, int kind);
+noinline void init_pyunicode_noinline(void *head, ssize size, int kind);
 
 /* These allocate the UTF-8 cache of str objects, which CPython frees with
  * PyObject_Free before 3.13 and with PyMem_Free since; the domains must match. */
@@ -166,40 +166,39 @@ force_noinline void init_pyunicode_noinline(void *head, ssize size, int kind);
 #    define SSRJSON_UTF8_CACHE_FREE PyObject_Free
 #endif
 
-force_inline void *pymem_malloc_wrapped(usize size) {
+finline void *pymem_malloc_wrapped(usize size) {
     void *ptr = SSRJSON_UTF8_CACHE_MALLOC(size);
     if (unlikely(!ptr)) { PyErr_NoMemory(); }
     return ptr;
 }
 
-force_inline void *pymem_realloc_wrapped(void *ptr, usize size) {
+finline void *pymem_realloc_wrapped(void *ptr, usize size) {
     void *new_ptr = SSRJSON_UTF8_CACHE_REALLOC(ptr, size);
     if (unlikely(!new_ptr)) { PyErr_NoMemory(); }
     return new_ptr;
 }
 
-force_inline void pymem_free_wrapped(void *ptr) { SSRJSON_UTF8_CACHE_FREE(ptr); }
+finline void pymem_free_wrapped(void *ptr) { SSRJSON_UTF8_CACHE_FREE(ptr); }
 
-force_inline const u8 *pyunicode_get_utf8_cache(PyObject *unicode) {
+finline const u8 *pyunicode_get_utf8_cache(PyObject *unicode) {
 #if !SSRJSON_GIL_ENABLED
-    return atomic_load_explicit(
-            (const _Atomic(void *) *)&ssrjson_pycompactunicode_cast(unicode)->utf8, memory_order_acquire);
+    return atomic_load_explicit((const _Atomic(void *) *)&py_compact(unicode)->utf8, memory_order_acquire);
 #else
-    return (const u8 *)ssrjson_pycompactunicode_cast(unicode)->utf8;
+    return (const u8 *)py_compact(unicode)->utf8;
 #endif
 }
 
-force_inline void get_utf8_cache(PyObject *unicode, const u8 **utf8_cache_out, usize *utf8_length_out) {
-    assert(!ssrjson_pyascii_cast(unicode)->state.ascii);
+finline void get_utf8_cache(PyObject *unicode, const u8 **utf8_cache_out, usize *utf8_length_out) {
+    assert(!py_ascii(unicode)->state.ascii);
     *utf8_cache_out = (const u8 *)pyunicode_get_utf8_cache(unicode);
-    *utf8_length_out = (usize)ssrjson_pycompactunicode_cast(unicode)->utf8_length;
+    *utf8_length_out = (usize)py_compact(unicode)->utf8_length;
 }
 
-force_inline void set_cache(PyObject *str, const u8 **utf8_cache_addr, usize utf8_length) {
+finline void set_cache(PyObject *str, const u8 **utf8_cache_addr, usize utf8_length) {
 #if !SSRJSON_GIL_ENABLED
-    ssrjson_pycompactunicode_cast(str)->utf8_length = (ssize)utf8_length;
+    py_compact(str)->utf8_length = (ssize)utf8_length;
     u8 *expected = NULL;
-    if (!atomic_compare_exchange_strong_explicit((_Atomic(u8 *) *)&ssrjson_pycompactunicode_cast(str)->utf8, &expected,
+    if (!atomic_compare_exchange_strong_explicit((_Atomic(u8 *) *)&py_compact(str)->utf8, &expected,
                                                  (u8 *)(*utf8_cache_addr), memory_order_release,
                                                  memory_order_relaxed)) {
         // already has an UTF-8 cache, free the allocated one by us
@@ -207,8 +206,8 @@ force_inline void set_cache(PyObject *str, const u8 **utf8_cache_addr, usize utf
         *utf8_cache_addr = expected;
     }
 #else
-    ssrjson_pycompactunicode_cast(str)->utf8 = (void *)*utf8_cache_addr;
-    ssrjson_pycompactunicode_cast(str)->utf8_length = (ssize)utf8_length;
+    py_compact(str)->utf8 = (void *)*utf8_cache_addr;
+    py_compact(str)->utf8_length = (ssize)utf8_length;
 #endif
 }
 
@@ -226,19 +225,19 @@ void handle_unexpected_kw(const char *func_name, PyObject *kwname);
  * If the object is not ASCII, `char_data_out` and `char_count_out` are undefined.
  * Otherwise, `char_data_out` points to the character data, and `char_count_out` is the length of the string.
  */
-force_inline void parse_ascii(PyObject *unicode, bool *is_ascii_out, const u8 **char_data_out, usize *char_count_out) {
+finline void parse_ascii(PyObject *unicode, bool *is_ascii_out, const u8 **char_data_out, usize *char_count_out) {
     assert(PyUnicode_Check(unicode));
     bool is_ascii, is_compact;
     const u8 *char_data;
     usize char_count;
     is_ascii = PyUnicode_IS_ASCII(unicode);
     if (likely(is_ascii)) {
-        is_compact = ssrjson_pyascii_cast(unicode)->state.compact;
+        is_compact = py_ascii(unicode)->state.compact;
         char_count = (usize)PyUnicode_GET_LENGTH(unicode);
         if (likely(is_compact)) {
-            char_data = ssrjson_pyunicode_ascii_start(unicode);
+            char_data = py_ascii_data(unicode);
         } else {
-            char_data = ssrjson_pyunicode_cast(unicode)->data.any;
+            char_data = py_uni(unicode)->data.any;
         }
     }
 
@@ -247,7 +246,7 @@ force_inline void parse_ascii(PyObject *unicode, bool *is_ascii_out, const u8 **
     *char_count_out = char_count;
 }
 
-extern ssrjson_align(64) u64 _PyFastType[8];
+extern ssr_align(64) u64 PyFastType[8];
 
 /* np.float64 is omitted: it has always been a subclass of Python float,
  * so PyType_IsSubtype(type, &PyFloat_Type) in slow_type_check() already
@@ -265,20 +264,20 @@ typedef struct {
     PyTypeObject *int8;
     PyTypeObject *uint16;
     PyTypeObject *uint8;
-} ssrjson_align(64) NumpyTypes;
+} ssr_align(64) numpy_types_t;
 
 #define NUMPY_TYPES_COUNT 12
 
-extern NumpyTypes _NumpyTypes;
+extern numpy_types_t NumpyTypes;
 
 /* C getset descriptors of numpy, called directly so that encoding an ndarray never runs Python code.
  * All members are NULL when any of them is unavailable. */
-typedef struct NumpyGetters {
+typedef struct numpy_getters_t {
     PyObject *array_struct; // ndarray.__array_struct__
     PyObject *array_dtype;  // ndarray.dtype
     PyObject *dtype_fields; // dtype.fields
-} NumpyGetters;
+} numpy_getters_t;
 
-extern NumpyGetters _NumpyGetters;
+extern numpy_getters_t NumpyGetters;
 
 #endif // SSRJSON_PYUTILS_H

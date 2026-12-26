@@ -30,7 +30,7 @@
 #if SSRJSON_SCALAR
 #    define make_srw_name(_x_) make_rw_name(_x_)
 #else
-#    define make_srw_name(_x_) ssrjson_concat4(_x_, src_t, dst_t, _CompileVectorBits)
+#    define make_srw_name(_x_) cat4(_x_, src_t, dst_t, _CompileVectorBits)
 #endif
 
 #define trailing_copy_with_cvt make_srw_name(trailing_copy_with_cvt)

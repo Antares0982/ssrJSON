@@ -28,7 +28,7 @@
 // Fetch the Python-side helper references (subclass types, numpy) needed by the
 // generator. `encode_fuzz_module` is the imported `encode_fuzz` module.
 // Returns true on success; on failure the Python error is set.
-bool encode_fuzz_gen_init(PyObject *encode_fuzz_module);
+bool encode_fuzz_gen_init(PyObject *EncodeFuzzModule);
 
 // Build a Python object tree from the fuzzer input bytes. On success returns a
 // new reference and writes whether the tree contains a lone surrogate into

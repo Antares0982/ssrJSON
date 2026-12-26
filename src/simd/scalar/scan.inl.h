@@ -27,7 +27,7 @@
 
 #include "compile_context/r_in.inl.h"
 
-force_inline int scan_string(const src_t **src_addr, const src_t *end, EscapeInfo *escape, src_t *maximum) {
+finline int scan_string(const src_t **src_addr, const src_t *end, EscapeInfo *escape, src_t *maximum) {
     const src_t *src = *src_addr;
     src_t max_char = *maximum;
 #if SSRJSON_IS_X64
@@ -38,7 +38,7 @@ force_inline int scan_string(const src_t **src_addr, const src_t *end, EscapeInf
         for (usize i = 0; i < block_count; ++i) {
             src_t ch = src[i];
             if (ch > block_max) block_max = ch;
-            special |= (ch < _ControlMax) | (ch == _Quote) | (ch == _Slash);
+            special |= (ch < CH_CTRL_MAX) | (ch == CH_QUOTE) | (ch == CH_SLASH);
         }
         if (special) break;
         if (block_max > max_char) max_char = block_max;
@@ -47,22 +47,22 @@ force_inline int scan_string(const src_t **src_addr, const src_t *end, EscapeInf
 #endif
     while (src < end) {
         src_t ch = *src;
-        if (ch < _ControlMax || ch == _Quote || ch == _Slash) break;
+        if (ch < CH_CTRL_MAX || ch == CH_QUOTE || ch == CH_SLASH) break;
         if (ch > max_char) max_char = ch;
         ++src;
     }
     *maximum = max_char;
     *src_addr = src;
     if (src == end) {
-        PyErr_SetString(JSONDecodeError, "Unexpected end of string");
+        PyErr_SetString(JsonDecodeError, "Unexpected end of string");
         return DECODE_LOOPSTATE_INVALID;
     }
-    if (*src == _Quote) return DECODE_LOOPSTATE_END;
-    if (*src == _Slash) {
+    if (*src == CH_QUOTE) return DECODE_LOOPSTATE_END;
+    if (*src == CH_SLASH) {
         *escape = do_decode_escape(src, end);
-        return escape->escape_val == _DECODE_UNICODE_ERR ? DECODE_LOOPSTATE_INVALID : DECODE_LOOPSTATE_ESCAPE;
+        return escape->escape_val == DEC_UNICODE_ERR ? DECODE_LOOPSTATE_INVALID : DECODE_LOOPSTATE_ESCAPE;
     }
-    PyErr_SetString(JSONDecodeError, "Invalid control character in string");
+    PyErr_SetString(JsonDecodeError, "Invalid control character in string");
     return DECODE_LOOPSTATE_INVALID;
 }
 

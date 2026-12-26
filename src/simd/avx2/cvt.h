@@ -31,25 +31,25 @@
 #include "simd/sse2/checker.h"
 #include "simd/sse4_1/common.h"
 
-force_inline const void *read_tail_mask_table_8(ssize);
+finline const void *read_tail_mask_table_8(ssize);
 #if __AVX512F__ && __AVX512CD__
-force_inline vec_u32_512_a cvt_u8_to_u32_512(vec_u8_128_a x);
-force_inline vec_u32_512_a cvt_u16_to_u32_512(vec_u16_256_a y);
-force_inline u64 get_high_bitmask_512(usize len);
+finline vec_u32_512_a cvt_u8_to_u32_512(vec_u8_128_a x);
+finline vec_u32_512_a cvt_u16_to_u32_512(vec_u16_256_a y);
+finline u64 get_high_bitmask_512(usize len);
 #endif
 #if __AVX512VL__ && __AVX512DQ__ && __AVX512BW__
-force_inline vec_u16_512_a cvt_u8_to_u16_512(vec_u8_256_a y);
+finline vec_u16_512_a cvt_u8_to_u16_512(vec_u8_256_a y);
 #endif
 
-force_inline vec_u16_256_a cvt_u8_to_u16_256(vec_u8_128_a x) { return _mm256_cvtepu8_epi16(x); }
+finline vec_u16_256_a cvt_u8_to_u16_256(vec_u8_128_a x) { return _mm256_cvtepu8_epi16(x); }
 
-force_inline vec_u32_256_a cvt_u8_to_u32_256(vec_u8_128_a x) { return _mm256_cvtepu8_epi32(x); }
+finline vec_u32_256_a cvt_u8_to_u32_256(vec_u8_128_a x) { return _mm256_cvtepu8_epi32(x); }
 
-force_inline vec_u32_256_a cvt_u16_to_u32_256(vec_u16_128_a x) { return _mm256_cvtepu16_epi32(x); }
+finline vec_u32_256_a cvt_u16_to_u32_256(vec_u16_128_a x) { return _mm256_cvtepu16_epi32(x); }
 
 // cvt up
 
-force_inline void cvt_to_dst_u8_u16_256(u16 *dst, vec_u8_256_a y) {
+finline void cvt_to_dst_u8_u16_256(u16 *dst, vec_u8_256_a y) {
 #if __AVX512VL__ && __AVX512DQ__ && __AVX512BW__
     *(vec_u16_512_u *)dst = cvt_u8_to_u16_512(y);
 #else
@@ -58,7 +58,7 @@ force_inline void cvt_to_dst_u8_u16_256(u16 *dst, vec_u8_256_a y) {
 #endif
 }
 
-force_inline void cvt_to_dst_u8_u32_256(u32 *dst, vec_u8_256_a y) {
+finline void cvt_to_dst_u8_u32_256(u32 *dst, vec_u8_256_a y) {
     vec_u8_128_a x1, x2;
     x1 = extract_128_from_256(y, 0);
     x2 = extract_128_from_256(y, 1);
@@ -73,7 +73,7 @@ force_inline void cvt_to_dst_u8_u32_256(u32 *dst, vec_u8_256_a y) {
 #endif
 }
 
-force_inline void cvt_to_dst_u16_u32_256(u32 *dst, vec_u16_256_a y) {
+finline void cvt_to_dst_u16_u32_256(u32 *dst, vec_u16_256_a y) {
 #if __AVX512F__ && __AVX512CD__
     *(vec_u32_512_u *)dst = cvt_u16_to_u32_512(y);
 #else
@@ -84,11 +84,11 @@ force_inline void cvt_to_dst_u16_u32_256(u32 *dst, vec_u16_256_a y) {
 
 // cvt down
 
-force_inline void cvt_to_dst_u16_u8_256(u8 *dst, vec_u16_256_a y) { *(vec_u8_128_u *)dst = cvt_u16_to_u8_256(y); }
+finline void cvt_to_dst_u16_u8_256(u8 *dst, vec_u16_256_a y) { *(vec_u8_128_u *)dst = cvt_u16_to_u8_256(y); }
 
-force_inline void cvt_to_dst_u32_u8_256(u8 *dst, vec_u32_256_a y) { *(vec_u8_64_u *)dst = cvt_u32_to_u8_256(y); }
+finline void cvt_to_dst_u32_u8_256(u8 *dst, vec_u32_256_a y) { *(vec_u8_64_u *)dst = cvt_u32_to_u8_256(y); }
 
-force_inline void cvt_to_dst_u32_u16_256(u16 *dst, vec_u32_256_a y) { *(vec_u16_128_u *)dst = cvt_u32_to_u16_256(y); }
+finline void cvt_to_dst_u32_u16_256(u16 *dst, vec_u32_256_a y) { *(vec_u16_128_u *)dst = cvt_u32_to_u16_256(y); }
 
 /*==============================================================================
  * `avx2_trailing_cvt` Series.
@@ -98,10 +98,10 @@ force_inline void cvt_to_dst_u32_u16_256(u16 *dst, vec_u32_256_a y) { *(vec_u16_
  * bytes after `dst` are writable.
  *============================================================================*/
 
-force_inline void __avx2_trailing_cvt_same_size(const void *__src, const void *__src_end, void *__dst) {
-    const u8 *const src = ssrjson_cast(u8 *, __src);
-    const u8 *const end = ssrjson_cast(u8 *, __src_end);
-    u8 *const dst = ssrjson_cast(u8 *, __dst);
+finline void __avx2_trailing_cvt_same_size(const void *__src, const void *__src_end, void *__dst) {
+    const u8 *const src = cast(u8 *, __src);
+    const u8 *const end = cast(u8 *, __src_end);
+    u8 *const dst = cast(u8 *, __dst);
     const usize len = end - src;
     const usize shift = len < 16 ? 16 - len : 0;
     const usize offset = len < 16 ? 0 : len - 16;
@@ -112,21 +112,21 @@ force_inline void __avx2_trailing_cvt_same_size(const void *__src, const void *_
     *(vec_u8_128_u *)dst = head;
 }
 
-force_inline void avx2_trailing_cvt_u8_u8(const u8 *src, const u8 *src_end, u8 *dst) {
+finline void avx2_trailing_cvt_u8_u8(const u8 *src, const u8 *src_end, u8 *dst) {
     __avx2_trailing_cvt_same_size(src, src_end, dst);
 }
 
-force_inline void avx2_trailing_cvt_u16_u16(const u16 *src, const u16 *src_end, u16 *dst) {
+finline void avx2_trailing_cvt_u16_u16(const u16 *src, const u16 *src_end, u16 *dst) {
     __avx2_trailing_cvt_same_size(src, src_end, dst);
 }
 
-force_inline void avx2_trailing_cvt_u32_u32(const u32 *src, const u32 *src_end, u32 *dst) {
+finline void avx2_trailing_cvt_u32_u32(const u32 *src, const u32 *src_end, u32 *dst) {
     __avx2_trailing_cvt_same_size(src, src_end, dst);
 }
 
 // trailing cvt (up)
 
-force_inline void avx2_trailing_cvt_u8_u16(const u8 *src, const u8 *src_end, u16 *dst) {
+finline void avx2_trailing_cvt_u8_u16(const u8 *src, const u8 *src_end, u16 *dst) {
     const usize half = 32 / 2 / sizeof(u8);
     // 16 bytes before src_end
     const u8 *t1 = src_end - half;
@@ -142,11 +142,11 @@ force_inline void avx2_trailing_cvt_u8_u16(const u8 *src, const u8 *src_end, u16
     int shl2 = t1_before_src ? 0 : __shl2;
     s1 = runtime_byte_rshift_128(s1, shl1);
     s2 = runtime_byte_rshift_128(s2, shl2);
-    *(ssrjson_cast(vec_u16_256_u *, dst) + 0) = cvt_u8_to_u16_256(s1);
-    *(ssrjson_cast(vec_u16_256_u *, dst) + 1) = cvt_u8_to_u16_256(s2);
+    *(cast(vec_u16_256_u *, dst) + 0) = cvt_u8_to_u16_256(s1);
+    *(cast(vec_u16_256_u *, dst) + 1) = cvt_u8_to_u16_256(s2);
 }
 
-force_inline void avx2_trailing_cvt_u8_u32(const u8 *src, const u8 *src_end, u32 *dst) {
+finline void avx2_trailing_cvt_u8_u32(const u8 *src, const u8 *src_end, u32 *dst) {
     const usize half = 32 / 2 / sizeof(u8);
     // 16 bytes before src_end
     const u8 *t1 = src_end - half;
@@ -170,7 +170,7 @@ force_inline void avx2_trailing_cvt_u8_u32(const u8 *src, const u8 *src_end, u32
     *(vec_u32_256_u *)(dst + 24) = cvt_u8_to_u32_256(x4);
 }
 
-force_inline void avx2_trailing_cvt_u16_u32(const u16 *src, const u16 *src_end, u32 *dst) {
+finline void avx2_trailing_cvt_u16_u32(const u16 *src, const u16 *src_end, u32 *dst) {
     const usize half = 32 / 2 / sizeof(u16);
     // 16 bytes before src_end
     const u16 *t1 = src_end - half;
@@ -186,12 +186,12 @@ force_inline void avx2_trailing_cvt_u16_u32(const u16 *src, const u16 *src_end, 
     int shl2 = t1_before_src ? 0 : __shl2;
     s1 = runtime_byte_rshift_128(s1, shl1);
     s2 = runtime_byte_rshift_128(s2, shl2);
-    *(ssrjson_cast(vec_u32_256_u *, dst) + 0) = cvt_u16_to_u32_256(s1);
-    *(ssrjson_cast(vec_u32_256_u *, dst) + 1) = cvt_u16_to_u32_256(s2);
+    *(cast(vec_u32_256_u *, dst) + 0) = cvt_u16_to_u32_256(s1);
+    *(cast(vec_u32_256_u *, dst) + 1) = cvt_u16_to_u32_256(s2);
 }
 
 // trailing cvt (down)
-force_inline void avx2_trailing_cvt_u16_u8(const u16 *src, const u16 *src_end, u8 *dst) {
+finline void avx2_trailing_cvt_u16_u8(const u16 *src, const u16 *src_end, u8 *dst) {
     const usize half = 32 / 2 / sizeof(u16);
     // 16 bytes before src_end
     const u16 *t1 = src_end - half;
@@ -207,10 +207,10 @@ force_inline void avx2_trailing_cvt_u16_u8(const u16 *src, const u16 *src_end, u
     int shl2 = t1_before_src ? 0 : __shl2;
     s1 = runtime_byte_rshift_128(s1, shl1);
     s2 = runtime_byte_rshift_128(s2, shl2);
-    *ssrjson_cast(vec_u8_128_u *, dst) = _mm_packus_epi16(s1, s2);
+    *cast(vec_u8_128_u *, dst) = _mm_packus_epi16(s1, s2);
 }
 
-force_inline void avx2_trailing_cvt_u32_u8(const u32 *src, const u32 *src_end, u8 *dst) {
+finline void avx2_trailing_cvt_u32_u8(const u32 *src, const u32 *src_end, u8 *dst) {
     const usize half = 32 / 2 / sizeof(u32);
     // 16 bytes before src_end
     const u32 *t1 = src_end - half;
@@ -225,8 +225,8 @@ force_inline void avx2_trailing_cvt_u32_u8(const u32 *src, const u32 *src_end, u
     int shl2 = t1_before_src ? 0 : __shl2;
     assert(shl1 >= 0 && shl1 < 4);
     assert(shl2 >= 0 && shl2 <= 4);
-    s1 = _mm_shuffle_epi8(s1, *ssrjson_cast(vec_u8_128_a *, &_AVX2TrailingCvtRShiftMaskTable32to8[shl1][0]));
-    s2 = _mm_shuffle_epi8(s2, *ssrjson_cast(vec_u8_128_a *, &_AVX2TrailingCvtRShiftMaskTable32to8[shl2][0]));
+    s1 = _mm_shuffle_epi8(s1, *cast(vec_u8_128_a *, &Avx2CvtRShiftMaskU32ToU8[shl1][0]));
+    s2 = _mm_shuffle_epi8(s2, *cast(vec_u8_128_a *, &Avx2CvtRShiftMaskU32ToU8[shl2][0]));
     // vmovd
     memcpy(dst, &s1, 4);
     // vmovd

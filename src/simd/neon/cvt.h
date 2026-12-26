@@ -28,20 +28,20 @@
 //
 #include "common.h"
 
-force_inline void cvt_to_dst_u8_u8_128(u8 *dst, vec_u8_128_a x) { *(vec_u8_128_u *)dst = x; }
+finline void cvt_to_dst_u8_u8_128(u8 *dst, vec_u8_128_a x) { *(vec_u8_128_u *)dst = x; }
 
-force_inline void cvt_to_dst_u16_u16_128(u16 *dst, vec_u16_128_a x) { *(vec_u16_128_u *)dst = x; }
+finline void cvt_to_dst_u16_u16_128(u16 *dst, vec_u16_128_a x) { *(vec_u16_128_u *)dst = x; }
 
-force_inline void cvt_to_dst_u32_u32_128(u32 *dst, vec_u32_128_a x) { *(vec_u32_128_u *)dst = x; }
+finline void cvt_to_dst_u32_u32_128(u32 *dst, vec_u32_128_a x) { *(vec_u32_128_u *)dst = x; }
 
 // cvt up
 
-force_inline void cvt_to_dst_u8_u16_128(u16 *dst, vec_u8_128_a x) {
+finline void cvt_to_dst_u8_u16_128(u16 *dst, vec_u8_128_a x) {
     *(vec_u16_128_u *)(dst + 0) = vmovl_u8(vget_low_u8(x));
     *(vec_u16_128_u *)(dst + 8) = vmovl_u8(vget_high_u8(x));
 }
 
-force_inline void cvt_to_dst_u8_u32_128(u32 *dst, vec_u8_128_a x) {
+finline void cvt_to_dst_u8_u32_128(u32 *dst, vec_u8_128_a x) {
     vec_u16_128_a x16_0 = vmovl_u8(vget_low_u8(x));
     vec_u16_128_a x16_1 = vmovl_u8(vget_high_u8(x));
     *(vec_u32_128_u *)(dst + 0) = vmovl_u16(vget_low_u16(x16_0));
@@ -50,17 +50,17 @@ force_inline void cvt_to_dst_u8_u32_128(u32 *dst, vec_u8_128_a x) {
     *(vec_u32_128_u *)(dst + 12) = vmovl_u16(vget_high_u16(x16_1));
 }
 
-force_inline void cvt_to_dst_u16_u32_128(u32 *dst, vec_u16_128_a x) {
+finline void cvt_to_dst_u16_u32_128(u32 *dst, vec_u16_128_a x) {
     *(vec_u32_128_u *)(dst + 0) = vmovl_u16(vget_low_u16(x));
     *(vec_u32_128_u *)(dst + 4) = vmovl_u16(vget_high_u16(x));
 }
 
 // cvt down
 
-force_inline void cvt_to_dst_u16_u8_128(u8 *dst, vec_u16_128_a x) { *(vec_u8_64_u *)dst = cvt_u16_to_u8_128(x); }
+finline void cvt_to_dst_u16_u8_128(u8 *dst, vec_u16_128_a x) { *(vec_u8_64_u *)dst = cvt_u16_to_u8_128(x); }
 
-force_inline void cvt_to_dst_u32_u8_128(u8 *dst, vec_u32_128_a x) { *(vec_u8_32_u *)dst = cvt_u32_to_u8_128(x); }
+finline void cvt_to_dst_u32_u8_128(u8 *dst, vec_u32_128_a x) { *(vec_u8_32_u *)dst = cvt_u32_to_u8_128(x); }
 
-force_inline void cvt_to_dst_u32_u16_128(u16 *dst, vec_u32_128_a x) { *(vec_u16_64_u *)dst = cvt_u32_to_u16_128(x); }
+finline void cvt_to_dst_u32_u16_128(u16 *dst, vec_u32_128_a x) { *(vec_u16_64_u *)dst = cvt_u32_to_u16_128(x); }
 
 #endif // SSRJSON_SIMD_NEON_CVT_H

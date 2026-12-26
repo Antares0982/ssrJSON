@@ -25,7 +25,7 @@
 
 #include "impl.h"
 
-force_inline bool __memcmp_neq_short(u8 **x_addr, u8 **y_addr, usize *size_addr, usize small_cmp_size) {
+finline bool __memcmp_neq_short(u8 **x_addr, u8 **y_addr, usize *size_addr, usize small_cmp_size) {
     if (*size_addr >= small_cmp_size) {
         if (memcmp(*x_addr, *y_addr, small_cmp_size)) return true;
         *size_addr -= small_cmp_size;
@@ -37,7 +37,7 @@ force_inline bool __memcmp_neq_short(u8 **x_addr, u8 **y_addr, usize *size_addr,
 
 /* Compare memory blocks smaller than (or equal to) 64 bytes.
  * Return non-zero if not equal (be compatible with memcmp().) */
-force_inline int ssrjson_memcmp_neq_le64(u8 *x, u8 *y, usize size) {
+finline int mem_neq_le64(u8 *x, u8 *y, usize size) {
 #if SSRJSON_SCALAR
     assert(size <= 64);
     return memcmp(x, y, size) != 0;

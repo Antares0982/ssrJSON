@@ -76,9 +76,9 @@
 //     return (u16)_mm512_movepi32_mask(z);
 // }
 
-force_inline vec_u16_512_a cvt_u8_to_u16_512(vec_u8_256_a y) { return _mm512_cvtepu8_epi16(y); }
+finline vec_u16_512_a cvt_u8_to_u16_512(vec_u8_256_a y) { return _mm512_cvtepu8_epi16(y); }
 
-force_inline vec_u8_128_a cvt_u32_to_u8_512(vec_u32_512_a z) {
+finline vec_u8_128_a cvt_u32_to_u8_512(vec_u32_512_a z) {
     vec_u8_512_a shuffler = {0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
                              //
                              0x80, 0x80, 0x80, 0x80, 0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,

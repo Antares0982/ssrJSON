@@ -33,7 +33,7 @@
 
 #include "compile_context/w_in.inl.h"
 
-force_inline ssrjson_nofail dst_t *write_unicode_bool(dst_t *writer, bool is_false) {
+finline nofail dst_t *write_unicode_bool(dst_t *writer, bool is_false) {
     static const dst_t true_buf[8] = {'t', 'r', 'u', 'e', ',', 0, 0, 0};
     static const dst_t false_buf[8] = {'f', 'a', 'l', 's', 'e', ',', 0, 0};
     const dst_t *copy_from = is_false ? false_buf : true_buf;
@@ -42,11 +42,11 @@ force_inline ssrjson_nofail dst_t *write_unicode_bool(dst_t *writer, bool is_fal
     return writer;
 }
 
-force_inline ssrjson_nofail dst_t *write_unicode_bool_numpy(dst_t *writer, bool is_true) {
+finline nofail dst_t *write_unicode_bool_numpy(dst_t *writer, bool is_true) {
     return write_unicode_bool(writer, !is_true);
 }
 
-force_inline ssrjson_nofail dst_t *write_unicode_null(dst_t *writer) {
+finline nofail dst_t *write_unicode_null(dst_t *writer) {
     // ucs case       -> 1, 2, 4
     // expected bytes -> 5,10,20
     // written bytes  -> 8,16,24/32
@@ -72,7 +72,7 @@ force_inline ssrjson_nofail dst_t *write_unicode_null(dst_t *writer) {
     return writer;
 }
 
-force_inline ssrjson_nofail dst_t *write_unicode_empty_arr(dst_t *writer) {
+finline nofail dst_t *write_unicode_empty_arr(dst_t *writer) {
     // reserve count = 4
     *writer++ = '[';
     *writer++ = ']';
@@ -83,13 +83,13 @@ force_inline ssrjson_nofail dst_t *write_unicode_empty_arr(dst_t *writer) {
     return writer;
 }
 
-force_inline ssrjson_nofail dst_t *write_unicode_arr_begin(dst_t *writer) {
+finline nofail dst_t *write_unicode_arr_begin(dst_t *writer) {
     // reserve count = 1
     *writer++ = '[';
     return writer;
 }
 
-force_inline ssrjson_nofail dst_t *write_unicode_empty_obj(dst_t *writer) {
+finline nofail dst_t *write_unicode_empty_obj(dst_t *writer) {
     // reserve count = 4
     *writer++ = '{';
     *writer++ = '}';
@@ -100,20 +100,20 @@ force_inline ssrjson_nofail dst_t *write_unicode_empty_obj(dst_t *writer) {
     return writer;
 }
 
-force_inline ssrjson_nofail dst_t *write_unicode_obj_begin(dst_t *writer) {
+finline nofail dst_t *write_unicode_obj_begin(dst_t *writer) {
     // reserve count = 1
     *writer++ = '{';
     return writer;
 }
 
-force_inline ssrjson_nofail dst_t *write_unicode_obj_end(dst_t *writer) {
+finline nofail dst_t *write_unicode_obj_end(dst_t *writer) {
     // reserve count = 2
     *writer++ = '}';
     *writer++ = ',';
     return writer;
 }
 
-force_inline ssrjson_nofail dst_t *write_unicode_arr_end(dst_t *writer) {
+finline nofail dst_t *write_unicode_arr_end(dst_t *writer) {
     // reserve count = 2
     *writer++ = ']';
     *writer++ = ',';

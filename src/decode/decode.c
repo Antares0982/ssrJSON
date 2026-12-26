@@ -39,17 +39,17 @@ static_assert((SSRJSON_STRING_BUFFER_SIZE % 64) == 0, "(SSRJSON_STRING_BUFFER_SI
 
 
 #if SSRJSON_ENABLE_TRACE
-ssize max_str_len = 0;
-int __count_trace[SSRJSON_OP_BITCOUNT_MAX] = {0};
-int __hash_trace[SSRJSON_KEY_CACHE_SIZE] = {0};
-usize __hash_hit_counter = 0;
-usize __hash_add_key_call_count = 0;
+ssize TraceMaxStrLen = 0;
+int TraceOpCount[SSRJSON_OP_BITCOUNT_MAX] = {0};
+int TraceHashBuckets[SSRJSON_KEY_CACHE_SIZE] = {0};
+usize TraceHashHits = 0;
+usize TraceHashAdds = 0;
 
-#    define SSRJSON_TRACE_STR_LEN(_len) max_str_len = max_str_len > _len ? max_str_len : _len
+#    define SSRJSON_TRACE_STR_LEN(_len) TraceMaxStrLen = TraceMaxStrLen > _len ? TraceMaxStrLen : _len
 #    define SSRJSON_TRACE_HASH(_hash) \
-        __hash_add_key_call_count++;  \
-        __hash_trace[_hash & (SSRJSON_KEY_CACHE_SIZE - 1)]++
-#    define SSRJSON_TRACE_CACHE_HIT() __hash_hit_counter++
+        TraceHashAdds++;              \
+        TraceHashBuckets[_hash & (SSRJSON_KEY_CACHE_SIZE - 1)]++
+#    define SSRJSON_TRACE_CACHE_HIT() TraceHashHits++
 #    define SSRJSON_TRACE_HASH_CONFLICT(_hash)                            \
         printf("hash conflict: %lld, index=%lld\n", (long long int)_hash, \
                (long long int)(_hash & (SSRJSON_KEY_CACHE_SIZE - 1)))
@@ -60,8 +60,7 @@ usize __hash_add_key_call_count = 0;
 #    define SSRJSON_TRACE_HASH_CONFLICT(_hash) (void)(0)
 #endif // SSRJSON_ENABLE_TRACE
 
-force_inline PyObject *make_string(const u8 *unicode_str, ssize len, int kind,
-                                   ssrjson_compiletime bool is_key DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
+finline PyObject *make_string(const u8 *unicode_str, ssize len, int kind, ct_arg bool is_key kc_param) {
     SSRJSON_TRACE_STR_LEN(len);
     PyObject *obj;
     decode_keyhash_t hash;
@@ -71,28 +70,28 @@ force_inline PyObject *make_string(const u8 *unicode_str, ssize len, int kind,
     bool ascii;
 
     switch (kind) {
-        case SSRJSON_STRING_TYPE_ASCII: {
+        case STR_KIND_ASCII: {
             ascii = true;
             pyunicode_kind = 1;
             real_len = len;
             offset = sizeof(PyASCIIObject);
             break;
         }
-        case SSRJSON_STRING_TYPE_LATIN1: {
+        case STR_KIND_UCS1: {
             ascii = false;
             pyunicode_kind = 1;
             real_len = len;
             offset = sizeof(PyCompactUnicodeObject);
             break;
         }
-        case SSRJSON_STRING_TYPE_UCS2: {
+        case STR_KIND_UCS2: {
             ascii = false;
             pyunicode_kind = 2;
             real_len = len * 2;
             offset = sizeof(PyCompactUnicodeObject);
             break;
         }
-        case SSRJSON_STRING_TYPE_UCS4: {
+        case STR_KIND_UCS4: {
             ascii = false;
             pyunicode_kind = 4;
             real_len = len * 4;
@@ -100,24 +99,24 @@ force_inline PyObject *make_string(const u8 *unicode_str, ssize len, int kind,
             break;
         }
         default:
-            ssrjson_unreachable();
+            unreachable();
     }
 
     bool should_cache = (is_key && real_len && likely(real_len <= 64));
 
     if (should_cache) {
         hash = XXH3_64bits(unicode_str, real_len);
-        obj = get_key_cache(unicode_str, hash, real_len, kind DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        obj = get_key_cache(unicode_str, hash, real_len, kind kc_arg);
         if (obj) { return obj; }
     }
 
     obj = create_empty_unicode(len, kind);
     if (unlikely(!obj)) return NULL;
-    ssrjson_memcpy(ssrjson_cast(u8 *, obj) + offset, unicode_str, real_len);
-    if (should_cache) { add_key_cache(hash, obj, real_len, kind DECODER_TLS_KEYCACHE_ADDITIONAL_ARG); }
+    fast_memcpy(cast(u8 *, obj) + offset, unicode_str, real_len);
+    if (should_cache) { add_key_cache(hash, obj, real_len, kind kc_arg); }
 success:
-    if (ssrjson_consteval(is_key)) {
-        PyASCIIObject *ascii_obj = ssrjson_pyascii_cast(obj);
+    if (ct_if(is_key)) {
+        PyASCIIObject *ascii_obj = py_ascii(obj);
         if (len) {
             assert(ascii_obj->hash == -1);
             make_hash(ascii_obj, unicode_str, real_len);
@@ -134,7 +133,7 @@ success:
         do {                                                    \
             for (int i = 0; i < SSRJSON_OP_BITCOUNT_MAX; i++) { \
                 if (x & (1 << i)) {                             \
-                    __count_trace[i]++;                         \
+                    TraceOpCount[i]++;                          \
                     break;                                      \
                 }                                               \
             }                                                   \
@@ -149,20 +148,20 @@ bool _decode_obj_stack_resize(decode_obj_stack_ptr_t *decode_obj_writer_addr,
                               decode_obj_stack_ptr_t *decode_obj_stack_addr,
                               decode_obj_stack_ptr_t *decode_obj_stack_end_addr);
 
-force_inline bool _decoder_push_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                                    decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                                    decode_obj_stack_ptr_t *decode_obj_stack_end_addr, pyobj_ptr_t obj) {
+finline bool _decoder_push_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr,
+                               decode_obj_stack_ptr_t *decode_obj_stack_addr,
+                               decode_obj_stack_ptr_t *decode_obj_stack_end_addr, pyobj_ptr_t obj) {
     static_assert(
             ((ssize)SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE << 1) > 0, "(SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE << 1) > 0");
     if (unlikely((*decode_obj_writer_addr) >= (*decode_obj_stack_end_addr))) {
         bool c = _decode_obj_stack_resize(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr);
-        return_if_unlikely(!c);
+        ret_if(!c);
     }
     *(*decode_obj_writer_addr)++ = obj;
     return true;
 }
 
-force_inline PyObject *decode_build_list(PyObject **items, usize len) {
+finline PyObject *decode_build_list(PyObject **items, usize len) {
     PyObject *list = PyList_New(len);
     if (unlikely(!list)) {
         for (usize j = 0; j < len; j++) { Py_DECREF(items[j]); }
@@ -175,7 +174,7 @@ force_inline PyObject *decode_build_list(PyObject **items, usize len) {
     return list;
 }
 
-force_inline PyObject *decode_build_tuple(PyObject **items, usize len) {
+finline PyObject *decode_build_tuple(PyObject **items, usize len) {
     PyObject *tuple = PyTuple_New(len);
     if (unlikely(!tuple)) {
         for (usize j = 0; j < len; j++) { Py_DECREF(items[j]); }
@@ -185,7 +184,7 @@ force_inline PyObject *decode_build_tuple(PyObject **items, usize len) {
     return tuple;
 }
 
-force_inline PyObject *decode_build_dict(PyObject **items, usize dict_len) {
+finline PyObject *decode_build_dict(PyObject **items, usize dict_len) {
     PyObject *dict = _PyDict_NewPresized((ssize)dict_len);
     usize j = 0;
     if (unlikely(!dict)) goto fail;
@@ -194,7 +193,7 @@ force_inline PyObject *decode_build_dict(PyObject **items, usize dict_len) {
         PyObject *val = items[2 * j + 1];
         assert(PyUnicode_Check(key));
         assert(((PyASCIIObject *)key)->hash != -1);
-        int retcode = _PyDict_SetItem_KnownHash(dict, key, val, ssrjson_pyascii_cast(key)->hash); // this may fail
+        int retcode = _PyDict_SetItem_KnownHash(dict, key, val, py_ascii(key)->hash); // this may fail
         if (unlikely(retcode)) goto fail;
         Py_DECREF(key);
         Py_DecRef_NoCheck(val);
@@ -207,68 +206,62 @@ fail:
     return NULL;
 }
 
-force_inline bool decode_arr(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize arr_len) {
+finline bool decode_arr(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
+                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize arr_len) {
     decode_obj_stack_ptr_t list_val_start = (*decode_obj_writer_addr) - arr_len;
     assert(list_val_start >= (*decode_obj_stack_addr));
     PyObject *list = decode_build_list(list_val_start, arr_len);
     (*decode_obj_writer_addr) = list_val_start;
-    return_if_unlikely(!list);
+    ret_if(!list);
     return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, list);
 }
 
-force_inline bool decode_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize dict_len) {
+finline bool decode_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
+                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize dict_len) {
     decode_obj_stack_ptr_t dict_val_start = (*decode_obj_writer_addr) - dict_len * 2;
     PyObject *dict = decode_build_dict(dict_val_start, dict_len);
     (*decode_obj_writer_addr) = dict_val_start;
-    return_if_unlikely(!dict);
+    ret_if(!dict);
     return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, dict);
 }
 
-force_inline bool decode_null(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                              decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                              decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
+finline bool decode_null(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
+                         decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
     SSRJSON_TRACE_OP(SSRJSON_OP_CONSTANTS);
     Py_Immortal_IncRef(Py_None);
     return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, Py_None);
 }
 
-force_inline bool decode_false(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                               decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                               decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
+finline bool decode_false(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
+                          decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
     SSRJSON_TRACE_OP(SSRJSON_OP_CONSTANTS);
     Py_Immortal_IncRef(Py_False);
     return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, Py_False);
 }
 
-force_inline bool decode_true(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                              decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                              decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
+finline bool decode_true(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
+                         decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
     SSRJSON_TRACE_OP(SSRJSON_OP_CONSTANTS);
     Py_Immortal_IncRef(Py_True);
     return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, Py_True);
 }
 
-force_inline bool decode_nan(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                             decode_obj_stack_ptr_t *decode_obj_stack_end_addr, bool is_signed) {
+finline bool decode_nan(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
+                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr, bool is_signed) {
     SSRJSON_TRACE_OP(SSRJSON_OP_NAN_INF);
     PyObject *o = PyFloat_FromDouble(is_signed ? -fabs(Py_NAN) : fabs(Py_NAN));
-    return_if_unlikely(!o);
+    ret_if(!o);
     return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, o);
 }
 
-force_inline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, PyObject *kwnames, PyObject **s_out,
-                                          PyObject **type_out) {
+finline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, PyObject *kwnames, PyObject **s_out,
+                                     PyObject **type_out) {
     assert(kwnames);
     PyObject *s;
     PyObject *type;
     //
-    const bool nonstrict_argparse = _NonstrictArgparse;
-    bool invalid_arg_checked = _InvalidArgChecked;
+    const bool nonstrict_argparse = NonstrictArgparse;
+    bool invalid_arg_checked = InvalidArgWarned;
     //
     usize nkwargs = PyTuple_GET_SIZE(kwnames);
     usize nargs = npargs + nkwargs;
@@ -329,7 +322,7 @@ force_inline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, P
         }
         if (!invalid_arg_checked) {
             fprintf(stderr, "Warning: some options are not supported in this version of ssrjson\n");
-            _InvalidArgChecked = 1;
+            InvalidArgWarned = 1;
             invalid_arg_checked = true;
         }
     }
@@ -345,14 +338,14 @@ force_inline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, P
 
 /* Non-compact str (subclass instances, legacy strings before 3.12) keeps its characters in an exactly sized
  * buffer that the SIMD readers must not over-read. Returns a compact copy (new reference), or NULL on error. */
-force_inline PyObject *make_compact_unicode_copy(PyObject *s) {
+finline PyObject *make_compact_unicode_copy(PyObject *s) {
 #if PY_MINOR_VERSION < 12
     if (unlikely(PyUnicode_READY(s) < 0)) return NULL;
 #endif
     return PyUnicode_FromKindAndData(PyUnicode_KIND(s), PyUnicode_DATA(s), PyUnicode_GET_LENGTH(s));
 }
 
-force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
+finline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
     PyObject *ret;
     DecoderBuffers *decoder_context;
 #if !SSRJSON_GIL_ENABLED
@@ -367,10 +360,10 @@ force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
     }
 #endif
 #if SSRJSON_GIL_ENABLED
-    const bool use_default_ctx = likely(!_DefaultDecoderCtxInUse);
+    const bool use_default_ctx = likely(!DefaultDecCtxInUse);
     if (use_default_ctx) {
-        decoder_context = &_DefaultDecoderCtx;
-        _DefaultDecoderCtxInUse = true;
+        decoder_context = &DefaultDecCtx;
+        DefaultDecCtxInUse = true;
     } else
 #endif
     {
@@ -382,7 +375,7 @@ force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
         }
         if (!tls_data_ptr->cur_buffer) {
             // this is the first ctx
-            DecoderBufferLinkedList *new_linked_list = ssrjson_aligned_alloc(64, sizeof(DecoderBufferLinkedList));
+            DecoderBufferLinkedList *new_linked_list = aligned_malloc(64, sizeof(DecoderBufferLinkedList));
             if (unlikely(!new_linked_list)) {
                 PyErr_NoMemory();
                 return NULL;
@@ -411,7 +404,7 @@ force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
                     return NULL;
                 }
                 // create new
-                DecoderBufferLinkedList *new_linked_list = ssrjson_aligned_alloc(64, sizeof(DecoderBufferLinkedList));
+                DecoderBufferLinkedList *new_linked_list = aligned_malloc(64, sizeof(DecoderBufferLinkedList));
                 if (unlikely(!new_linked_list)) {
                     PyErr_NoMemory();
                     return NULL;
@@ -430,36 +423,36 @@ force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
     //
     if (PyUnicode_Check(s)) {
         PyObject *compact_copy = NULL;
-        if (unlikely(!ssrjson_pyascii_cast(s)->state.compact)) {
+        if (unlikely(!py_ascii(s)->state.compact)) {
             s = compact_copy = make_compact_unicode_copy(s);
             if (unlikely(!s)) {
                 ret = NULL;
                 goto done;
             }
         }
-        PyASCIIObject *ascii_head = ssrjson_pyascii_cast(s);
-        PyUnicodeObject *in_unicode = ssrjson_pyunicode_cast(s);
+        PyASCIIObject *ascii_head = py_ascii(s);
+        PyUnicodeObject *in_unicode = py_uni(s);
         int pyunicode_kind = ascii_head->state.ascii ? 0 : ascii_head->state.kind;
         switch (pyunicode_kind) {
-            case SSRJSON_STRING_TYPE_ASCII: {
-                ret = decode_ascii(decoder_context, in_unicode, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+            case STR_KIND_ASCII: {
+                ret = decode_ascii(decoder_context, in_unicode, schema kc_arg);
                 break;
             }
-            case SSRJSON_STRING_TYPE_LATIN1: {
-                ret = decode_ucs1(decoder_context, in_unicode, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+            case STR_KIND_UCS1: {
+                ret = decode_ucs1(decoder_context, in_unicode, schema kc_arg);
                 break;
             }
-            case SSRJSON_STRING_TYPE_UCS2: {
-                ret = decode_ucs2(decoder_context, in_unicode, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+            case STR_KIND_UCS2: {
+                ret = decode_ucs2(decoder_context, in_unicode, schema kc_arg);
                 break;
             }
-            case SSRJSON_STRING_TYPE_UCS4: {
-                ret = decode_ucs4(decoder_context, in_unicode, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+            case STR_KIND_UCS4: {
+                ret = decode_ucs4(decoder_context, in_unicode, schema kc_arg);
                 break;
             }
             default: {
                 ret = NULL;
-                ssrjson_unreachable();
+                unreachable();
             }
         }
         Py_XDECREF(compact_copy);
@@ -473,7 +466,7 @@ force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
             ret = NULL;
             goto done;
         }
-        ret = ssrjson_decode_bytes(decoder_context, buffer, length, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        ret = ssrjson_decode_bytes(decoder_context, buffer, length, schema kc_arg);
         goto done;
     }
     //
@@ -481,7 +474,7 @@ force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
 #if SSRJSON_GIL_ENABLED || SSRJSON_FREE_THREADING_LOCKFREE
         char *buffer = PyByteArray_AS_STRING(s);
         ssize length = PyByteArray_GET_SIZE(s);
-        ret = ssrjson_decode_bytes(decoder_context, buffer, length, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
+        ret = ssrjson_decode_bytes(decoder_context, buffer, length, schema kc_arg);
 #else
         // Another thread may resize the bytearray while it is read; copy its storage while holding the
         // object's critical section, which every resize also takes (same as bytearray.copy()).
@@ -508,26 +501,26 @@ fail:;
 done:;
 #if SSRJSON_GIL_ENABLED
     if (likely(use_default_ctx)) {
-        _DefaultDecoderCtxInUse = false;
+        DefaultDecCtxInUse = false;
     } else
 #endif
     {
         DecoderBufferLinkedList *used_buffer = tls_data_ptr->cur_buffer;
         DecoderBufferLinkedList *goback_buffer = used_buffer->prev;
         if (unlikely(used_buffer->next)) {
-            ssrjson_aligned_free(used_buffer->next);
+            aligned_free(used_buffer->next);
             used_buffer->next = NULL;
         }
 #if SSRJSON_GIL_ENABLED
         if (likely(!goback_buffer)) {
             // head buffer, free it
             assert(used_buffer->level == 0);
-            ssrjson_aligned_free(used_buffer);
+            aligned_free(used_buffer);
         }
         tls_data_ptr->cur_buffer = goback_buffer;
 #else
         if (unlikely(goback_buffer)) {
-            ssrjson_aligned_free(used_buffer);
+            aligned_free(used_buffer);
             tls_data_ptr->cur_buffer = goback_buffer;
             goback_buffer->next = NULL;
         }
@@ -535,12 +528,12 @@ done:;
     }
     //
     if (unlikely(!ret && !PyErr_Occurred())) {
-        PyErr_SetString(JSONDecodeError, "Failed to decode JSON: unknown error");
+        PyErr_SetString(JsonDecodeError, "Failed to decode JSON: unknown error");
     }
     return ret;
 }
 
-PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames) {
+PyObject *simd_sym(ssrjson_loads)(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames) {
     PyObject *s;
     PyObject *type = NULL;
     SchemaNode *schema = NULL;

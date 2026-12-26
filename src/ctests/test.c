@@ -33,19 +33,19 @@
 
 #if BUILD_MULTI_LIB && SSRJSON_SIMD_X64
 #    if _CompileVectorBits == 512
-#        define GUARDED_SIMD                         \
-            do {                                     \
-                if (!_SupportAVX512) return SKIPPED; \
+#        define GUARDED_SIMD                        \
+            do {                                    \
+                if (!SupportAvx512) return SKIPPED; \
             } while (0)
 #    elif _CompileVectorBits == 256
-#        define GUARDED_SIMD                       \
-            do {                                   \
-                if (!_SupportAVX2) return SKIPPED; \
+#        define GUARDED_SIMD                      \
+            do {                                  \
+                if (!SupportAvx2) return SKIPPED; \
             } while (0)
 #    else
-#        define GUARDED_SIMD                       \
-            do {                                   \
-                if (!_SupportSSE4) return SKIPPED; \
+#        define GUARDED_SIMD                      \
+            do {                                  \
+                if (!SupportSse4) return SKIPPED; \
             } while (0)
 #    endif
 #else
@@ -54,7 +54,7 @@
 
 
 #if !SSRJSON_SCALAR
-int SIMD_NAME_MODIFIER(test_cvt_u8_to_u16)(void) {
+int simd_sym(test_cvt_u8_to_u16)(void) {
     GUARDED_SIMD;
 #    if (SSRJSON_SIMD_NEON)
     u8 input[16];
@@ -91,7 +91,7 @@ int SIMD_NAME_MODIFIER(test_cvt_u8_to_u16)(void) {
     return PASSED;
 }
 
-int SIMD_NAME_MODIFIER(test_cvt_u8_to_u32)(void) {
+int simd_sym(test_cvt_u8_to_u32)(void) {
     GUARDED_SIMD;
 #    if (SSRJSON_SIMD_NEON)
     u8 input[16];
@@ -129,7 +129,7 @@ int SIMD_NAME_MODIFIER(test_cvt_u8_to_u32)(void) {
     return PASSED;
 }
 
-int SIMD_NAME_MODIFIER(test_cvt_u16_to_u32)(void) {
+int simd_sym(test_cvt_u16_to_u32)(void) {
     GUARDED_SIMD;
 #    if (SSRJSON_SIMD_NEON)
     u16 input[8];
@@ -170,7 +170,7 @@ int SIMD_NAME_MODIFIER(test_cvt_u16_to_u32)(void) {
 }
 
 #    if __SSSE3__
-force_inline int _test_ucs2_encode_ssse3(void) {
+finline int _test_ucs2_encode_ssse3(void) {
     u16 input[8];
     u8 output[24];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
@@ -179,7 +179,7 @@ force_inline int _test_ucs2_encode_ssse3(void) {
 }
 #    endif
 
-int SIMD_NAME_MODIFIER(test_ucs2_encode_3bytes_utf8)(void) {
+int simd_sym(test_ucs2_encode_3bytes_utf8)(void) {
     GUARDED_SIMD;
 #    if (SSRJSON_SIMD_NEON)
     u16 input[8];
@@ -216,7 +216,7 @@ int SIMD_NAME_MODIFIER(test_ucs2_encode_3bytes_utf8)(void) {
 #    endif
 }
 
-int SIMD_NAME_MODIFIER(test_ucs2_encode_2bytes_utf8)(void) {
+int simd_sym(test_ucs2_encode_2bytes_utf8)(void) {
     GUARDED_SIMD;
 #    if (SSRJSON_SIMD_NEON)
     u16 input[8];
@@ -250,7 +250,7 @@ int SIMD_NAME_MODIFIER(test_ucs2_encode_2bytes_utf8)(void) {
 }
 
 #    if __SSSE3__
-force_inline int _test_ucs4_encode_ssse3(void) {
+finline int _test_ucs4_encode_ssse3(void) {
     u32 input[4];
     u8 output[12];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
@@ -259,7 +259,7 @@ force_inline int _test_ucs4_encode_ssse3(void) {
 }
 #    endif
 
-int SIMD_NAME_MODIFIER(test_ucs4_encode_3bytes_utf8)(void) {
+int simd_sym(test_ucs4_encode_3bytes_utf8)(void) {
     GUARDED_SIMD;
 #    if (SSRJSON_SIMD_NEON)
     u32 input[4];
@@ -293,7 +293,7 @@ int SIMD_NAME_MODIFIER(test_ucs4_encode_3bytes_utf8)(void) {
 #    endif
 }
 
-int SIMD_NAME_MODIFIER(test_ucs4_encode_2bytes_utf8)(void) {
+int simd_sym(test_ucs4_encode_2bytes_utf8)(void) {
     GUARDED_SIMD;
 #    if (SSRJSON_SIMD_NEON)
     u32 input[4];
@@ -328,13 +328,13 @@ int SIMD_NAME_MODIFIER(test_ucs4_encode_2bytes_utf8)(void) {
 
 #endif
 
-int SIMD_NAME_MODIFIER(test_long_back_cvt)(void) {
+int simd_sym(test_long_back_cvt)(void) {
     GUARDED_SIMD;
     for (usize _ = 0; _ < 10; _++) {
 #define BUFFER_LEN (1 << 11)
         static const usize buffer_len = BUFFER_LEN;
-        ssrjson_align(64) u8 buffer[BUFFER_LEN];
-        ssrjson_align(64) u8 buffer_reference[BUFFER_LEN];
+        ssr_align(64) u8 buffer[BUFFER_LEN];
+        ssr_align(64) u8 buffer_reference[BUFFER_LEN];
 #undef BUFFER_LEN
         GARBAGE_FILL(buffer);
         usize random_u8_start_index = (rand() % buffer_len) & (~(usize)1);
@@ -342,7 +342,7 @@ int SIMD_NAME_MODIFIER(test_long_back_cvt)(void) {
         // initialize random content
         fill_random_buffer(buffer + random_u8_start_index, out_u16_length);
         // find target func
-        uptr _func = find_extension_symbol(TEST_STRINGIZE(SIMD_NAME_MODIFIER(long_back_cvt_noinline_u8_u16)));
+        uptr _func = find_extension_symbol(TEST_STRINGIZE(simd_sym(ssrjson_cvt_back_u8_u16)));
         if (!_func) return FAILED;
         typedef void (*TestFuncType)(u16 *, u8 *, ssize);
         TestFuncType func = (TestFuncType)_func;
@@ -366,14 +366,14 @@ int SIMD_NAME_MODIFIER(test_long_back_cvt)(void) {
         // check content
         for (usize i = 0; i < out_u16_length; ++i) { CHECK(ref_start[i] == start[i]); }
     }
-    uptr symbol = find_extension_symbol(TEST_STRINGIZE(SIMD_NAME_MODIFIER(long_back_cvt_noinline_u16_u32)));
+    uptr symbol = find_extension_symbol(TEST_STRINGIZE(simd_sym(ssrjson_cvt_back_u16_u32)));
     if (!symbol) return FAILED;
     typedef void (*BackFunc)(u32 *, const u16 *, usize);
     BackFunc convert = (BackFunc)symbol;
     for (usize offset = 0; offset < 8; ++offset) {
         for (usize delta = 0; delta < 8; ++delta) {
             for (usize len = 0; len < 128; ++len) {
-                ssrjson_align(64) u32 buffer[256];
+                ssr_align(64) u32 buffer[256];
                 u16 *src = (u16 *)(buffer + offset);
                 u32 *dst = buffer + offset + delta;
                 for (usize i = 0; i < len; ++i) src[i] = (u16)(i + 1);
@@ -428,35 +428,34 @@ static inline int _test_long_cvt(usize from_size, usize to_size) {
 #undef TEST_LONG_CVT_ALLOC_BUFFER_TO_AND_REF
 
     if (from_size == 4 && to_size == 1) {
-        u32 *from_ptr = ssrjson_cast(u32 *, buffer_from + random_start_index * sizeof(u32));
+        u32 *from_ptr = cast(u32 *, buffer_from + random_start_index * sizeof(u32));
         for (usize i = 0; i < length; ++i) { from_ptr[i] = from_ptr[i] & 0xFF; }
     } else if (from_size == 4 && to_size == 2) {
-        u32 *from_ptr = ssrjson_cast(u32 *, buffer_from + random_start_index * sizeof(u32));
+        u32 *from_ptr = cast(u32 *, buffer_from + random_start_index * sizeof(u32));
         for (usize i = 0; i < length; ++i) { from_ptr[i] = from_ptr[i] & 0xFFFF; }
     } else if (from_size == 2 && to_size == 1) {
-        u16 *from_ptr = ssrjson_cast(u16 *, buffer_from + random_start_index * sizeof(u16));
+        u16 *from_ptr = cast(u16 *, buffer_from + random_start_index * sizeof(u16));
         for (usize i = 0; i < length; ++i) { from_ptr[i] = from_ptr[i] & 0xFF; }
     }
 
-#define TEST_LONG_CVT_IMPL(_from_type_, _to_type_)                                                           \
-    _func = find_extension_symbol(                                                                           \
-            TEST_STRINGIZE(SIMD_NAME_MODIFIER(ssrjson_concat3(long_cvt_noinline, _from_type_, _to_type_)))); \
-    if (!_func) {                                                                                            \
-        free(buffer_from);                                                                                   \
-        free(buffer_to);                                                                                     \
-        free(buffer_ref);                                                                                    \
-        return FAILED;                                                                                       \
-    }                                                                                                        \
-    ssrjson_cast(void (*)(_to_type_ *, _from_type_ *, usize), _func)(                                        \
-            ssrjson_cast(_to_type_ *, buffer_to + random_start_index * sizeof(_to_type_)),                   \
-            ssrjson_cast(_from_type_ *, buffer_from + random_start_index * sizeof(_from_type_)), length);    \
-    _to_type_ *ref_target = ssrjson_cast(_to_type_ *, buffer_ref + random_start_index * sizeof(_to_type_));  \
-    _from_type_ *from = ssrjson_cast(_from_type_ *, buffer_from + random_start_index * sizeof(_from_type_)); \
-    for (usize i = 0; i < length; ++i) { ref_target[i] = ssrjson_cast(_to_type_, from[i]); }                 \
-    bool suc = (memcmp(buffer_to, buffer_ref, buffer_len * sizeof(_to_type_)) == 0);                         \
-    free(buffer_from);                                                                                       \
-    free(buffer_to);                                                                                         \
-    free(buffer_ref);                                                                                        \
+#define TEST_LONG_CVT_IMPL(_from_type_, _to_type_)                                                      \
+    _func = find_extension_symbol(TEST_STRINGIZE(simd_sym(cat3(ssrjson_cvt, _from_type_, _to_type_)))); \
+    if (!_func) {                                                                                       \
+        free(buffer_from);                                                                              \
+        free(buffer_to);                                                                                \
+        free(buffer_ref);                                                                               \
+        return FAILED;                                                                                  \
+    }                                                                                                   \
+    cast(void (*)(_to_type_ *, _from_type_ *, usize), _func)(                                           \
+            cast(_to_type_ *, buffer_to + random_start_index * sizeof(_to_type_)),                      \
+            cast(_from_type_ *, buffer_from + random_start_index * sizeof(_from_type_)), length);       \
+    _to_type_ *ref_target = cast(_to_type_ *, buffer_ref + random_start_index * sizeof(_to_type_));     \
+    _from_type_ *from = cast(_from_type_ *, buffer_from + random_start_index * sizeof(_from_type_));    \
+    for (usize i = 0; i < length; ++i) { ref_target[i] = cast(_to_type_, from[i]); }                    \
+    bool suc = (memcmp(buffer_to, buffer_ref, buffer_len * sizeof(_to_type_)) == 0);                    \
+    free(buffer_from);                                                                                  \
+    free(buffer_to);                                                                                    \
+    free(buffer_ref);                                                                                   \
     return suc ? PASSED : FAILED;
 
     uptr _func;
@@ -481,7 +480,7 @@ static inline int _test_long_cvt(usize from_size, usize to_size) {
 #undef TEST_LONG_CVT_IMPL
 }
 
-int SIMD_NAME_MODIFIER(test_long_cvt)(void) {
+int simd_sym(test_long_cvt)(void) {
     GUARDED_SIMD;
     for (usize _ = 0; _ < 10; _++) {
         static const usize allow_sizes[3] = {1, 2, 4};
@@ -517,15 +516,15 @@ static int _walk_eocp_masks(u8 *cont, int pos, u8 *seen, u32 *distinct) {
         seen[mask] = 1;
         (*distinct)++;
     }
-    CHECK(_Utf8ToUcsIndex[mask][0] < count_of(_Utf8ToUcsShuffle));
+    CHECK(Utf8ToUcsIndex[mask][0] < count_of(Utf8ToUcsShuffle));
     int bytes = 0;
     for (int cp = 0; cp < 6; cp++) { bytes += cont[bytes + 1] ? 2 : 1; }
-    CHECK(_Utf8ToUcsIndex[mask][1] == bytes);
+    CHECK(Utf8ToUcsIndex[mask][1] == bytes);
     return PASSED;
 }
 #endif
 
-int SIMD_NAME_MODIFIER(test_utf8_shuffle_index_bound)(void) {
+int simd_sym(test_utf8_shuffle_index_bound)(void) {
     GUARDED_SIMD;
 #if !SSRJSON_SIMD_X64
     return SKIPPED;

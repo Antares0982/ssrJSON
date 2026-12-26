@@ -29,7 +29,7 @@
 
 
 /* Generate function names with reader type and writer type. */
-#define make_rw_name(_x_) ssrjson_concat3(_x_, src_t, dst_t)
+#define make_rw_name(_x_) cat3(_x_, src_t, dst_t)
 
 #define avx2_trailing_cvt make_rw_name(avx2_trailing_cvt)
 #define u_buf_apd_key_impl make_rw_name(u_buf_apd_key_impl)
