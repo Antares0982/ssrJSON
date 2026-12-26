@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_STR_COPY_TO_NEW_H
-#define SSRJSON_DECODE_STR_COPY_TO_NEW_H
+#ifndef SSRJSON_DECODE_UCS_COPY_TO_NEW_H
+#define SSRJSON_DECODE_UCS_COPY_TO_NEW_H
 #include "decode/shared.h"
 #include "dispatch.h"
 #include "py_compat.h"
@@ -72,4 +72,4 @@ finline void copy_to_new_unicode_ucs4(void **dst_addr, PyObject *ret, bool need_
     }
 }
 
-#endif // SSRJSON_DECODE_STR_COPY_TO_NEW_H
+#endif // SSRJSON_DECODE_UCS_COPY_TO_NEW_H

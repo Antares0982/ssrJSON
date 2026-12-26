@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_H
-#define SSRJSON_DECODE_H
+#ifndef SSRJSON_DECODE_SHARED_H
+#define SSRJSON_DECODE_SHARED_H
 #include "py_compat.h"
 #include "schema.h"
 #include "simd/impl.h"
@@ -29,46 +29,46 @@
 #include "ssrjson.h"
 
 
-typedef pyobj_ptr_t *decode_obj_stack_ptr_t;
+typedef pyobj_ptr_t *dec_obj_ptr_t;
 
-typedef struct DecodeObjStackInfo {
-    decode_obj_stack_ptr_t decode_obj_writer;
-    decode_obj_stack_ptr_t decode_obj_stack;
-    decode_obj_stack_ptr_t decode_obj_stack_end;
-} DecodeObjStackInfo;
+typedef struct dec_obj_stack {
+    dec_obj_ptr_t decode_obj_writer;
+    dec_obj_ptr_t decode_obj_stack;
+    dec_obj_ptr_t decode_obj_stack_end;
+} dec_obj_stack_t;
 
-typedef struct DecodeCtnWithSize {
+typedef struct dec_ctn {
     ssize raw;
-} DecodeCtnWithSize;
+} dec_ctn_t;
 
-typedef struct DecoderBuffers {
+typedef struct dec_buf {
     ssr_align(64) u8 decoder_ctx_temp_buffer[SSRJSON_STRING_BUFFER_SIZE];
     ssr_align(64) u8 decoder_ctx_bytes_src_buffer[SSRJSON_STRING_BUFFER_SIZE];
-    DecodeCtnWithSize decoder_ctx_container_buffer[SSRJSON_DECODE_MAX_RECURSION];
+    dec_ctn_t decoder_ctx_container_buffer[SSRJSON_DECODE_MAX_RECURSION];
     PyObject *decoder_ctx_object_buffer[SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE];
-} DecoderBuffers;
+} dec_buf_t;
 
-typedef struct DecoderBufferLinkedList {
-    DecoderBuffers ctx;
-    struct DecoderBufferLinkedList *prev;
-    struct DecoderBufferLinkedList *next;
+typedef struct dec_buf_node {
+    dec_buf_t ctx;
+    struct dec_buf_node *prev;
+    struct dec_buf_node *next;
     u64 level;
-} DecoderBufferLinkedList;
+} dec_buf_node_t;
 
-typedef struct DecoderTLSData {
-    DecoderBufferLinkedList *cur_buffer;
-} DecoderTLSData;
+typedef struct dec_tls {
+    dec_buf_node_t *cur_buffer;
+} dec_tls_t;
 
 #if SSRJSON_GIL_ENABLED
-extern DecoderBuffers DefaultDecCtx;
+extern dec_buf_t DefaultDecCtx;
 extern bool DefaultDecCtxInUse;
 #endif
 
-finline DecodeCtnWithSize *get_decode_ctn_stack_buffer(DecoderBuffers *decoder_context) {
+finline dec_ctn_t *get_decode_ctn_stack_buffer(dec_buf_t *decoder_context) {
     return decoder_context->decoder_ctx_container_buffer;
 }
 
-finline decode_obj_stack_ptr_t get_decode_obj_stack_buffer(DecoderBuffers *decoder_context) {
+finline dec_obj_ptr_t get_decode_obj_stack_buffer(dec_buf_t *decoder_context) {
     return decoder_context->decoder_ctx_object_buffer;
 }
 
@@ -79,7 +79,7 @@ typedef union {
     };
 
     u64 union_value;
-} EscapeInfo;
+} escape_info_t;
 
 #define DEC_UNICODE_ERR cast(u32, -1)
 
@@ -98,7 +98,7 @@ extern PyObject *JsonDecodeError;
 
 
 #define REHASHER(_x) (((usize)(_x)) % (SSRJSON_KEY_CACHE_SIZE))
-typedef XXH64_hash_t decode_keyhash_t;
+typedef XXH64_hash_t dec_keyhash_t;
 
 finline u64 make_key_hint(usize real_len, int kind) {
     u64 ret = cast(u64, real_len) | (cast(u64, kind) << 32);
@@ -108,23 +108,23 @@ finline u64 make_key_hint(usize real_len, int kind) {
 #if SSRJSON_GIL_ENABLED
 #    define kc_arg
 #    define kc_param
-extern decode_cache_t DecKeyCache[SSRJSON_KEY_CACHE_SIZE];
+extern dec_key_cache_t DecKeyCache[SSRJSON_KEY_CACHE_SIZE];
 #else
 #    define kc_arg , decoder_key_cache_arr
-#    define kc_param , decode_cache_t *decoder_key_cache_arr
+#    define kc_param , dec_key_cache_t *decoder_key_cache_arr
 #endif
 
 
-finline void add_key_cache(decode_keyhash_t hash, PyObject *obj, usize real_len, int kind kc_param) {
+finline void add_key_cache(dec_keyhash_t hash, PyObject *obj, usize real_len, int kind kc_param) {
 #if SSRJSON_GIL_ENABLED
-    decode_cache_t *key_cache_arr = DecKeyCache;
+    dec_key_cache_t *key_cache_arr = DecKeyCache;
 #else
-    decode_cache_t *key_cache_arr = decoder_key_cache_arr;
+    dec_key_cache_t *key_cache_arr = decoder_key_cache_arr;
 #endif
     assert(PyUnicode_GET_LENGTH(obj) * PyUnicode_KIND(obj) <= 64);
     usize index = REHASHER(hash);
     // SSRJSON_TRACE_HASH(index);
-    decode_cache_t old = key_cache_arr[index];
+    dec_key_cache_t old = key_cache_arr[index];
     if (old.key) {
         // SSRJSON_TRACE_HASH_CONFLICT(hash);
         Py_DECREF(old.key);
@@ -134,14 +134,14 @@ finline void add_key_cache(decode_keyhash_t hash, PyObject *obj, usize real_len,
     key_cache_arr[index].key_hint = make_key_hint(real_len, kind);
 }
 
-finline PyObject *get_key_cache(const void *unicode_str, decode_keyhash_t hash, usize real_len, int kind kc_param) {
+finline PyObject *get_key_cache(const void *unicode_str, dec_keyhash_t hash, usize real_len, int kind kc_param) {
 #if SSRJSON_GIL_ENABLED
-    decode_cache_t *key_cache_arr = DecKeyCache;
+    dec_key_cache_t *key_cache_arr = DecKeyCache;
 #else
-    decode_cache_t *key_cache_arr = decoder_key_cache_arr;
+    dec_key_cache_t *key_cache_arr = decoder_key_cache_arr;
 #endif
     assert(real_len <= 64);
-    decode_cache_t cache = key_cache_arr[REHASHER(hash)];
+    dec_key_cache_t cache = key_cache_arr[REHASHER(hash)];
     if (!cache.key) return NULL;
     u64 key_hint = make_key_hint(real_len, kind);
     ssize cache_offset = kind ? sizeof(PyCompactUnicodeObject) : sizeof(PyASCIIObject);
@@ -250,8 +250,8 @@ finline u32 byte_load_4(const void *src) {
  * These functions are used by JSON reader to read literals and comments.
  *============================================================================*/
 
-finline bool decode_nan(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr, bool is_signed);
+finline bool decode_nan(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr, bool is_signed);
 
 extern const u8 CharTypeTable[256];
 
@@ -281,9 +281,9 @@ finline u32 to_b4_unicode(u32 uni) {
     return ((uni & 0x07) << 18) | ((uni & 0x3f00) << 4) | ((uni & 0x3f0000) >> 10) | ((uni & 0x3f000000) >> 24);
 }
 
-finline bool init_decode_obj_stack_info(DecoderBuffers *decoder_context, decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                                        decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
+finline bool init_decode_obj_stack_info(dec_buf_t *decoder_context, dec_obj_ptr_t *decode_obj_writer_addr,
+                                        dec_obj_ptr_t *decode_obj_stack_addr,
+                                        dec_obj_ptr_t *decode_obj_stack_end_addr) {
     pyobj_ptr_t *new_buffer = get_decode_obj_stack_buffer(decoder_context);
     if (unlikely(!new_buffer)) {
         PyErr_NoMemory();
@@ -295,9 +295,9 @@ finline bool init_decode_obj_stack_info(DecoderBuffers *decoder_context, decode_
     return true;
 }
 
-finline bool init_decode_ctn_stack_info(DecoderBuffers *decoder_context, DecodeCtnWithSize **ctn_start_addr,
-                                        DecodeCtnWithSize **ctn_addr, DecodeCtnWithSize **ctn_end_addr) {
-    DecodeCtnWithSize *new_buffer = get_decode_ctn_stack_buffer(decoder_context);
+finline bool init_decode_ctn_stack_info(dec_buf_t *decoder_context, dec_ctn_t **ctn_start_addr, dec_ctn_t **ctn_addr,
+                                        dec_ctn_t **ctn_end_addr) {
+    dec_ctn_t *new_buffer = get_decode_ctn_stack_buffer(decoder_context);
     if (unlikely(!new_buffer)) {
         PyErr_NoMemory();
         return false;
@@ -308,40 +308,37 @@ finline bool init_decode_ctn_stack_info(DecoderBuffers *decoder_context, DecodeC
     return true;
 }
 
-finline bool decode_ctn_is_arr(DecodeCtnWithSize *ctn) { return ctn->raw < 0; }
+finline bool decode_ctn_is_arr(dec_ctn_t *ctn) { return ctn->raw < 0; }
 
-finline ssize get_decode_ctn_len(DecodeCtnWithSize *ctn) { return ctn->raw & SSR_SSIZE_MAX; }
+finline ssize get_decode_ctn_len(dec_ctn_t *ctn) { return ctn->raw & SSR_SSIZE_MAX; }
 
-finline void set_decode_ctn(DecodeCtnWithSize *ctn, ssize len, bool is_arr) {
+finline void set_decode_ctn(dec_ctn_t *ctn, ssize len, bool is_arr) {
     assert(len >= 0);
     ctn->raw = len | (is_arr ? SSR_SSIZE_MIN : 0);
 }
 
-finline void incr_decode_ctn_size(DecodeCtnWithSize *ctn) {
+finline void incr_decode_ctn_size(dec_ctn_t *ctn) {
     assert(ctn->raw != SSR_SSIZE_MAX);
     ctn->raw++;
 }
 
-finline bool ctn_grow_check(DecodeCtnWithSize **ctn_addr, DecodeCtnWithSize *ctn_end) {
-    return ++(*ctn_addr) < ctn_end;
-}
+finline bool ctn_grow_check(dec_ctn_t **ctn_addr, dec_ctn_t *ctn_end) { return ++(*ctn_addr) < ctn_end; }
 
 finline PyObject *make_string(const u8 *unicode_str, ssize len, int type_flag, ct_arg bool is_key kc_param);
 
-finline bool _decoder_push_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                               decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                               decode_obj_stack_ptr_t *decode_obj_stack_end_addr, pyobj_ptr_t obj);
+finline bool dec_push_obj(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                          dec_obj_ptr_t *decode_obj_stack_end_addr, pyobj_ptr_t obj);
 
-finline PyObject *loads_bytes(const u8 **ptr, u8 *write_buffer, const u8 *src_end, ct_arg bool is_key kc_param);
+finline PyObject *dec_utf8_read_str(const u8 **ptr, u8 *write_buffer, const u8 *src_end, ct_arg bool is_key kc_param);
 
-finline bool decode_true(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                         decode_obj_stack_ptr_t *decode_obj_stack_end_addr);
+finline bool decode_true(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                         dec_obj_ptr_t *decode_obj_stack_end_addr);
 
-finline bool decode_false(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                          decode_obj_stack_ptr_t *decode_obj_stack_end_addr);
+finline bool decode_false(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                          dec_obj_ptr_t *decode_obj_stack_end_addr);
 
-finline bool decode_null(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                         decode_obj_stack_ptr_t *decode_obj_stack_end_addr);
+finline bool decode_null(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                         dec_obj_ptr_t *decode_obj_stack_end_addr);
 
 /* New container from the values on the object stack, consumed even on failure. */
 finline PyObject *decode_build_list(PyObject **items, usize len);
@@ -349,11 +346,11 @@ finline PyObject *decode_build_tuple(PyObject **items, usize len);
 /* items holds key, value, key, value, ... */
 finline PyObject *decode_build_dict(PyObject **items, usize dict_len);
 
-finline bool decode_arr(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize arr_len);
+finline bool decode_arr(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr, usize arr_len);
 
-finline bool decode_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize dict_len);
+finline bool decode_obj(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr, usize dict_len);
 
 
 #if PY_MINOR_VERSION >= 12
@@ -413,4 +410,4 @@ finline f64 normalized_u64_to_f64(u64 val) { return (f64)val; }
  * Read state utilities
  *============================================================================*/
 
-#endif // SSRJSON_DECODE_H
+#endif // SSRJSON_DECODE_SHARED_H

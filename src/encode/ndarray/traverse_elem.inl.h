@@ -34,14 +34,14 @@
 #        include "encode/shared.h"
 #        define NDARRAY_SUFFIX i32
 #        define NDARRAY_ELEM_T i32
-#        define NDARRAY_WRITE_ELEM ndarray_write_i32_elem
+#        define NDARRAY_WRITE_ELEM enc_nda_write_i32
 #        define CTX_I 0
 #        include "ctx/enter.h"
 #    endif
 #endif
 
-#ifndef _ndarray_traverse_fn
-#    define _ndarray_traverse_fn cat3(_ndarray_traverse, NDARRAY_SUFFIX, CTX_I_TAG)
+#ifndef ENC_NDA_TRAVERSE_FN
+#    define ENC_NDA_TRAVERSE_FN cat3(enc_nda_traverse_elem, NDARRAY_SUFFIX, CTX_I_TAG)
 #endif
 
 /*
@@ -55,8 +55,8 @@
  *   - leaf depth (nd-1): write all elements inline, set remaining = 0
  *   - remaining == 0: close bracket, pop frame
  */
-static nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array, ssize base_nested_depth) {
-    NdarrayFrame stack[MAX_NDARRAY_DIMENSION];
+static nofail u8 *ENC_NDA_TRAVERSE_FN(u8 *writer, const py_array_iface_t *array, ssize base_nested_depth) {
+    nda_frame_t stack[MAX_NDARRAY_DIMENSION];
     int nd = array->nd;
     ssize *shape = array->shape;
     ssize *strides = array->strides;
@@ -75,7 +75,7 @@ static nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array
             if (shape[depth] > 0) {
                 /* non-empty: back over trailing comma from last child */
                 writer--;
-                writer = iw_fn(write_unicode_indent)(writer, base_nested_depth + depth);
+                writer = iw_fn(enc_ucs_write_indent)(writer, base_nested_depth + depth);
             }
             *writer++ = ']';
             *writer++ = ',';
@@ -91,7 +91,7 @@ static nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array
             ssize n = stack[depth].remaining;
             ssize elem_indent = base_nested_depth + depth + 1;
             for (ssize i = 0; i < n; i++) {
-                writer = iw_fn(write_unicode_indent)(writer, elem_indent);
+                writer = iw_fn(enc_ucs_write_indent)(writer, elem_indent);
                 writer = NDARRAY_WRITE_ELEM(writer, *(const NDARRAY_ELEM_T *)(p + i * stride));
             }
             stack[depth].remaining = 0;
@@ -106,7 +106,7 @@ static nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array
             stack[depth].remaining = shape[depth];
             stack[depth].stride = strides[depth];
 
-            writer = iw_fn(write_unicode_indent)(writer, base_nested_depth + depth);
+            writer = iw_fn(enc_ucs_write_indent)(writer, base_nested_depth + depth);
             *writer++ = '[';
         }
     }
@@ -114,7 +114,7 @@ static nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array
     return writer;
 }
 
-#undef _ndarray_traverse_fn
+#undef ENC_NDA_TRAVERSE_FN
 #undef NDARRAY_ELEM_T
 #undef NDARRAY_WRITE_ELEM
 #undef NDARRAY_SUFFIX

@@ -20,38 +20,38 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_BYTES_UTF8_SHARED_H
-#define SSRJSON_DECODE_BYTES_UTF8_SHARED_H
+#ifndef SSRJSON_DECODE_UTF8_SHARED_H
+#define SSRJSON_DECODE_UTF8_SHARED_H
 
 #include "decode/shared.h"
 #include "simd/memcpy.h"
 #include "ssrjson.h"
 
 /* SIMD stores require destination padding. */
-#define _BytesDstPadding (4 * SSRJSON_MEMCPY_SIMD_SIZE)
+#define UTF8_DST_PADDING (4 * SSRJSON_MEMCPY_SIMD_SIZE)
 
 /* Allocation failure leaves exceptions unset. */
-finline bool check_and_reserve_bytes_str_buffer(DecoderBuffers *decoder_context, ssize len, u8 **buffer_head_addr,
+finline bool check_and_reserve_bytes_str_buffer(dec_buf_t *decoder_context, ssize len, u8 **buffer_head_addr,
                                                 bool *need_dealloc) {
     /* Reserve UCS4 worst case. */
-    if (unlikely(len > ((ssize)SSR_SSIZE_MAX - _BytesDstPadding * 2) / 4)) return false;
-    static_assert(((ssize)SSRJSON_STRING_BUFFER_SIZE - _BytesDstPadding * 2) > 4,
-                  "((Py_ssize_t)SSRJSON_STRING_BUFFER_SIZE - _BytesDstPadding * 2) > 4");
-    ssize new_buffer_size = 4 * len + 2 * _BytesDstPadding;
+    if (unlikely(len > ((ssize)SSR_SSIZE_MAX - UTF8_DST_PADDING * 2) / 4)) return false;
+    static_assert(((ssize)SSRJSON_STRING_BUFFER_SIZE - UTF8_DST_PADDING * 2) > 4,
+                  "((Py_ssize_t)SSRJSON_STRING_BUFFER_SIZE - UTF8_DST_PADDING * 2) > 4");
+    ssize new_buffer_size = 4 * len + 2 * UTF8_DST_PADDING;
     if (unlikely(new_buffer_size > SSRJSON_STRING_BUFFER_SIZE)) {
         u8 *new_buffer = (u8 *)SSRJSON_MALLOC(new_buffer_size);
         if (unlikely(!new_buffer)) return false;
-        *buffer_head_addr = new_buffer + _BytesDstPadding;
+        *buffer_head_addr = new_buffer + UTF8_DST_PADDING;
         *need_dealloc = true;
     } else {
-        *buffer_head_addr = decoder_context->decoder_ctx_temp_buffer + _BytesDstPadding;
+        *buffer_head_addr = decoder_context->decoder_ctx_temp_buffer + UTF8_DST_PADDING;
         *need_dealloc = false;
     }
     return true;
 }
 
 finline void free_bytes_str_buffer(u8 *buffer_head, bool need_dealloc) {
-    if (unlikely(need_dealloc)) { SSRJSON_FREE((void *)(buffer_head - _BytesDstPadding)); }
+    if (unlikely(need_dealloc)) { SSRJSON_FREE((void *)(buffer_head - UTF8_DST_PADDING)); }
 }
 
 /* Validate padded little-endian UTF-8 loads. */
@@ -106,4 +106,4 @@ finline void promote_buffer_u16_to_u32(u16 **u16writer_addr, u32 **u32writer_add
     *u32writer_addr = cast(u32 *, temp_buffer) + total;
 }
 
-#endif // SSRJSON_DECODE_BYTES_UTF8_SHARED_H
+#endif // SSRJSON_DECODE_UTF8_SHARED_H

@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_PYUTILS_H
-#define SSRJSON_PYUTILS_H
+#ifndef SSRJSON_PY_COMPAT_H
+#define SSRJSON_PY_COMPAT_H
 
 #include "ssrjson.h"
 #if !SSRJSON_GIL_ENABLED
@@ -58,7 +58,7 @@ extern PyTypeObject *PyNoneType;
 #endif
 
 // Initialize a PyUnicode object with the given size and kind.
-finline void init_pyunicode(void *head, ssize size, int kind) {
+finline void py_unicode_init(void *head, ssize size, int kind) {
     u8 *const u8head = cast(u8 *, head);
     PyCompactUnicodeObject *unicode = py_compact(head);
     PyASCIIObject *ascii = py_ascii(head);
@@ -139,7 +139,7 @@ finline PyObject *create_empty_unicode(usize size, int kind) {
     }
     PyObject *str = PyObject_Malloc(offset + (size + 1) * tpsize);
     ret_oom(str);
-    init_pyunicode(str, size, kind);
+    py_unicode_init(str, size, kind);
     return str;
 }
 
@@ -152,7 +152,7 @@ finline void make_hash(PyASCIIObject *ascii, const void *unicode_str, usize real
 #endif
 }
 
-noinline void init_pyunicode_noinline(void *head, ssize size, int kind);
+noinline void py_unicode_init_noinline(void *head, ssize size, int kind);
 
 /* These allocate the UTF-8 cache of str objects, which CPython frees with
  * PyObject_Free before 3.13 and with PyMem_Free since; the domains must match. */
@@ -211,15 +211,15 @@ finline void set_cache(PyObject *str, const u8 **utf8_cache_addr, usize utf8_len
 #endif
 }
 
-PyObject *make_unicode_from_raw_ucs4(void *raw_buffer, usize u8size, usize u16size, usize totalsize, bool do_hash);
-PyObject *make_unicode_from_raw_ucs2(void *raw_buffer, usize u8size, usize totalsize, bool do_hash);
-PyObject *make_unicode_from_raw_ucs1(void *raw_buffer, usize size, bool do_hash);
-PyObject *make_unicode_from_raw_ascii(void *raw_buffer, usize size, bool do_hash);
-PyObject *make_unicode_down_ucs2_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii);
-PyObject *make_unicode_down_ucs4_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii);
-PyObject *make_unicode_down_ucs4_ucs2(void *raw_buffer, usize size, bool do_hash);
+PyObject *py_unicode_from_raw_ucs4(void *raw_buffer, usize u8size, usize u16size, usize totalsize, bool do_hash);
+PyObject *py_unicode_from_raw_ucs2(void *raw_buffer, usize u8size, usize totalsize, bool do_hash);
+PyObject *py_unicode_from_raw_ucs1(void *raw_buffer, usize size, bool do_hash);
+PyObject *py_unicode_from_raw_ascii(void *raw_buffer, usize size, bool do_hash);
+PyObject *py_unicode_down_ucs2_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii);
+PyObject *py_unicode_down_ucs4_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii);
+PyObject *py_unicode_down_ucs4_ucs2(void *raw_buffer, usize size, bool do_hash);
 
-void handle_unexpected_kw(const char *func_name, PyObject *kwname);
+void py_err_unexpected_kw(const char *func_name, PyObject *kwname);
 
 /* Parse an ASCII PyUnicodeObject. 
  * If the object is not ASCII, `char_data_out` and `char_count_out` are undefined.
@@ -280,4 +280,4 @@ typedef struct numpy_getters_t {
 
 extern numpy_getters_t NumpyGetters;
 
-#endif // SSRJSON_PYUTILS_H
+#endif // SSRJSON_PY_COMPAT_H

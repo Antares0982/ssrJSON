@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef ENCODE_IMPL_WRAP_H
-#define ENCODE_IMPL_WRAP_H
+#ifndef SSRJSON_ENCODE_UCS_OBJ_H
+#define SSRJSON_ENCODE_UCS_OBJ_H
 
 #include "encode/ndarray/ndarray.h"
 #include "shared.h"
@@ -138,4 +138,4 @@
 
 #undef CTX_I
 
-#endif // ENCODE_IMPL_WRAP_H
+#endif // SSRJSON_ENCODE_UCS_OBJ_H

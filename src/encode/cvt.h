@@ -29,40 +29,40 @@
 #include "simd/detect.h"
 #include "ssrjson.h"
 
-finline void ascii_elevate2(EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info) {
+finline void ascii_elevate2(enc_buf_t *u_buf_info, enc_ucs_info_t *unicode_info) {
     u8 *start = ((u8 *)buf_ascii_start(u_buf_info));
     u16 *write_start = ((u16 *)buf_ucs_start(u_buf_info));
     simd_sym(ssrjson_cvt_back_u8_u16)(write_start, start, unicode_info->ascii_size);
 }
 
-finline void ascii_elevate4(EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info) {
+finline void ascii_elevate4(enc_buf_t *u_buf_info, enc_ucs_info_t *unicode_info) {
     u8 *start = ((u8 *)buf_ascii_start(u_buf_info));
     u32 *write_start = ((u32 *)buf_ucs_start(u_buf_info));
     simd_sym(ssrjson_cvt_back_u8_u32)(write_start, start, unicode_info->ascii_size);
 }
 
-finline void ucs1_elevate2(EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info) {
+finline void ucs1_elevate2(enc_buf_t *u_buf_info, enc_ucs_info_t *unicode_info) {
     ssize offset = unicode_info->ascii_size;
     u8 *start = ((u8 *)buf_ucs_start(u_buf_info)) + offset;
     u16 *write_start = ((u16 *)buf_ucs_start(u_buf_info)) + offset;
     simd_sym(ssrjson_cvt_back_u8_u16)(write_start, start, unicode_info->u8_size);
 }
 
-finline void ucs1_elevate4(EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info) {
+finline void ucs1_elevate4(enc_buf_t *u_buf_info, enc_ucs_info_t *unicode_info) {
     ssize offset = unicode_info->ascii_size;
     u8 *start = ((u8 *)buf_ucs_start(u_buf_info)) + offset;
     u32 *write_start = ((u32 *)buf_ucs_start(u_buf_info)) + offset;
     simd_sym(ssrjson_cvt_back_u8_u32)(write_start, start, unicode_info->u8_size);
 }
 
-finline void ucs2_elevate4(EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info) {
+finline void ucs2_elevate4(enc_buf_t *u_buf_info, enc_ucs_info_t *unicode_info) {
     ssize offset = unicode_info->ascii_size + unicode_info->u8_size;
     u16 *start = ((u16 *)buf_ucs_start(u_buf_info)) + offset;
     u32 *write_start = ((u32 *)buf_ucs_start(u_buf_info)) + offset;
     simd_sym(ssrjson_cvt_back_u16_u32)(write_start, start, unicode_info->u16_size);
 }
 
-finline void ascii_elevate1(EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info) {
+finline void ascii_elevate1(enc_buf_t *u_buf_info, enc_ucs_info_t *unicode_info) {
     memmove(buf_ucs_start(u_buf_info), buf_ascii_start(u_buf_info), unicode_info->ascii_size);
 }
 

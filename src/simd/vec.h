@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_VECTOR_TYPES_H
-#define SSRJSON_SIMD_VECTOR_TYPES_H
+#ifndef SSRJSON_SIMD_VEC_H
+#define SSRJSON_SIMD_VEC_H
 #include "ssrjson.h"
 #if !SSRJSON_SCALAR
 
@@ -208,4 +208,4 @@ typedef union {
 } vec4_u32_512_a;
 
 #endif
-#endif // SSRJSON_SIMD_VECTOR_TYPES_H
+#endif // SSRJSON_SIMD_VEC_H

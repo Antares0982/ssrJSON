@@ -27,7 +27,7 @@
 
 #include "ctx/enter.h"
 
-finline dst_t *w_fn(u_buf_reserve)(dst_t *writer, EncodeUBufInfo *u_buf_info, usize size) {
+finline dst_t *w_fn(enc_ucs_rsv)(dst_t *writer, enc_buf_t *u_buf_info, usize size) {
 #ifdef SSRJSON_64BIT
     if (__builtin_constant_p(size) && size <= SSRJSON_ENCODE_DST_BUFFER_INIT_SIZE / sizeof(dst_t)) {
         // Buffers only grow from their initial capacity.
@@ -57,7 +57,7 @@ finline dst_t *w_fn(u_buf_reserve)(dst_t *writer, EncodeUBufInfo *u_buf_info, us
         return NULL;
     }
     if (unlikely(target_size > capacity)) {
-        EncodeUBufInfo new_info = _u_buf_reserve(*u_buf_info, target_size);
+        enc_buf_t new_info = enc_buf_grow(*u_buf_info, target_size);
         ret_if(!new_info.head);
         *u_buf_info = new_info;
         writer = cast(dst_t *, cast(u8 *, u_buf_info->head) + offset);
@@ -65,7 +65,7 @@ finline dst_t *w_fn(u_buf_reserve)(dst_t *writer, EncodeUBufInfo *u_buf_info, us
     return writer;
 }
 
-finline dst_t *w_fn(u_buf_reserve_str)(dst_t *writer, EncodeUBufInfo *u_buf_info, usize len, usize padding) {
+finline dst_t *w_fn(enc_ucs_rsv_str)(dst_t *writer, enc_buf_t *u_buf_info, usize len, usize padding) {
     // Conservative AArch64 bounds reduce hot-path instructions.
     assert(padding <= ENCODE_STRING_PADDING_MAX);
     // Enormous strings are rare in practice.
@@ -79,7 +79,7 @@ finline dst_t *w_fn(u_buf_reserve_str)(dst_t *writer, EncodeUBufInfo *u_buf_info
     ssize avail = cast(u8 *, u_buf_info->end) - cast(u8 *, writer);
     if (likely(cast(ssize, size * sizeof(dst_t)) <= avail)) return writer;
 #endif
-    return w_fn(u_buf_reserve)(writer, u_buf_info, size);
+    return w_fn(enc_ucs_rsv)(writer, u_buf_info, size);
 }
 
 #include "ctx/leave.h"

@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_ENCODE_FUZZ_GEN_H
-#define SSRJSON_ENCODE_FUZZ_GEN_H
+#ifndef SSRJSON_CTESTS_ENCODE_FUZZ_GEN_H
+#define SSRJSON_CTESTS_ENCODE_FUZZ_GEN_H
 
 #include "ssrjson.h"
 
@@ -35,4 +35,4 @@ bool encode_fuzz_gen_init(PyObject *EncodeFuzzModule);
 // `*out_has_surrogate`. On failure returns NULL with the Python error set.
 PyObject *encode_fuzz_gen_build(const u8 *data, usize size, bool *out_has_surrogate);
 
-#endif // SSRJSON_ENCODE_FUZZ_GEN_H
+#endif // SSRJSON_CTESTS_ENCODE_FUZZ_GEN_H

@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef ENCODE_UTILS_IMPL_WRAP_H
-#define ENCODE_UTILS_IMPL_WRAP_H
+#ifndef SSRJSON_ENCODE_NUM_H
+#define SSRJSON_ENCODE_NUM_H
 
 #include "shared.h"
 #include "simd/cvt_long.h"
@@ -43,4 +43,4 @@
 #include "num.inl.h"
 #undef CTX_W
 
-#endif // ENCODE_UTILS_IMPL_WRAP_H
+#endif // SSRJSON_ENCODE_NUM_H

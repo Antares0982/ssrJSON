@@ -31,20 +31,20 @@
 
 #include "ctx/enter.h"
 
-finline bool r_fn(digi_is_digit)(src_t d) { return d <= U8MAX && _digi_is_digit((u8)d); }
+finline bool r_fn(digi_is_digit)(src_t d) { return d <= U8MAX && u8_is_digit((u8)d); }
 
-finline bool r_fn(digi_is_digit_or_fp)(src_t d) { return d <= U8MAX && _digi_is_digit_or_fp((u8)d); }
+finline bool r_fn(digi_is_digit_or_fp)(src_t d) { return d <= U8MAX && u8_is_digit_or_fp((u8)d); }
 
-finline bool r_fn(digi_is_exp)(src_t d) { return d <= U8MAX && _digi_is_exp((u8)d); }
+finline bool r_fn(digi_is_exp)(src_t d) { return d <= U8MAX && u8_is_exp((u8)d); }
 
-finline bool r_fn(digi_is_sign)(src_t d) { return d <= U8MAX && _digi_is_sign((u8)d); }
+finline bool r_fn(digi_is_sign)(src_t d) { return d <= U8MAX && u8_is_sign((u8)d); }
 
-finline bool r_fn(digi_is_fp)(src_t d) { return d <= U8MAX && _digi_is_fp((u8)d); }
+finline bool r_fn(digi_is_fp)(src_t d) { return d <= U8MAX && u8_is_fp((u8)d); }
 
 #define DIGI_IS_NONZERO r_fn(digi_is_nonzero)
 
 ////////////////
-finline bool DIGI_IS_NONZERO(src_t d) { return d <= U8MAX && _digi_is_nonzero((u8)d); }
+finline bool DIGI_IS_NONZERO(src_t d) { return d <= U8MAX && u8_is_nonzero((u8)d); }
 
 /*==============================================================================
  * JSON Number Reader (IEEE-754)
@@ -58,7 +58,7 @@ finline bool DIGI_IS_NONZERO(src_t d) { return d <= U8MAX && _digi_is_nonzero((u
     number is infinite, the return value is based on flag.
  3. This function (with inline attribute) may generate a lot of instructions.
  */
-simd_noinline PyObject *r_fn(loads_number)(const src_t **ptr, const src_t *buffer_end) {
+simd_noinline PyObject *r_fn(dec_read_num)(const src_t **ptr, const src_t *buffer_end) {
 #define return_err(_end, _msg)                                                  \
     do {                                                                        \
         PyErr_Format(JsonDecodeError, "%s, at position %zu", _msg, _end - hdr); \
@@ -125,7 +125,7 @@ simd_noinline PyObject *r_fn(loads_number)(const src_t **ptr, const src_t *buffe
     /* begin with a leading zero or non-digit */
     if (unlikely(!DIGI_IS_NONZERO(*cur))) { /* 0 or non-digit char */
         if (unlikely(*cur != '0')) {        /* non-digit char */
-            PyObject *number_obj = r_fn(loads_inf_or_nan)(sign, &cur, buffer_end);
+            PyObject *number_obj = r_fn(dec_read_inf_nan)(sign, &cur, buffer_end);
             if (likely(number_obj)) {
                 *end = cur;
                 return number_obj;
@@ -504,8 +504,8 @@ digi_finish:
         u64 half_way;
 
         u64 raw;
-        diy_fp fp, fp_upper;
-        bigint big_full, big_comp;
+        diy_fp_t fp, fp_upper;
+        bigint_t big_full, big_comp;
         i32 cmp;
 
         fp.sig = sig;
@@ -624,6 +624,6 @@ digi_finish:
 #undef digi_is_exp
 #undef digi_is_digit_or_fp
 #undef digi_is_digit
-#undef loads_number
+#undef dec_read_num
 //
 #include "ctx/leave.h"

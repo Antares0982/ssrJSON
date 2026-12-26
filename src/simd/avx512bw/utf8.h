@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_AVX512VLDQBW_UTF8_H
-#define SSRJSON_SIMD_AVX512VLDQBW_UTF8_H
+#ifndef SSRJSON_SIMD_AVX512BW_UTF8_H
+#define SSRJSON_SIMD_AVX512BW_UTF8_H
 
 #include "common.h"
 #include "simd/avx/common.h"
@@ -32,4 +32,4 @@
 #include "utf8_ucs4.h"
 
 
-#endif // SSRJSON_SIMD_AVX512VLDQBW_UTF8_H
+#endif // SSRJSON_SIMD_AVX512BW_UTF8_H

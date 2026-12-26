@@ -25,7 +25,7 @@
 #include "ctx/enter.h"
 
 /** Set a bigint with floating point number string. */
-finline void r_fn(bigint_set_buf)(bigint *big, u64 sig, i32 *exp, const src_t *sig_cut, const src_t *sig_end,
+finline void r_fn(bigint_set_buf)(bigint_t *big, u64 sig, i32 *exp, const src_t *sig_cut, const src_t *sig_end,
                                   const src_t *dot_pos) {
 
     if (unlikely(!sig_cut)) {
@@ -76,7 +76,7 @@ finline void r_fn(bigint_set_buf)(bigint *big, u64 sig, i32 *exp, const src_t *s
     }
 }
 
-void r_fn(bigint_set_buf_noinline)(bigint *big, u64 sig, i32 *exp, const src_t *sig_cut, const src_t *sig_end,
+void r_fn(bigint_set_buf_noinline)(bigint_t *big, u64 sig, i32 *exp, const src_t *sig_cut, const src_t *sig_end,
                                    const src_t *dot_pos)
 #if BIGINT_IMPL
 {

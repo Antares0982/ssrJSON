@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_AVX2_ENCODE_UTF8_H
-#define SSRJSON_SIMD_AVX2_ENCODE_UTF8_H
+#ifndef SSRJSON_SIMD_AVX2_UTF8_H
+#define SSRJSON_SIMD_AVX2_UTF8_H
 
 #ifndef __AVX2__
 #    error "AVX2 is required for this file"
@@ -33,4 +33,4 @@
 #include "utf8_ucs2.h"
 #include "utf8_ucs4.h"
 
-#endif // SSRJSON_SIMD_AVX2_ENCODE_UTF8_H
+#endif // SSRJSON_SIMD_AVX2_UTF8_H

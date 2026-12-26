@@ -41,23 +41,23 @@ IMPL_MULTILIB_FUNCTION_INTERFACE(ssrjson_cvt_u16_u8, CvtU16ToU8Dispatch)
 
 int CurrentSimdLevel = -1;
 
-const char *_update_simd_features(void) {
+const char *simd_init(void) {
     const char *err = NULL;
-    X86SIMDFeatureLevel simd_feature = get_simd_feature();
+    x86_simd_level_t simd_feature = get_simd_feature();
     switch (simd_feature) {
-        case X86SIMDFeatureLevelScalar: {
+        case SIMD_SCALAR: {
             BATCH_SET_INTERFACE(scalar);
             break;
         }
-        case X86SIMDFeatureLevelSSE4_2: {
+        case SIMD_SSE4_2: {
             BATCH_SET_INTERFACE(sse4_2);
             break;
         }
-        case X86SIMDFeatureLevelAVX2: {
+        case SIMD_AVX2: {
             BATCH_SET_INTERFACE(avx2);
             break;
         }
-        case X86SIMDFeatureLevelAVX512: {
+        case SIMD_AVX512: {
             BATCH_SET_INTERFACE(avx512);
             break;
         }
@@ -108,19 +108,19 @@ PyObject *ssrjson_get_current_features(PyObject *self, PyObject *args) {
             if (err) goto fail;                          \
         } while (0)
     switch (CurrentSimdLevel) {
-        case X86SIMDFeatureLevelScalar: {
+        case SIMD_SCALAR: {
             DICT_SET_STRING_ITEM("simd", "SCALAR");
             break;
         }
-        case X86SIMDFeatureLevelSSE4_2: {
+        case SIMD_SSE4_2: {
             DICT_SET_STRING_ITEM("simd", "SSE4.2");
             break;
         }
-        case X86SIMDFeatureLevelAVX2: {
+        case SIMD_AVX2: {
             DICT_SET_STRING_ITEM("simd", "AVX2");
             break;
         }
-        case X86SIMDFeatureLevelAVX512: {
+        case SIMD_AVX512: {
             DICT_SET_STRING_ITEM("simd", "AVX512");
             break;
         }

@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_TOOLS_H
-#define SSRJSON_DECODE_TOOLS_H
+#ifndef SSRJSON_DECODE_UCS_TOOLS_H
+#define SSRJSON_DECODE_UCS_TOOLS_H
 
 #include "decode/shared.h"
 #include "simd/impl.h"
@@ -39,4 +39,4 @@
 #include "tools.inl.h"
 #undef CTX_R
 
-#endif // SSRJSON_DECODE_TOOLS_H
+#endif // SSRJSON_DECODE_UCS_TOOLS_H

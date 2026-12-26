@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_ENCODE_UNICODE_IMPL_WRAP_H
-#define SSRJSON_ENCODE_UNICODE_IMPL_WRAP_H
+#ifndef SSRJSON_ENCODE_UCS_STR_H
+#define SSRJSON_ENCODE_UCS_STR_H
 
 #include "indent.h"
 #include "py_compat.h"
@@ -191,4 +191,4 @@
 
 #undef CTX_BITS
 
-#endif // SSRJSON_ENCODE_UNICODE_IMPL_WRAP_H
+#endif // SSRJSON_ENCODE_UCS_STR_H

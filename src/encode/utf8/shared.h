@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_ENCODE_ENCODE_UTF8_SHARED_H
-#define SSRJSON_ENCODE_ENCODE_UTF8_SHARED_H
+#ifndef SSRJSON_ENCODE_UTF8_SHARED_H
+#define SSRJSON_ENCODE_UTF8_SHARED_H
 
 #include "ssrjson.h"
 
@@ -29,13 +29,13 @@ extern const u8 ControlEscapeTableU8[256 * 8];
 extern const ssize ControlJumpTable[256];
 extern PyObject *JsonEncodeError;
 
-u8 *nofail encode_bytes_ucs1_scalar(u8 *writer, const u8 *src, usize len);
-u8 *encode_bytes_ucs2_scalar(u8 *writer, const u16 *src, usize len);
-u8 *encode_bytes_ucs4_scalar(u8 *writer, const u32 *src, usize len);
+u8 *nofail enc_utf8_ucs1_scalar(u8 *writer, const u8 *src, usize len);
+u8 *enc_utf8_ucs2_scalar(u8 *writer, const u16 *src, usize len);
+u8 *enc_utf8_ucs4_scalar(u8 *writer, const u32 *src, usize len);
 
-u8 *nofail encode_bytes_ucs1_raw_utf8_scalar(u8 *writer, const u8 *src, usize len);
-u8 *encode_bytes_ucs2_raw_utf8_scalar(u8 *writer, const u16 *src, usize len);
-u8 *encode_bytes_ucs4_raw_utf8_scalar(u8 *writer, const u32 *src, usize len);
+u8 *nofail enc_utf8_ucs1_raw_scalar(u8 *writer, const u8 *src, usize len);
+u8 *enc_utf8_ucs2_raw_scalar(u8 *writer, const u16 *src, usize len);
+u8 *enc_utf8_ucs4_raw_scalar(u8 *writer, const u32 *src, usize len);
 
 /* UCS1 src. */
 finline nofail u8 *encode_one_special_ucs1(u8 *writer, u8 unicode) {
@@ -198,4 +198,4 @@ finline int ucs4_get_type(u32 unicode, bool *is_escaped) {
     return 4;
 }
 
-#endif // SSRJSON_ENCODE_ENCODE_UTF8_SHARED_H
+#endif // SSRJSON_ENCODE_UTF8_SHARED_H

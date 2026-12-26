@@ -48,9 +48,9 @@ finline bool r_fn(verify_escape_hex)(const src_t *src, const src_t *src_end, int
     typedef union {
         u64 u64_value;
         vec_u16_64_a vec;
-    } Verifier;
+    } hex_verifier_t;
 
-    Verifier srcvec, mask;
+    hex_verifier_t srcvec, mask;
     const vec_u16_64_a _template = {0xff00, 0xff00, 0xff00, 0xff00};
 
     srcvec.vec = *(vec_u16_64_u *)(src + offset);
@@ -97,7 +97,7 @@ finline bool r_fn(to_hex)(const src_t *cur, u16 *val) {
 }
 
 /** Read 'true' literal, '*cur' should be 't'. */
-finline bool r_fn(_read_true)(const src_t **restrict ptr, const src_t *restrict end) {
+finline bool r_fn(dec_read_true)(const src_t **restrict ptr, const src_t *restrict end) {
     src_t *cur = (src_t *)*ptr;
     ssr_align(sizeof(src_t) * 4) static const src_t t[4] = {'t', 'r', 'u', 'e'};
     if (likely(end >= cur + 4 && memcmp(cur, t, 4 * sizeof(src_t)) == 0)) {
@@ -108,7 +108,7 @@ finline bool r_fn(_read_true)(const src_t **restrict ptr, const src_t *restrict 
 }
 
 /** Read 'false' literal, '*cur' should be 'f'. */
-finline bool r_fn(_read_false)(const src_t **restrict ptr, const src_t *restrict end) {
+finline bool r_fn(dec_read_false)(const src_t **restrict ptr, const src_t *restrict end) {
     // the first 'f' is already checked
     src_t *cur = (src_t *)*ptr;
     ssr_align(sizeof(src_t) * 4) static const src_t t[4] = {'a', 'l', 's', 'e'};
@@ -120,7 +120,7 @@ finline bool r_fn(_read_false)(const src_t **restrict ptr, const src_t *restrict
 }
 
 /** Read 'null' literal, '*cur' should be 'n'. */
-finline bool r_fn(_read_null)(const src_t **restrict ptr, const src_t *restrict end) {
+finline bool r_fn(dec_read_null)(const src_t **restrict ptr, const src_t *restrict end) {
     src_t *cur = (src_t *)*ptr;
     ssr_align(sizeof(src_t) * 4) static const src_t t[4] = {'n', 'u', 'l', 'l'};
     if (likely(end >= cur + 4 && memcmp(cur, t, 4 * sizeof(src_t)) == 0)) {
@@ -131,7 +131,7 @@ finline bool r_fn(_read_null)(const src_t **restrict ptr, const src_t *restrict 
 }
 
 /** Read 'Infinity' literal (ignoring case). */
-finline bool r_fn(_read_inf)(const src_t **ptr, const src_t *end) {
+finline bool r_fn(dec_read_inf)(const src_t **ptr, const src_t *end) {
 #if SSRJSON_SCALAR
     static const char literal[] = "INFINITY";
     if (end - *ptr < 8) return false;
@@ -160,7 +160,7 @@ finline bool r_fn(_read_inf)(const src_t **ptr, const src_t *end) {
 }
 
 /** Read 'NaN' literal (ignoring case). */
-finline bool r_fn(_read_nan)(const src_t **restrict ptr, const src_t *restrict end) {
+finline bool r_fn(dec_read_nan)(const src_t **restrict ptr, const src_t *restrict end) {
 #if SSRJSON_SCALAR
     static const char literal[] = "NAN";
     if (end - *ptr < 3) return false;
@@ -188,9 +188,9 @@ finline bool r_fn(_read_nan)(const src_t **restrict ptr, const src_t *restrict e
 }
 
 /** Read 'Infinity' or 'NaN' literal (ignoring case). */
-finline PyObject *r_fn(loads_inf_or_nan)(bool sign, const src_t **ptr, const src_t *end) {
-    if (r_fn(_read_inf)(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_HUGE_VAL) : fabs(Py_HUGE_VAL)); }
-    if (r_fn(_read_nan)(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_NAN) : fabs(Py_NAN)); }
+finline PyObject *r_fn(dec_read_inf_nan)(bool sign, const src_t **ptr, const src_t *end) {
+    if (r_fn(dec_read_inf)(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_HUGE_VAL) : fabs(Py_HUGE_VAL)); }
+    if (r_fn(dec_read_nan)(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_NAN) : fabs(Py_NAN)); }
     return NULL;
 }
 

@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_H
-#define SSRJSON_H
+#ifndef SSRJSON_SSRJSON_H
+#define SSRJSON_SSRJSON_H
 
 
 #include "config.h"
@@ -567,25 +567,25 @@ finline void pow10_table_get_exp(i32 exp10, i32 *exp2) {
  *============================================================================*/
 
 /** Digit type */
-typedef u8 digi_type;
+typedef u8 digi_type_t;
 
 /** Digit: '0'. */
-static const digi_type DIGI_TYPE_ZERO = 1 << 0;
+static const digi_type_t DIGI_TYPE_ZERO = 1 << 0;
 
 /** Digit: [1-9]. */
-static const digi_type DIGI_TYPE_NONZERO = 1 << 1;
+static const digi_type_t DIGI_TYPE_NONZERO = 1 << 1;
 
 /** Plus sign (positive): '+'. */
-static const digi_type DIGI_TYPE_POS = 1 << 2;
+static const digi_type_t DIGI_TYPE_POS = 1 << 2;
 
 /** Minus sign (negative): '-'. */
-static const digi_type DIGI_TYPE_NEG = 1 << 3;
+static const digi_type_t DIGI_TYPE_NEG = 1 << 3;
 
 /** Decimal point: '.' */
-static const digi_type DIGI_TYPE_DOT = 1 << 4;
+static const digi_type_t DIGI_TYPE_DOT = 1 << 4;
 
 /** Exponent sign: 'e, 'E'. */
-static const digi_type DIGI_TYPE_EXP = 1 << 5;
+static const digi_type_t DIGI_TYPE_EXP = 1 << 5;
 
 
 /** Whitespace character: ' ', '\\t', '\\n', '\\r'. */
@@ -619,22 +619,22 @@ extern const u8 DigiTypeTable[256];
 finline bool digi_is_type(u8 d, u8 type) { return (DigiTypeTable[d] & type) != 0; }
 
 /** Match a sign: '+', '-' */
-finline bool _digi_is_sign(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_POS | DIGI_TYPE_NEG)); }
+finline bool u8_is_sign(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_POS | DIGI_TYPE_NEG)); }
 
 /** Match a none zero digit: [1-9] */
-finline bool _digi_is_nonzero(u8 d) { return digi_is_type(d, (u8)DIGI_TYPE_NONZERO); }
+finline bool u8_is_nonzero(u8 d) { return digi_is_type(d, (u8)DIGI_TYPE_NONZERO); }
 
 /** Match a digit: [0-9] */
-finline bool _digi_is_digit(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_ZERO | DIGI_TYPE_NONZERO)); }
+finline bool u8_is_digit(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_ZERO | DIGI_TYPE_NONZERO)); }
 
 /** Match an exponent sign: 'e', 'E'. */
-finline bool _digi_is_exp(u8 d) { return digi_is_type(d, (u8)DIGI_TYPE_EXP); }
+finline bool u8_is_exp(u8 d) { return digi_is_type(d, (u8)DIGI_TYPE_EXP); }
 
 /** Match a floating point indicator: '.', 'e', 'E'. */
-finline bool _digi_is_fp(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_DOT | DIGI_TYPE_EXP)); }
+finline bool u8_is_fp(u8 d) { return digi_is_type(d, (u8)(DIGI_TYPE_DOT | DIGI_TYPE_EXP)); }
 
 /** Match a digit or floating point indicator: [0-9], '.', 'e', 'E'. */
-finline bool _digi_is_digit_or_fp(u8 d) {
+finline bool u8_is_digit_or_fp(u8 d) {
     return digi_is_type(d, (u8)(DIGI_TYPE_ZERO | DIGI_TYPE_NONZERO | DIGI_TYPE_DOT | DIGI_TYPE_EXP));
 }
 
@@ -794,7 +794,7 @@ finline usize get_tail_len_parts_by_index(usize tail_len, usize batch_count, usi
 typedef struct {
     PyObject *key;
     u64 key_hint;
-} decode_cache_t;
+} dec_key_cache_t;
 
 /*==============================================================================
  * Global Vars
@@ -803,4 +803,4 @@ extern int WriteUtf8Cache;
 extern int NonstrictArgparse;
 extern int InvalidArgWarned;
 
-#endif // SSRJSON_H
+#endif // SSRJSON_SSRJSON_H

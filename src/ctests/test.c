@@ -166,7 +166,7 @@ int simd_sym(test_cvt_u16_to_u32)(void) {
 }
 
 #    if __SSSE3__
-finline int _test_ucs2_encode_ssse3(void) {
+finline int test_ucs2_encode_ssse3_impl(void) {
     u16 input[8];
     u8 output[24];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
@@ -202,10 +202,10 @@ int simd_sym(test_ucs2_encode_3bytes_utf8)(void) {
     }
     {
         // also check ssse3 encoder
-        return _test_ucs2_encode_ssse3();
+        return test_ucs2_encode_ssse3_impl();
     }
 #        elif __SSSE3__
-    return _test_ucs2_encode_ssse3();
+    return test_ucs2_encode_ssse3_impl();
 #        else
     return INVALID;
 #        endif
@@ -246,7 +246,7 @@ int simd_sym(test_ucs2_encode_2bytes_utf8)(void) {
 }
 
 #    if __SSSE3__
-finline int _test_ucs4_encode_ssse3(void) {
+finline int test_ucs4_encode_ssse3_impl(void) {
     u32 input[4];
     u8 output[12];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
@@ -280,9 +280,9 @@ int simd_sym(test_ucs4_encode_3bytes_utf8)(void) {
         ucs4_encode_3bytes_utf8_avx2(output, (vec_u8_256_a) * (vec_u8_256_u *)input);
         CHECK(check_ucs4_3bytes(input, output, count_of(input)));
     }
-    return _test_ucs4_encode_ssse3();
+    return test_ucs4_encode_ssse3_impl();
 #        elif __SSSE3__
-    return _test_ucs4_encode_ssse3();
+    return test_ucs4_encode_ssse3_impl();
 #        else
     return INVALID;
 #        endif
@@ -381,7 +381,7 @@ int simd_sym(test_long_back_cvt)(void) {
     return PASSED;
 }
 
-static inline int _test_long_cvt(usize from_size, usize to_size) {
+static inline int test_long_cvt_impl(usize from_size, usize to_size) {
     u8 *buffer_from, *buffer_to, *buffer_ref;
 
     static const usize buffer_len = (1 << 9);
@@ -483,7 +483,7 @@ int simd_sym(test_long_cvt)(void) {
         for (usize i = 0; i < count_of(allow_sizes); ++i) {
             for (usize j = 0; j < count_of(allow_sizes); ++j) {
                 if (i == j) continue;
-                int subtest_ret = _test_long_cvt(allow_sizes[i], allow_sizes[j]);
+                int subtest_ret = test_long_cvt_impl(allow_sizes[i], allow_sizes[j]);
                 if (subtest_ret != PASSED) return subtest_ret;
             }
         }
@@ -496,12 +496,12 @@ int simd_sym(test_long_cvt)(void) {
 #endif
 
 #if SSRJSON_SIMD_X64
-static int _walk_eocp_masks(u8 *cont, int pos, u8 *seen, u32 *distinct) {
+static int walk_eocp_masks(u8 *cont, int pos, u8 *seen, u32 *distinct) {
     if (pos < 13) {
         cont[pos] = 0;
-        if (_walk_eocp_masks(cont, pos + 1, seen, distinct) != PASSED) return FAILED;
+        if (walk_eocp_masks(cont, pos + 1, seen, distinct) != PASSED) return FAILED;
         cont[pos + 1] = 1;
-        if (_walk_eocp_masks(cont, pos + 2, seen, distinct) != PASSED) return FAILED;
+        if (walk_eocp_masks(cont, pos + 2, seen, distinct) != PASSED) return FAILED;
         return PASSED;
     }
     u32 mask = 0;
@@ -531,7 +531,7 @@ int simd_sym(test_utf8_shuffle_index_bound)(void) {
     if (!seen) return FAILED;
     ZERO_FILL(cont);
     u32 distinct = 0;
-    int ret = _walk_eocp_masks(cont, 0, seen, &distinct);
+    int ret = walk_eocp_masks(cont, 0, seen, &distinct);
     free(seen);
     if (ret != PASSED) return ret;
     /* All 377 masks must remain reachable. */

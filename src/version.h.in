@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_VERSIONFILE_H
-#define SSRJSON_VERSIONFILE_H
+#ifndef SSRJSON_VERSION_H
+#define SSRJSON_VERSION_H
 
 
 #define SSRJSON_VERSION "@VERSION@"
@@ -32,4 +32,4 @@
 #define SSRJSON_GIT_VERSION "@GITVER@"
 
 
-#endif // SSRJSON_VERSIONFILE_H
+#endif // SSRJSON_VERSION_H

@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_SSE2_ENCODE_BYTES_UCS1_H
-#define SSRJSON_SIMD_SSE2_ENCODE_BYTES_UCS1_H
+#ifndef SSRJSON_SIMD_SSE2_UTF8_UCS1_H
+#define SSRJSON_SIMD_SSE2_UTF8_UCS1_H
 
 #include "simd/detect.h"
 #include "simd/vec.h"
@@ -37,15 +37,15 @@
 #include "ctx/simd_enter.h"
 
 /* See AVX2 code for more details. */
-#define __readbefore_bytes_write_ucs1_trailing_128 (16)
-#define __excess_bytes_write_ucs1_trailing_128 (16 - max_json_bytes_per_unicode)
+#define UTF8_READBEFORE_UCS1_TAIL_128 (16)
+#define UTF8_EXCESS_UCS1_TAIL_128 (16 - max_json_bytes_per_unicode)
 
 /* 
  * Encode UCS1 trailing to UTF-8.
  * Only consider vector in ASCII range,
  * because most of 2-bytes UTF-8 code points cannot be presented by UCS1.
  */
-finline nofail u8 *bytes_write_ucs1_trailing_128(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *enc_utf8_write_ucs1_tail_128(u8 *writer, const u8 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     // constants
     vec_a *checker_masks = (vec_a *)&CheckerMasks;
@@ -80,10 +80,10 @@ restart:;
 }
 
 /* See AVX2 code for more details. */
-#define __readbefore_bytes_write_ucs1_raw_utf8_trailing_128 (16)
-#define __excess_bytes_write_ucs1_raw_utf8_trailing_128 (16 - max_utf8_bytes_per_ucs1)
+#define UTF8_READBEFORE_UCS1_RAW_TAIL_128 (16)
+#define UTF8_EXCESS_UCS1_RAW_TAIL_128 (16 - max_utf8_bytes_per_ucs1)
 
-finline nofail u8 *bytes_write_ucs1_raw_utf8_trailing_128(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *enc_utf8_write_ucs1_raw_tail_128(u8 *writer, const u8 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     // constants
     const u8 *src_end = src + len;
@@ -120,4 +120,4 @@ restart:;
 #undef CTX_W
 #undef CTX_R
 
-#endif // SSRJSON_SIMD_SSE2_ENCODE_BYTES_UCS1_H
+#endif // SSRJSON_SIMD_SSE2_UTF8_UCS1_H

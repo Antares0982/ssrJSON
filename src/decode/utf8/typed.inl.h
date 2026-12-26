@@ -32,7 +32,7 @@
 #    endif
 #endif
 
-simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param);
+simd_noinline PyObject *dec_utf8_read_str_val(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param);
 
 /* Validate a string without building it, as loads_bytes would; cur at the opening quote. */
 finline bool typed_skip_bytes_str(const u8 **cur_addr, const u8 *end) {
@@ -42,7 +42,7 @@ finline bool typed_skip_bytes_str(const u8 **cur_addr, const u8 *end) {
         while (!char_is_ascii_stop(*p)) p++;
 #else
         // the source copy is padded and terminated, so the scan stops by itself
-        while (decode_bytes_scan_loop(&p));
+        while (dec_utf8_scan(&p));
 #endif
         u8 c = *p;
         if (likely(c == CH_QUOTE)) {
@@ -50,7 +50,7 @@ finline bool typed_skip_bytes_str(const u8 **cur_addr, const u8 *end) {
             return true;
         }
         if (c == CH_SLASH) {
-            EscapeInfo escape = do_decode_escape_u8(p, end);
+            escape_info_t escape = dec_read_escape_u8(p, end);
             if (unlikely(escape.escape_val == DEC_UNICODE_ERR)) break;
             p += escape.escape_size;
             continue;
@@ -82,15 +82,15 @@ fail:
 }
 
 #define src_t u8
-#define TYPED_IMPL loads_bytes_typed
+#define TYPED_IMPL dec_utf8_typed
 #define TD_RESERVE_BUFFER(_len, _head_addr, _dealloc_addr) \
     check_and_reserve_bytes_str_buffer(decoder_context, (_len), (_head_addr), (_dealloc_addr))
 #define TD_FREE_BUFFER(_head, _dealloc) free_bytes_str_buffer((_head), (_dealloc))
 #define TD_FN(_f) cat2(_f, u8)
 #define TD_SKIP_SPACES() simd_cur(fast_skip_spaces_u8)(&cur, end)
 #define TD_IS_SPACE(_ptr) char_is_space(*(_ptr))
-#define TD_READ_KEY() loads_bytes(&cur, string_buffer_head, end, true kc_arg)
-#define TD_READ_STR() loads_bytes_not_key(&cur, string_buffer_head, end kc_arg)
+#define TD_READ_KEY() dec_utf8_read_str(&cur, string_buffer_head, end, true kc_arg)
+#define TD_READ_STR() dec_utf8_read_str_val(&cur, string_buffer_head, end kc_arg)
 #define TD_SKIP_STR() typed_skip_bytes_str(&cur, end)
 
 #include "decode/typed_core.inl.h"

@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_STR_UCS_H
-#define SSRJSON_DECODE_STR_UCS_H
+#ifndef SSRJSON_DECODE_UCS_UCS_H
+#define SSRJSON_DECODE_UCS_UCS_H
 
 #include "copy_to_new.h"
 #include "dispatch.h"
@@ -53,11 +53,11 @@
 #undef CTX_BITS
 
 #if SSRJSON_SCALAR
-#    define decode_str_ascii decode_str_ucs1
+#    define dec_ucs_read_str_ascii dec_ucs_read_str_ucs1
 
-simd_noinline PyObject *decode_str_ascii_not_key(const u8 **src_addr, const u8 *src_end, void *temp_buffer kc_param) {
-    return decode_str_ucs1(src_addr, src_end, temp_buffer, false kc_arg);
+simd_noinline PyObject *dec_ucs_read_str_ascii_val(const u8 **src_addr, const u8 *src_end, void *temp_buffer kc_param) {
+    return dec_ucs_read_str_ucs1(src_addr, src_end, temp_buffer, false kc_arg);
 }
 #endif
 
-#endif // SSRJSON_DECODE_STR_UCS_H
+#endif // SSRJSON_DECODE_UCS_UCS_H

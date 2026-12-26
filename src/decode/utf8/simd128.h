@@ -23,8 +23,8 @@
 /* Derived from simdutf (Apache-2.0/MIT). */
 /* Uses simdutf's utf8_lookup4 algorithm. */
 
-#ifndef SSRJSON_DECODE_BYTES_UTF8_SIMD128_H
-#define SSRJSON_DECODE_BYTES_UTF8_SIMD128_H
+#ifndef SSRJSON_DECODE_UTF8_SIMD128_H
+#define SSRJSON_DECODE_UTF8_SIMD128_H
 
 #include "simd/impl.h"
 #include "ssrjson.h"
@@ -78,11 +78,11 @@ finline bool utf8_any_byte_above_128(vec_u8_128_a x, u8 limit) {
 #if SSRJSON_SIMD_X64
 typedef u32 utf8_eocp_t;
 
-#    define _UTF8_EOCP_ALL 0xffffu
-#    define _UTF8_EOCP_LOW12 0xfffu
-#    define _UTF8_EOCP_SEQ2X8 0xaaaau
-#    define _UTF8_EOCP_SEQ4X4 0x8888u
-#    define _UTF8_EOCP_SEQ3X4 0x924u
+#    define UTF8_EOCP_ALL 0xffffu
+#    define UTF8_EOCP_LOW12 0xfffu
+#    define UTF8_EOCP_SEQ2X8 0xaaaau
+#    define UTF8_EOCP_SEQ4X4 0x8888u
+#    define UTF8_EOCP_SEQ3X4 0x924u
 
 finline utf8_eocp_t utf8_end_of_cp_bitmask_128(vec_u8_128_a x, u8 next) {
     vec_u8_128_a is_cont = cmpeq_u8_128(x & broadcast_u8_128(0xc0), broadcast_u8_128(0x80));
@@ -92,11 +92,11 @@ finline utf8_eocp_t utf8_end_of_cp_bitmask_128(vec_u8_128_a x, u8 next) {
 #else
 typedef u64 utf8_eocp_t;
 
-#    define _UTF8_EOCP_ALL 0xffffffffffffffffull
-#    define _UTF8_EOCP_LOW12 0x0000ffffffffffffull
-#    define _UTF8_EOCP_SEQ2X8 0xf0f0f0f0f0f0f0f0ull
-#    define _UTF8_EOCP_SEQ4X4 0xf000f000f000f000ull
-#    define _UTF8_EOCP_SEQ3X4 0x0000f00f00f00f00ull
+#    define UTF8_EOCP_ALL 0xffffffffffffffffull
+#    define UTF8_EOCP_LOW12 0x0000ffffffffffffull
+#    define UTF8_EOCP_SEQ2X8 0xf0f0f0f0f0f0f0f0ull
+#    define UTF8_EOCP_SEQ4X4 0xf000f000f000f000ull
+#    define UTF8_EOCP_SEQ3X4 0x0000f00f00f00f00ull
 
 finline utf8_eocp_t utf8_end_of_cp_bitmask_128(vec_u8_128_a x, u8 next) {
     vec_u8_128_a is_cont = cmpeq_u8_128(x & broadcast_u8_128(0xc0), broadcast_u8_128(0x80));
@@ -107,7 +107,7 @@ finline utf8_eocp_t utf8_end_of_cp_bitmask_128(vec_u8_128_a x, u8 next) {
 }
 #endif
 
-finline vec_u8_128_a _utf8_high_nibble_128(vec_u8_128_a x) {
+finline vec_u8_128_a utf8_high_nibble_128(vec_u8_128_a x) {
     return u16v_as_u8v(rshift_u16_128(u8v_as_u16v(x), 4)) & broadcast_u8_128(0x0f);
 }
 
@@ -158,9 +158,9 @@ finline bool utf8_block_has_error_128(vec_u8_128_a x) {
     vec_u8_128_a prev2 = byte_lshift_128(x, 2);
     vec_u8_128_a prev3 = byte_lshift_128(x, 3);
 
-    vec_u8_128_a sc = shuffle_128(t_prev_high, _utf8_high_nibble_128(prev1)) &
+    vec_u8_128_a sc = shuffle_128(t_prev_high, utf8_high_nibble_128(prev1)) &
                       shuffle_128(t_prev_low, prev1 & broadcast_u8_128(0x0f)) &
-                      shuffle_128(t_cur_high, _utf8_high_nibble_128(x));
+                      shuffle_128(t_cur_high, utf8_high_nibble_128(x));
 
     /* Prior leads require continuation bytes. */
     vec_u8_128_a must23 = unsigned_saturate_minus_u8_128(prev2, broadcast_u8_128(0xe0 - 0x80)) |
@@ -203,9 +203,9 @@ finline bool utf8_seq4x4_has_error_128(vec_u8_128_a x, vec_u32_128_a cp) {
 }
 
 /* Gather bytes; 0xff selects zero. */
-#define _UTF8_SHUF_SWAP2 {1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 13, 12, 15, 14}
-#define _UTF8_SHUF_REV3 {2, 1, 0, 0xff, 5, 4, 3, 0xff, 8, 7, 6, 0xff, 11, 10, 9, 0xff}
-#define _UTF8_SHUF_REV4 {3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12}
+#define UTF8_SHUF_SWAP2 {1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 13, 12, 15, 14}
+#define UTF8_SHUF_REV3 {2, 1, 0, 0xff, 5, 4, 3, 0xff, 8, 7, 6, 0xff, 11, 10, 9, 0xff}
+#define UTF8_SHUF_REV4 {3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12}
 
 /* Compose gathered bytes into code points. */
 finline vec_u16_128_a utf8_compose_upto2_128(vec_u8_128_a perm) {
@@ -225,4 +225,4 @@ finline vec_u32_128_a utf8_compose_4_128(vec_u8_128_a perm) {
            rshift_u32_128(p & broadcast_u32_128(0x003f0000), 4) | rshift_u32_128(p & broadcast_u32_128(0x07000000), 6);
 }
 
-#endif // SSRJSON_DECODE_BYTES_UTF8_SIMD128_H
+#endif // SSRJSON_DECODE_UTF8_SIMD128_H

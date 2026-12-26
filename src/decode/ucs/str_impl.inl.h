@@ -32,9 +32,9 @@
 
 /* noinline this to reduce binary size */
 
-finline EscapeInfo r_fn(do_decode_escape)(const src_t *const src, const src_t *src_end) {
+finline escape_info_t r_fn(dec_read_escape)(const src_t *const src, const src_t *src_end) {
     // escape
-    EscapeInfo ret;
+    escape_info_t ret;
 #define RETURN_ESCAPE(_val_, _size_) \
     ret.escape_val = (_val_);        \
     ret.escape_size = (_size_);      \
@@ -90,8 +90,8 @@ finline EscapeInfo r_fn(do_decode_escape)(const src_t *const src, const src_t *s
 #undef RETURN_ESCAPE
 }
 
-simd_noinline EscapeInfo r_fn(do_decode_escape_noinline)(const src_t *const src, const src_t *src_end) {
-    return r_fn(do_decode_escape)(src, src_end);
+simd_noinline escape_info_t r_fn(dec_read_escape_noinline)(const src_t *const src, const src_t *src_end) {
+    return r_fn(dec_read_escape)(src, src_end);
 }
 
 #include "ctx/leave.h"

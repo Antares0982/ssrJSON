@@ -20,12 +20,12 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_MEMCMP_H
-#define SSRJSON_MEMCMP_H
+#ifndef SSRJSON_SIMD_MEMCMP_H
+#define SSRJSON_SIMD_MEMCMP_H
 
 #include "impl.h"
 
-finline bool __memcmp_neq_short(u8 **x_addr, u8 **y_addr, usize *size_addr, usize small_cmp_size) {
+finline bool mem_neq_step(u8 **x_addr, u8 **y_addr, usize *size_addr, usize small_cmp_size) {
     if (*size_addr >= small_cmp_size) {
         if (memcmp(*x_addr, *y_addr, small_cmp_size)) return true;
         *size_addr -= small_cmp_size;
@@ -55,13 +55,13 @@ finline int mem_neq_le64(u8 *x, u8 *y, usize size) {
 #    endif
         size -= 32;
     }
-    if (__memcmp_neq_short(&x, &y, &size, 16)) return 1;
-    if (__memcmp_neq_short(&x, &y, &size, 8)) return 1;
-    if (__memcmp_neq_short(&x, &y, &size, 4)) return 1;
-    if (__memcmp_neq_short(&x, &y, &size, 2)) return 1;
-    if (__memcmp_neq_short(&x, &y, &size, 1)) return 1;
+    if (mem_neq_step(&x, &y, &size, 16)) return 1;
+    if (mem_neq_step(&x, &y, &size, 8)) return 1;
+    if (mem_neq_step(&x, &y, &size, 4)) return 1;
+    if (mem_neq_step(&x, &y, &size, 2)) return 1;
+    if (mem_neq_step(&x, &y, &size, 1)) return 1;
     return 0;
 #endif
 }
 
-#endif // SSRJSON_MEMCMP_H
+#endif // SSRJSON_SIMD_MEMCMP_H

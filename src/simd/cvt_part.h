@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_LONG_CVT_PART_CVT_H
-#define SSRJSON_SIMD_LONG_CVT_PART_CVT_H
+#ifndef SSRJSON_SIMD_CVT_PART_H
+#define SSRJSON_SIMD_CVT_PART_H
 
 #ifdef SSRJSON_CLANGD_CHECKING
 #    include "impl.h"
@@ -33,122 +33,120 @@
 
 
 // 1
-finline void __partial_cvt_1_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
+finline void cvt_part_1_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) { *(*dst_addr)++ = *(*src_addr)++; }
+
+finline void cvt_part_1_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
     *(*dst_addr)++ = *(*src_addr)++;
 }
 
-finline void __partial_cvt_1_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
+finline void cvt_part_1_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
     *(*dst_addr)++ = *(*src_addr)++;
 }
 
-finline void __partial_cvt_1_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
+finline void cvt_part_1_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
     *(*dst_addr)++ = *(*src_addr)++;
 }
 
-finline void __partial_cvt_1_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
+finline void cvt_part_1_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
     *(*dst_addr)++ = *(*src_addr)++;
 }
 
-finline void __partial_cvt_1_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
+finline void cvt_part_1_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
     *(*dst_addr)++ = *(*src_addr)++;
 }
 
-finline void __partial_cvt_1_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
+finline void cvt_part_1_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
     *(*dst_addr)++ = *(*src_addr)++;
 }
 
-finline void __partial_cvt_1_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
+finline void cvt_part_1_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
     *(*dst_addr)++ = *(*src_addr)++;
 }
 
-finline void __partial_cvt_1_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    *(*dst_addr)++ = *(*src_addr)++;
-}
-
-finline void __partial_cvt_1_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
+finline void cvt_part_1_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
     *(*dst_addr)++ = *(*src_addr)++;
 }
 
 // 2
-finline void __partial_cvt_2_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
-    __partial_cvt_1_u8_u8(dst_addr, src_addr);
-    __partial_cvt_1_u8_u8(dst_addr, src_addr);
+finline void cvt_part_2_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
+    cvt_part_1_u8_u8(dst_addr, src_addr);
+    cvt_part_1_u8_u8(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_2_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    __partial_cvt_1_u16_u8(dst_addr, src_addr);
-    __partial_cvt_1_u16_u8(dst_addr, src_addr);
+finline void cvt_part_2_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
+    cvt_part_1_u16_u8(dst_addr, src_addr);
+    cvt_part_1_u16_u8(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_2_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
-    __partial_cvt_1_u32_u8(dst_addr, src_addr);
-    __partial_cvt_1_u32_u8(dst_addr, src_addr);
+finline void cvt_part_2_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
+    cvt_part_1_u32_u8(dst_addr, src_addr);
+    cvt_part_1_u32_u8(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_2_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
-    __partial_cvt_1_u8_u16(dst_addr, src_addr);
-    __partial_cvt_1_u8_u16(dst_addr, src_addr);
+finline void cvt_part_2_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
+    cvt_part_1_u8_u16(dst_addr, src_addr);
+    cvt_part_1_u8_u16(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_2_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    __partial_cvt_1_u16_u16(dst_addr, src_addr);
-    __partial_cvt_1_u16_u16(dst_addr, src_addr);
+finline void cvt_part_2_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
+    cvt_part_1_u16_u16(dst_addr, src_addr);
+    cvt_part_1_u16_u16(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_2_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
-    __partial_cvt_1_u32_u16(dst_addr, src_addr);
-    __partial_cvt_1_u32_u16(dst_addr, src_addr);
+finline void cvt_part_2_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
+    cvt_part_1_u32_u16(dst_addr, src_addr);
+    cvt_part_1_u32_u16(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_2_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
-    __partial_cvt_1_u8_u32(dst_addr, src_addr);
-    __partial_cvt_1_u8_u32(dst_addr, src_addr);
+finline void cvt_part_2_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
+    cvt_part_1_u8_u32(dst_addr, src_addr);
+    cvt_part_1_u8_u32(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_2_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    __partial_cvt_1_u16_u32(dst_addr, src_addr);
-    __partial_cvt_1_u16_u32(dst_addr, src_addr);
+finline void cvt_part_2_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
+    cvt_part_1_u16_u32(dst_addr, src_addr);
+    cvt_part_1_u16_u32(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_2_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
-    __partial_cvt_1_u32_u32(dst_addr, src_addr);
-    __partial_cvt_1_u32_u32(dst_addr, src_addr);
+finline void cvt_part_2_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
+    cvt_part_1_u32_u32(dst_addr, src_addr);
+    cvt_part_1_u32_u32(dst_addr, src_addr);
 }
 
 // 4
-finline void __partial_cvt_4_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
-    __partial_cvt_2_u8_u8(dst_addr, src_addr);
-    __partial_cvt_2_u8_u8(dst_addr, src_addr);
+finline void cvt_part_4_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
+    cvt_part_2_u8_u8(dst_addr, src_addr);
+    cvt_part_2_u8_u8(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_4_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    __partial_cvt_2_u16_u8(dst_addr, src_addr);
-    __partial_cvt_2_u16_u8(dst_addr, src_addr);
+finline void cvt_part_4_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
+    cvt_part_2_u16_u8(dst_addr, src_addr);
+    cvt_part_2_u16_u8(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_4_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
+finline void cvt_part_4_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
     cvt_to_dst_u32_u8_128(*dst_addr, *(vec_u32_128_u *)*src_addr);
     *dst_addr += 4;
     *src_addr += 4;
 }
 
-finline void __partial_cvt_4_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
-    __partial_cvt_2_u8_u16(dst_addr, src_addr);
-    __partial_cvt_2_u8_u16(dst_addr, src_addr);
+finline void cvt_part_4_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
+    cvt_part_2_u8_u16(dst_addr, src_addr);
+    cvt_part_2_u8_u16(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_4_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    __partial_cvt_2_u16_u16(dst_addr, src_addr);
-    __partial_cvt_2_u16_u16(dst_addr, src_addr);
+finline void cvt_part_4_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
+    cvt_part_2_u16_u16(dst_addr, src_addr);
+    cvt_part_2_u16_u16(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_4_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
+finline void cvt_part_4_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
     cvt_to_dst_u32_u16_128(*dst_addr, *(vec_u32_128_u *)*src_addr);
     *dst_addr += 4;
     *src_addr += 4;
 }
 
-finline void __partial_cvt_4_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
+finline void cvt_part_4_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
     vec_u8_128_a x;
     vec_u32_128_a x2;
     memcpy(&x, *src_addr, 4);
@@ -158,7 +156,7 @@ finline void __partial_cvt_4_u8_u32(u32 *restrict *dst_addr, const u8 *restrict 
     *src_addr += 4;
 }
 
-finline void __partial_cvt_4_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
+finline void cvt_part_4_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
     vec_u16_128_a x;
     vec_u32_128_a x2;
     memcpy(&x, *src_addr, 8);
@@ -168,37 +166,37 @@ finline void __partial_cvt_4_u16_u32(u32 *restrict *dst_addr, const u16 *restric
     *src_addr += 4;
 }
 
-finline void __partial_cvt_4_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
-    __partial_cvt_2_u32_u32(dst_addr, src_addr);
-    __partial_cvt_2_u32_u32(dst_addr, src_addr);
+finline void cvt_part_4_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
+    cvt_part_2_u32_u32(dst_addr, src_addr);
+    cvt_part_2_u32_u32(dst_addr, src_addr);
 }
 
 // 8
-finline void __partial_cvt_8_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
-    __partial_cvt_4_u8_u8(dst_addr, src_addr);
-    __partial_cvt_4_u8_u8(dst_addr, src_addr);
+finline void cvt_part_8_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
+    cvt_part_4_u8_u8(dst_addr, src_addr);
+    cvt_part_4_u8_u8(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_8_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
+finline void cvt_part_8_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
     vec_u16_128_a x = *(vec_u16_128_u *)*src_addr;
     cvt_to_dst_u16_u8_128(*dst_addr, x);
     *dst_addr += 8;
     *src_addr += 8;
 }
 
-finline void __partial_cvt_8_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
+finline void cvt_part_8_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
 #if SIMD_BITS >= 256
     vec_u32_256_a x = *(vec_u32_256_u *)*src_addr;
     cvt_to_dst_u32_u8_256(*dst_addr, x);
     *dst_addr += 8;
     *src_addr += 8;
 #else
-    __partial_cvt_4_u32_u8(dst_addr, src_addr);
-    __partial_cvt_4_u32_u8(dst_addr, src_addr);
+    cvt_part_4_u32_u8(dst_addr, src_addr);
+    cvt_part_4_u32_u8(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_8_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
+finline void cvt_part_8_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
     vec_u8_128_a x;
     vec_u16_128_a x2;
     memcpy(&x, *src_addr, 8);
@@ -208,24 +206,24 @@ finline void __partial_cvt_8_u8_u16(u16 *restrict *dst_addr, const u8 *restrict 
     *src_addr += 8;
 }
 
-finline void __partial_cvt_8_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    __partial_cvt_4_u16_u16(dst_addr, src_addr);
-    __partial_cvt_4_u16_u16(dst_addr, src_addr);
+finline void cvt_part_8_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
+    cvt_part_4_u16_u16(dst_addr, src_addr);
+    cvt_part_4_u16_u16(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_8_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
+finline void cvt_part_8_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
 #if SIMD_BITS >= 256
     vec_u32_256_a y = *(vec_u32_256_u *)*src_addr;
     cvt_to_dst_u32_u16_256(*dst_addr, y);
     *dst_addr += 8;
     *src_addr += 8;
 #else
-    __partial_cvt_4_u32_u16(dst_addr, src_addr);
-    __partial_cvt_4_u32_u16(dst_addr, src_addr);
+    cvt_part_4_u32_u16(dst_addr, src_addr);
+    cvt_part_4_u32_u16(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_8_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
+finline void cvt_part_8_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
 #if SIMD_BITS >= 256
     vec_u8_128_a x;
     memcpy(&x, *src_addr, 8);
@@ -234,12 +232,12 @@ finline void __partial_cvt_8_u8_u32(u32 *restrict *dst_addr, const u8 *restrict 
     *dst_addr += 8;
     *src_addr += 8;
 #else
-    __partial_cvt_4_u8_u32(dst_addr, src_addr);
-    __partial_cvt_4_u8_u32(dst_addr, src_addr);
+    cvt_part_4_u8_u32(dst_addr, src_addr);
+    cvt_part_4_u8_u32(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_8_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
+finline void cvt_part_8_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
 #if SIMD_BITS >= 256
     vec_u16_128_a x = *(vec_u16_128_u *)*src_addr;
     vec_u32_256_a y = cvt_u16_to_u32_256(x);
@@ -247,153 +245,153 @@ finline void __partial_cvt_8_u16_u32(u32 *restrict *dst_addr, const u16 *restric
     *dst_addr += 8;
     *src_addr += 8;
 #else
-    __partial_cvt_4_u16_u32(dst_addr, src_addr);
-    __partial_cvt_4_u16_u32(dst_addr, src_addr);
+    cvt_part_4_u16_u32(dst_addr, src_addr);
+    cvt_part_4_u16_u32(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_8_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
-    __partial_cvt_4_u32_u32(dst_addr, src_addr);
-    __partial_cvt_4_u32_u32(dst_addr, src_addr);
+finline void cvt_part_8_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
+    cvt_part_4_u32_u32(dst_addr, src_addr);
+    cvt_part_4_u32_u32(dst_addr, src_addr);
 }
 
 // 16
-finline void __partial_cvt_16_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
-    __partial_cvt_8_u8_u8(dst_addr, src_addr);
-    __partial_cvt_8_u8_u8(dst_addr, src_addr);
+finline void cvt_part_16_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
+    cvt_part_8_u8_u8(dst_addr, src_addr);
+    cvt_part_8_u8_u8(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_16_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
+finline void cvt_part_16_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
 #if SIMD_BITS >= 256
     cvt_to_dst_u16_u8_256(*dst_addr, *(vec_u16_256_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
 #else
-    __partial_cvt_8_u16_u8(dst_addr, src_addr);
-    __partial_cvt_8_u16_u8(dst_addr, src_addr);
+    cvt_part_8_u16_u8(dst_addr, src_addr);
+    cvt_part_8_u16_u8(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_16_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
+finline void cvt_part_16_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
 #if SIMD_BITS >= 512
     cvt_to_dst_u32_u8_512(*dst_addr, *(vec_u32_512_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
 #else
-    __partial_cvt_8_u32_u8(dst_addr, src_addr);
-    __partial_cvt_8_u32_u8(dst_addr, src_addr);
+    cvt_part_8_u32_u8(dst_addr, src_addr);
+    cvt_part_8_u32_u8(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_16_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
+finline void cvt_part_16_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
 #if SIMD_BITS >= 256
     *(vec_u16_256_u *)*dst_addr = cvt_u8_to_u16_256(*(vec_u8_128_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
 #else
-    __partial_cvt_8_u8_u16(dst_addr, src_addr);
-    __partial_cvt_8_u8_u16(dst_addr, src_addr);
+    cvt_part_8_u8_u16(dst_addr, src_addr);
+    cvt_part_8_u8_u16(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_16_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    __partial_cvt_8_u16_u16(dst_addr, src_addr);
-    __partial_cvt_8_u16_u16(dst_addr, src_addr);
+finline void cvt_part_16_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
+    cvt_part_8_u16_u16(dst_addr, src_addr);
+    cvt_part_8_u16_u16(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_16_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
+finline void cvt_part_16_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
 #if SIMD_BITS >= 512
     cvt_to_dst_u32_u16_512(*dst_addr, *(vec_u32_512_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
 #else
-    __partial_cvt_8_u32_u16(dst_addr, src_addr);
-    __partial_cvt_8_u32_u16(dst_addr, src_addr);
+    cvt_part_8_u32_u16(dst_addr, src_addr);
+    cvt_part_8_u32_u16(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_16_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
+finline void cvt_part_16_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
 #if SIMD_BITS >= 512
     *(vec_u32_512_u *)*dst_addr = cvt_u8_to_u32_512(*(vec_u8_128_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
 #else
-    __partial_cvt_8_u8_u32(dst_addr, src_addr);
-    __partial_cvt_8_u8_u32(dst_addr, src_addr);
+    cvt_part_8_u8_u32(dst_addr, src_addr);
+    cvt_part_8_u8_u32(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_16_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
+finline void cvt_part_16_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
 #if SIMD_BITS >= 512
     *(vec_u32_512_u *)*dst_addr = cvt_u16_to_u32_512(*(vec_u16_256_u *)*src_addr);
     *dst_addr += 16;
     *src_addr += 16;
 #else
-    __partial_cvt_8_u16_u32(dst_addr, src_addr);
-    __partial_cvt_8_u16_u32(dst_addr, src_addr);
+    cvt_part_8_u16_u32(dst_addr, src_addr);
+    cvt_part_8_u16_u32(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_16_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
-    __partial_cvt_8_u32_u32(dst_addr, src_addr);
-    __partial_cvt_8_u32_u32(dst_addr, src_addr);
+finline void cvt_part_16_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
+    cvt_part_8_u32_u32(dst_addr, src_addr);
+    cvt_part_8_u32_u32(dst_addr, src_addr);
 }
 
 // 32
-finline void __partial_cvt_32_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
-    __partial_cvt_16_u8_u8(dst_addr, src_addr);
-    __partial_cvt_16_u8_u8(dst_addr, src_addr);
+finline void cvt_part_32_u8_u8(u8 *restrict *dst_addr, const u8 *restrict *src_addr) {
+    cvt_part_16_u8_u8(dst_addr, src_addr);
+    cvt_part_16_u8_u8(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_32_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
+finline void cvt_part_32_u16_u8(u8 *restrict *dst_addr, const u16 *restrict *src_addr) {
 #if SIMD_BITS >= 512
     cvt_to_dst_u16_u8_512(*dst_addr, *(vec_u16_512_u *)*src_addr);
     *dst_addr += 32;
     *src_addr += 32;
 #else
-    __partial_cvt_16_u16_u8(dst_addr, src_addr);
-    __partial_cvt_16_u16_u8(dst_addr, src_addr);
+    cvt_part_16_u16_u8(dst_addr, src_addr);
+    cvt_part_16_u16_u8(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_32_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
-    __partial_cvt_16_u32_u8(dst_addr, src_addr);
-    __partial_cvt_16_u32_u8(dst_addr, src_addr);
+finline void cvt_part_32_u32_u8(u8 *restrict *dst_addr, const u32 *restrict *src_addr) {
+    cvt_part_16_u32_u8(dst_addr, src_addr);
+    cvt_part_16_u32_u8(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_32_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
+finline void cvt_part_32_u8_u16(u16 *restrict *dst_addr, const u8 *restrict *src_addr) {
 #if SIMD_BITS >= 512
     *(vec_u16_512_u *)*dst_addr = cvt_u8_to_u16_512(*(vec_u8_256_u *)*src_addr);
     *dst_addr += 32;
     *src_addr += 32;
 #else
-    __partial_cvt_16_u8_u16(dst_addr, src_addr);
-    __partial_cvt_16_u8_u16(dst_addr, src_addr);
+    cvt_part_16_u8_u16(dst_addr, src_addr);
+    cvt_part_16_u8_u16(dst_addr, src_addr);
 #endif
 }
 
-finline void __partial_cvt_32_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    __partial_cvt_16_u16_u16(dst_addr, src_addr);
-    __partial_cvt_16_u16_u16(dst_addr, src_addr);
+finline void cvt_part_32_u16_u16(u16 *restrict *dst_addr, const u16 *restrict *src_addr) {
+    cvt_part_16_u16_u16(dst_addr, src_addr);
+    cvt_part_16_u16_u16(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_32_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
-    __partial_cvt_16_u32_u16(dst_addr, src_addr);
-    __partial_cvt_16_u32_u16(dst_addr, src_addr);
+finline void cvt_part_32_u32_u16(u16 *restrict *dst_addr, const u32 *restrict *src_addr) {
+    cvt_part_16_u32_u16(dst_addr, src_addr);
+    cvt_part_16_u32_u16(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_32_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
-    __partial_cvt_16_u8_u32(dst_addr, src_addr);
-    __partial_cvt_16_u8_u32(dst_addr, src_addr);
+finline void cvt_part_32_u8_u32(u32 *restrict *dst_addr, const u8 *restrict *src_addr) {
+    cvt_part_16_u8_u32(dst_addr, src_addr);
+    cvt_part_16_u8_u32(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_32_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
-    __partial_cvt_16_u16_u32(dst_addr, src_addr);
-    __partial_cvt_16_u16_u32(dst_addr, src_addr);
+finline void cvt_part_32_u16_u32(u32 *restrict *dst_addr, const u16 *restrict *src_addr) {
+    cvt_part_16_u16_u32(dst_addr, src_addr);
+    cvt_part_16_u16_u32(dst_addr, src_addr);
 }
 
-finline void __partial_cvt_32_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
-    __partial_cvt_16_u32_u32(dst_addr, src_addr);
-    __partial_cvt_16_u32_u32(dst_addr, src_addr);
+finline void cvt_part_32_u32_u32(u32 *restrict *dst_addr, const u32 *restrict *src_addr) {
+    cvt_part_16_u32_u32(dst_addr, src_addr);
+    cvt_part_16_u32_u32(dst_addr, src_addr);
 }
-#endif // SSRJSON_SIMD_LONG_CVT_PART_CVT_H
+#endif // SSRJSON_SIMD_CVT_PART_H

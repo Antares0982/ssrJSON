@@ -52,7 +52,7 @@
 extern const dst_t ControlEscapeTable[256 * 8];
 extern const ssize ControlJumpTable[256];
 
-finline nofail dst_t *srw_fn(encode_unicode_loop)(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
+finline nofail dst_t *srw_fn(enc_ucs_str_loop)(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
     register usize len = *len_addr;
     register const src_t *src = *src_addr;
     while (len >= READ_BATCH_COUNT) {
@@ -83,9 +83,9 @@ finline nofail dst_t *srw_fn(encode_unicode_loop)(register dst_t *dst, const src
 }
 
 #if CTX_R == 1 && CTX_W == 1
-fnoinline nofail dst_t *srw_fn(encode_tail_escaped)(dst_t *dst, const src_t *src, usize len, u32 escape_mask) {
+fnoinline nofail dst_t *srw_fn(enc_ucs_str_tail_esc)(dst_t *dst, const src_t *src, usize len, u32 escape_mask) {
 #else
-finline nofail dst_t *srw_fn(encode_trailing_copy_with_cvt)(register dst_t *dst, const src_t *src, usize len) {
+finline nofail dst_t *srw_fn(enc_ucs_str_tail)(register dst_t *dst, const src_t *src, usize len) {
 #endif
     assert(len && len < READ_BATCH_COUNT);
     dst_t *dst_old = dst;
@@ -102,7 +102,7 @@ restart:;
     // for the case len == 1 and every character escapes,
     // the reserved count is `max_json_bytes_per_unicode`.
     // excess written count = max(READ_BATCH_COUNT - max_json_bytes_per_unicode, 0)
-    rw_fn(avx2_trailing_cvt)(src, src_end, dst);
+    rw_fn(avx2_tail_cvt)(dst, src, src_end);
     if (likely(!real_escape_mask)) {
         dst += len;
     } else {
@@ -126,22 +126,22 @@ restart:;
 }
 
 #if CTX_R == 1 && CTX_W == 1
-finline nofail dst_t *srw_fn(encode_trailing_copy_with_cvt)(dst_t *dst, const src_t *src, usize len) {
+finline nofail dst_t *srw_fn(enc_ucs_str_tail)(dst_t *dst, const src_t *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     const src_t *src_end = src + len;
     const vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
     const u32 escape_mask = escape_mask_to_bitmask(get_escape_mask(vec)) & (UINT32_MAX << (32 - len));
-    if (unlikely(escape_mask)) return srw_fn(encode_tail_escaped)(dst, src, len, escape_mask);
-    rw_fn(avx2_trailing_cvt)(src, src_end, dst);
+    if (unlikely(escape_mask)) return srw_fn(enc_ucs_str_tail_esc)(dst, src, len, escape_mask);
+    rw_fn(avx2_tail_cvt)(dst, src, src_end);
     return dst + len;
 }
 #endif
 
 // excess written count = READ_BATCH_COUNT - max_json_bytes_per_unicode
 // 26 >= excess written count >= 2
-finline nofail dst_t *srw_fn(encode_unicode_impl)(dst_t *dst, const src_t *src, usize len) {
-    dst = srw_fn(encode_unicode_loop)(dst, &src, &len);
-    if (len) dst = srw_fn(encode_trailing_copy_with_cvt)(dst, src, len);
+finline nofail dst_t *srw_fn(enc_ucs_str_simd)(dst_t *dst, const src_t *src, usize len) {
+    dst = srw_fn(enc_ucs_str_loop)(dst, &src, &len);
+    if (len) dst = srw_fn(enc_ucs_str_tail)(dst, src, len);
     return dst;
 }
 

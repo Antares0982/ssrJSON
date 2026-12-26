@@ -20,6 +20,9 @@
  SOFTWARE.
  *============================================================================*/
 
+#ifndef SSRJSON_ENCODE_NDARRAY_NDARRAY_H
+#define SSRJSON_ENCODE_NDARRAY_NDARRAY_H
+
 #include "common.h"
 #include "encode/indent.h"
 
@@ -41,3 +44,5 @@
 #undef CTX_I
 
 #undef CTX_W
+
+#endif // SSRJSON_ENCODE_NDARRAY_NDARRAY_H

@@ -49,8 +49,8 @@
 #include "ctx/simd_enter.h"
 
 #if SSRJSON_SCALAR
-finline int uw_fn(decode_str_copy_loop)(dst_t **dst_addr, const src_t **src_addr, const src_t *end, EscapeInfo *escape,
-                                        src_t *maximum) {
+finline int uw_fn(dec_ucs_str_copy)(dst_t **dst_addr, const src_t **src_addr, const src_t *end, escape_info_t *escape,
+                                    src_t *maximum) {
     const src_t *start = *src_addr;
     int ret = r_fn(scan_string)(src_addr, end, escape, maximum);
     dst_t *dst = *dst_addr;
@@ -60,56 +60,56 @@ finline int uw_fn(decode_str_copy_loop)(dst_t **dst_addr, const src_t **src_addr
 }
 
 #else
-finline int uw_fn(decode_str_copy_loop4)(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
-                                         EscapeInfo *escapeval_addr, vec_a *maxvec_addr) {
+finline int uw_fn(dec_ucs_str_copy4)(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
+                                     escape_info_t *escapeval_addr, vec_a *maxvec_addr) {
     int ret;
     //
     vec4_a vec;
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
-    r_fn(_decode_str_loop4_read_src_impl)(*src_addr, &vec, check_mask, &check_mask_total);
+    r_fn(dec_ucs_scan4_read)(*src_addr, &vec, check_mask, &check_mask_total);
     dst_t *const dst = *dst_addr;
     cvt_to_dst(dst + 0 * READ_BATCH_COUNT, vec.x[0]);
     cvt_to_dst(dst + 1 * READ_BATCH_COUNT, vec.x[1]);
     cvt_to_dst(dst + 2 * READ_BATCH_COUNT, vec.x[2]);
     cvt_to_dst(dst + 3 * READ_BATCH_COUNT, vec.x[3]);
-    usize moved_count = r_fn(_decode_str_loop4_decoder_impl)(
+    usize moved_count = r_fn(dec_ucs_scan4_eval)(
             src_addr, src_end, check_mask, check_mask_total, &ret, true, maxvec_addr, vec, escapeval_addr);
     *dst_addr += moved_count;
     return ret;
 }
 
-finline int uw_fn(decode_str_copy_loop)(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
-                                        EscapeInfo *escapeval_addr, vec_a *maxvec_addr) {
+finline int uw_fn(dec_ucs_str_copy)(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
+                                    escape_info_t *escapeval_addr, vec_a *maxvec_addr) {
     int ret;
     //
     vec_a vec;
     anymask_t check_mask;
     //
-    r_fn(_decode_str_loop_read_src_impl)(*src_addr, &vec, &check_mask);
+    r_fn(dec_ucs_scan_read)(*src_addr, &vec, &check_mask);
     dst_t *const dst = *dst_addr;
     cvt_to_dst(*dst_addr, vec);
-    usize moved_count = r_fn(_decode_str_loop_decoder_impl)(
+    usize moved_count = r_fn(dec_ucs_scan_eval)(
             src_addr, src_end, check_mask, &ret, true, maxvec_addr, vec, escapeval_addr);
     *dst_addr += moved_count;
     return ret;
 }
 
-finline int uw_fn(decode_str_copy_trailing)(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
-                                            EscapeInfo *escape_info_addr, vec_a *maxvec_addr) {
+finline int uw_fn(dec_ucs_str_copy_tail)(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
+                                         escape_info_t *escape_info_addr, vec_a *maxvec_addr) {
     int ret;
     //
     vec_a vec;
     anymask_t check_mask;
     //
-    r_fn(_decode_str_trailing_read_src_impl)(*src_addr, src_end, &vec, &check_mask);
+    r_fn(dec_ucs_scan_tail_read)(*src_addr, src_end, &vec, &check_mask);
 #    if SSRJSON_SIMD_X64 && CTX_BITS == 256
-    rw_fn(avx2_trailing_cvt)(*src_addr, src_end, *dst_addr);
+    rw_fn(avx2_tail_cvt)(*dst_addr, *src_addr, src_end);
 #    else
     cvt_to_dst(*dst_addr, vec);
 #    endif
-    usize done_count = r_fn(_decode_str_trailing_decoder_impl)(
+    usize done_count = r_fn(dec_ucs_scan_tail_eval)(
             src_addr, src_end, check_mask, &ret, false, maxvec_addr, vec, escape_info_addr);
     *dst_addr += done_count;
     //

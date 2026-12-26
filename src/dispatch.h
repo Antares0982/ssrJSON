@@ -20,23 +20,23 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_PYTHONLIB_H
-#define SSRJSON_PYTHONLIB_H
+#ifndef SSRJSON_DISPATCH_H
+#define SSRJSON_DISPATCH_H
 
 #include "ssrjson.h"
 #if SSRJSON_IS_X64
 
-typedef enum X86SIMDFeatureLevel {
-    X86SIMDFeatureLevelScalar = 0,
-    X86SIMDFeatureLevelSSE4_2 = 1,
-    X86SIMDFeatureLevelAVX2 = 2,
-    X86SIMDFeatureLevelAVX512 = 3,
-    X86SIMDFeatureLevelMAX = 4,
-} X86SIMDFeatureLevel;
+typedef enum x86_simd_level {
+    SIMD_SCALAR = 0,
+    SIMD_SSE4_2 = 1,
+    SIMD_AVX2 = 2,
+    SIMD_AVX512 = 3,
+    SIMD_MAX = 4,
+} x86_simd_level_t;
 
-#    define PLATFORM_SIMD_LEVEL X86SIMDFeatureLevel
+#    define PLATFORM_SIMD_LEVEL x86_simd_level_t
 
-finline X86SIMDFeatureLevel get_simd_feature(void) {
+finline x86_simd_level_t get_simd_feature(void) {
     // https://www.intel.com/content/dam/develop/external/us/en/documents/319433-024-697869.pdf
 
     int max_leaf = get_cpuid_max();
@@ -51,11 +51,11 @@ finline X86SIMDFeatureLevel get_simd_feature(void) {
             && (ebx & (1 << 17)) // AVX512DQ(ebx,17)
             && (ebx & (1 << 30)) // AVX512BW(ebx,30)
         )
-            return X86SIMDFeatureLevelAVX512;
+            return SIMD_AVX512;
 
         // check AVX2
         if (ebx & (1 << 5)) // AVX2(ebx,5)
-            return X86SIMDFeatureLevelAVX2;
+            return SIMD_AVX2;
     }
 
     // check SSE4.2
@@ -64,23 +64,23 @@ finline X86SIMDFeatureLevel get_simd_feature(void) {
         cpuid(info, 1);
         int ecx = info[2];
         if (ecx & (1 << 20)) // SSE4.2(20)
-            return X86SIMDFeatureLevelSSE4_2;
+            return SIMD_SSE4_2;
     }
 
-    return X86SIMDFeatureLevelScalar;
+    return SIMD_SCALAR;
 }
 #elif SSRJSON_IS_AARCH64
 
-typedef enum AARCH64SIMDFeatureLevel {
-    AARCH64SIMDFeatureLevelNEON = 0,
-} AARCH64SIMDFeatureLevel;
+typedef enum aarch64_simd_level {
+    SIMD_NEON = 0,
+} aarch64_simd_level_t;
 
-#    define PLATFORM_SIMD_LEVEL AARCH64SIMDFeatureLevel
+#    define PLATFORM_SIMD_LEVEL aarch64_simd_level_t
 
-finline AARCH64SIMDFeatureLevel get_simd_feature(void) { return AARCH64SIMDFeatureLevelNEON; }
+finline aarch64_simd_level_t get_simd_feature(void) { return SIMD_NEON; }
 #endif
 
-const char *_update_simd_features(void);
+const char *simd_init(void);
 PyObject *ssrjson_get_current_features(PyObject *self, PyObject *args);
 
 #if BUILD_MULTI_LIB
@@ -162,4 +162,4 @@ DECLARE_MULTILIB_ANYFUNCTION(ssrjson_cvt_u16_u8, CvtU16ToU8Dispatch, void, u8 *r
 #    define CvtU32ToU8Dispatch ssrjson_cvt_u32_u8
 #    define CvtU16ToU8Dispatch ssrjson_cvt_u16_u8
 #endif
-#endif // SSRJSON_PYTHONLIB_H
+#endif // SSRJSON_DISPATCH_H

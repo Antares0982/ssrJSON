@@ -798,16 +798,16 @@ const usize NdaElemSizeTable[] = {
 };
 
 
-static_assert(NDA_f64 == 0, "NDA_f64 should be 0");
-static_assert(NDA_f32 == 1, "NDA_f32 should be 1");
-static_assert(NDA_f16 == 2, "NDA_f16 should be 2");
-static_assert(NDA_i64 == 3, "NDA_i64 should be 3");
-static_assert(NDA_i32 == 4, "NDA_i32 should be 4");
-static_assert(NDA_i16 == 5, "NDA_i16 should be 5");
-static_assert(NDA_i8 == 6, "NDA_i8 should be 6");
-static_assert(NDA_u64 == 7, "NDA_u64 should be 7");
-static_assert(NDA_u32 == 8, "NDA_u32 should be 8");
-static_assert(NDA_u16 == 9, "NDA_u16 should be 9");
-static_assert(NDA_u8 == 10, "NDA_u8 should be 10");
-static_assert(NDA_bool == 11, "NDA_bool should be 11");
-static_assert(NDA_err == 12, "NDA_err should be 12");
+static_assert(NDA_TYPE_F64 == 0, "NDA_f64 should be 0");
+static_assert(NDA_TYPE_F32 == 1, "NDA_f32 should be 1");
+static_assert(NDA_TYPE_F16 == 2, "NDA_f16 should be 2");
+static_assert(NDA_TYPE_I64 == 3, "NDA_i64 should be 3");
+static_assert(NDA_TYPE_I32 == 4, "NDA_i32 should be 4");
+static_assert(NDA_TYPE_I16 == 5, "NDA_i16 should be 5");
+static_assert(NDA_TYPE_I8 == 6, "NDA_i8 should be 6");
+static_assert(NDA_TYPE_U64 == 7, "NDA_u64 should be 7");
+static_assert(NDA_TYPE_U32 == 8, "NDA_u32 should be 8");
+static_assert(NDA_TYPE_U16 == 9, "NDA_u16 should be 9");
+static_assert(NDA_TYPE_U8 == 10, "NDA_u8 should be 10");
+static_assert(NDA_TYPE_BOOL == 11, "NDA_bool should be 11");
+static_assert(NDA_TYPE_ERR == 12, "NDA_err should be 12");

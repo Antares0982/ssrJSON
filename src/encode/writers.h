@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef ENCODE_WRITER_WRAP_H
-#define ENCODE_WRITER_WRAP_H
+#ifndef SSRJSON_ENCODE_WRITERS_H
+#define SSRJSON_ENCODE_WRITERS_H
 
 #include "shared.h"
 
@@ -37,4 +37,4 @@
 #include "writers.inl.h"
 #undef CTX_W
 
-#endif // ENCODE_WRITER_WRAP_H
+#endif // SSRJSON_ENCODE_WRITERS_H

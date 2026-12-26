@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_LONG_CVT_H
-#define SSRJSON_SIMD_LONG_CVT_H
+#ifndef SSRJSON_SIMD_CVT_LONG_H
+#define SSRJSON_SIMD_CVT_LONG_H
 
 #include "impl.h"
 
@@ -73,7 +73,7 @@
 #        undef CTX_BITS
 #    endif
 
-#    ifdef SSRJSON_SIMD_AVX512VLDQBW_CVT_H
+#    ifdef SSRJSON_SIMD_AVX512BW_CVT_H
 #        define CTX_BITS 512
 #        include "cvt_long_width.inl.h"
 #        undef CTX_BITS

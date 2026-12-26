@@ -51,7 +51,7 @@ fail:;
 #else
 #    include <dlfcn.h>
 
-finline PyObject *_make_dlopen_flag_arg(void) {
+finline PyObject *make_dlopen_flag_arg(void) {
     PyObject *args = NULL;
     PyObject *flag = NULL;
     args = PyTuple_New(1);
@@ -71,7 +71,7 @@ finline bool set_dlopen_flags(void) {
     PyObject *ret = NULL;
     setdlopenflags = PySys_GetObject("setdlopenflags");
     if (!setdlopenflags) return NULL;
-    args = _make_dlopen_flag_arg();
+    args = make_dlopen_flag_arg();
     if (!args) goto fail;
     ret = PyObject_Call(setdlopenflags, args, NULL);
     if (!ret) goto fail;

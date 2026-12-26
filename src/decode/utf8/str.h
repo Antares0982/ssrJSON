@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_DECODE_BYTES_STR_WRAP_H
-#define SSRJSON_DECODE_DECODE_BYTES_STR_WRAP_H
+#ifndef SSRJSON_DECODE_UTF8_STR_H
+#define SSRJSON_DECODE_UTF8_STR_H
 
 #include "shared.h"
 #if !SSRJSON_SCALAR
@@ -64,7 +64,7 @@ finline anymask_t get_bytes_stop_anymask(vec_a x) {
 }
 
 /* Stop at the first special byte. */
-finline bool decode_bytes_scan_loop(const u8 **src_addr) {
+finline bool dec_utf8_scan(const u8 **src_addr) {
     vec_a vec = *cast(vec_u *, *src_addr);
     anymask_t check_mask = get_bytes_stop_anymask(vec);
     if (likely(testz_escape_mask(check_mask))) {
@@ -75,7 +75,7 @@ finline bool decode_bytes_scan_loop(const u8 **src_addr) {
     return false;
 }
 
-finline bool decode_bytes_scan_loop4(const u8 **src_addr) {
+finline bool dec_utf8_scan4(const u8 **src_addr) {
     const u8 *src = *src_addr;
     vec4_a vec;
     anymask_t check_mask[4];
@@ -92,8 +92,8 @@ finline bool decode_bytes_scan_loop4(const u8 **src_addr) {
 
 #endif
 
-simd_noinline PyObject *decode_bytes_utf8(const u8 *src_start, const u8 **src_addr, const u8 *src_end,
-                                          void *temp_buffer, bool is_key kc_param) {
+simd_noinline PyObject *dec_utf8_read_str_slow(const u8 *src_start, const u8 **src_addr, const u8 *src_end,
+                                               void *temp_buffer, bool is_key kc_param) {
     const u8 *src = *src_addr;
     u8 *u8writer = NULL;
     u16 *u16writer = NULL;
@@ -117,7 +117,7 @@ simd_noinline PyObject *decode_bytes_utf8(const u8 *src_start, const u8 **src_ad
 
 decode_loop_u8:;
     while (1) {
-        int status_code = decode_bytes_block_u8(&u8writer, &src, src_end, &is_ascii);
+        int status_code = dec_utf8_block_u8(&u8writer, &src, src_end, &is_ascii);
         switch (status_code) {
             case DECODE_LOOPSTATE_CONTINUE: {
                 continue;
@@ -126,7 +126,7 @@ decode_loop_u8:;
                 goto done_u8;
             }
             case DECODE_LOOPSTATE_ESCAPE: {
-                EscapeInfo escape_info = r_fn(do_decode_escape)(src, src_end);
+                escape_info_t escape_info = r_fn(dec_read_escape)(src, src_end);
                 ON_ESCAPE_FAIL_CHECK(escape_info);
                 int escape_status_code = process_escape_ascii_u8(
                         escape_info, &u8writer, &u16writer, &u32writer, &u8size, &is_ascii, temp_buffer);
@@ -167,7 +167,7 @@ decode_loop_u8:;
 
 decode_loop_u16:;
     while (1) {
-        int status_code = decode_bytes_block_u16(&u16writer, &src, src_end, &is_ascii);
+        int status_code = dec_utf8_block_u16(&u16writer, &src, src_end, &is_ascii);
         switch (status_code) {
             case DECODE_LOOPSTATE_CONTINUE: {
                 continue;
@@ -176,7 +176,7 @@ decode_loop_u16:;
                 goto done_u16;
             }
             case DECODE_LOOPSTATE_ESCAPE: {
-                EscapeInfo escape_info = r_fn(do_decode_escape)(src, src_end);
+                escape_info_t escape_info = r_fn(dec_read_escape)(src, src_end);
                 ON_ESCAPE_FAIL_CHECK(escape_info);
                 int escape_status_code = process_escape_ascii_u16(
                         escape_info, &u16writer, &u32writer, &u16size, u8size, temp_buffer);
@@ -210,7 +210,7 @@ decode_loop_u16:;
 
 decode_loop_u32:;
     while (1) {
-        int status_code = decode_bytes_block_u32(&u32writer, &src, src_end, &is_ascii);
+        int status_code = dec_utf8_block_u32(&u32writer, &src, src_end, &is_ascii);
         switch (status_code) {
             case DECODE_LOOPSTATE_CONTINUE: {
                 continue;
@@ -219,7 +219,7 @@ decode_loop_u32:;
                 goto done_u32;
             }
             case DECODE_LOOPSTATE_ESCAPE: {
-                EscapeInfo escape_info = r_fn(do_decode_escape)(src, src_end);
+                escape_info_t escape_info = r_fn(dec_read_escape)(src, src_end);
                 ON_ESCAPE_FAIL_CHECK(escape_info);
                 process_escape_ascii_u32(escape_info, &u32writer);
                 continue;
@@ -263,7 +263,7 @@ failed:;
     return NULL;
 }
 
-finline PyObject *loads_bytes(const u8 **ptr, u8 *write_buffer, const u8 *src_end, ct_arg bool is_key kc_param) {
+finline PyObject *dec_utf8_read_str(const u8 **ptr, u8 *write_buffer, const u8 *src_end, ct_arg bool is_key kc_param) {
     assert(**ptr == CH_QUOTE);
     const u8 *src = *ptr + 1;
     const u8 *const src_start = src;
@@ -273,14 +273,14 @@ finline PyObject *loads_bytes(const u8 **ptr, u8 *write_buffer, const u8 *src_en
 #else
     /* Source allocation provides readable SIMD padding. */
     if (ct_if(!is_key)) {
-        if (!decode_bytes_scan_loop(&src)) goto scan_stopped;
-        if (!decode_bytes_scan_loop(&src)) goto scan_stopped;
+        if (!dec_utf8_scan(&src)) goto scan_stopped;
+        if (!dec_utf8_scan(&src)) goto scan_stopped;
         while ((usize)(src_end - src) >= 3 * READ_BATCH_COUNT) {
-            if (!decode_bytes_scan_loop4(&src)) goto scan_stopped;
+            if (!dec_utf8_scan4(&src)) goto scan_stopped;
         }
     }
     while (1) {
-        if (!decode_bytes_scan_loop(&src)) goto scan_stopped;
+        if (!dec_utf8_scan(&src)) goto scan_stopped;
     }
 
 scan_stopped:;
@@ -302,12 +302,12 @@ scan_stopped:;
         }
         assert(c == CH_SLASH || c >= 0x80);
         *ptr = src;
-        return decode_bytes_utf8(src_start, ptr, src_end, write_buffer, is_key kc_arg);
+        return dec_utf8_read_str_slow(src_start, ptr, src_end, write_buffer, is_key kc_arg);
     }
 }
 
-simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param) {
-    return loads_bytes(ptr, write_buffer, src_end, false kc_arg);
+simd_noinline PyObject *dec_utf8_read_str_val(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param) {
+    return dec_utf8_read_str(ptr, write_buffer, src_end, false kc_arg);
 }
 
 #include "ctx/leave.h"
@@ -315,4 +315,4 @@ simd_noinline PyObject *loads_bytes_not_key(const u8 **ptr, u8 *write_buffer, co
 //
 #undef CTX_BITS
 
-#endif // SSRJSON_DECODE_DECODE_BYTES_STR_WRAP_H
+#endif // SSRJSON_DECODE_UTF8_STR_H

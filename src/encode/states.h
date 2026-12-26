@@ -26,8 +26,8 @@
 #include "py_compat.h"
 #include "shared.h"
 
-finline nofail EncodeUnicodeWriter memorize_ascii_to_ucs4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                          EncodeUnicodeInfo *unicode_info) {
+finline nofail enc_writer_t memorize_ascii_to_ucs4(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                   enc_ucs_info_t *unicode_info) {
     ssize len = dst_u8(writer) - (u8 *)buf_ascii_start(u_buf_info);
     unicode_info->ascii_size = len;
     u32 *new_write_ptr = ((u32 *)buf_ucs_start(u_buf_info)) + len;
@@ -37,8 +37,8 @@ finline nofail EncodeUnicodeWriter memorize_ascii_to_ucs4(EncodeUnicodeWriter wr
     return writer;
 }
 
-finline nofail EncodeUnicodeWriter memorize_ascii_to_ucs2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                          EncodeUnicodeInfo *unicode_info) {
+finline nofail enc_writer_t memorize_ascii_to_ucs2(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                   enc_ucs_info_t *unicode_info) {
     ssize len = dst_u8(writer) - (u8 *)buf_ascii_start(u_buf_info);
     unicode_info->ascii_size = len;
     u16 *new_write_ptr = ((u16 *)buf_ucs_start(u_buf_info)) + len;
@@ -48,8 +48,8 @@ finline nofail EncodeUnicodeWriter memorize_ascii_to_ucs2(EncodeUnicodeWriter wr
     return writer;
 }
 
-finline nofail EncodeUnicodeWriter memorize_ascii_to_ucs1(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                          EncodeUnicodeInfo *unicode_info) {
+finline nofail enc_writer_t memorize_ascii_to_ucs1(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                   enc_ucs_info_t *unicode_info) {
     ssize len = dst_u8(writer) - (u8 *)buf_ascii_start(u_buf_info);
     unicode_info->ascii_size = len;
     u8 *new_write_ptr = ((u8 *)buf_ucs_start(u_buf_info)) + len;
@@ -59,8 +59,8 @@ finline nofail EncodeUnicodeWriter memorize_ascii_to_ucs1(EncodeUnicodeWriter wr
     return writer;
 }
 
-finline nofail EncodeUnicodeWriter memorize_ucs1_to_ucs2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                         EncodeUnicodeInfo *unicode_info) {
+finline nofail enc_writer_t memorize_ucs1_to_ucs2(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                  enc_ucs_info_t *unicode_info) {
     ssize diff = dst_u8(writer) - (u8 *)buf_ucs_start(u_buf_info);
     ssize len = diff - unicode_info->ascii_size;
     assert(len >= 0);
@@ -72,8 +72,8 @@ finline nofail EncodeUnicodeWriter memorize_ucs1_to_ucs2(EncodeUnicodeWriter wri
     return writer;
 }
 
-finline nofail EncodeUnicodeWriter memorize_ucs1_to_ucs4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                         EncodeUnicodeInfo *unicode_info) {
+finline nofail enc_writer_t memorize_ucs1_to_ucs4(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                  enc_ucs_info_t *unicode_info) {
     ssize diff = dst_u8(writer) - (u8 *)buf_ucs_start(u_buf_info);
     ssize len = diff - unicode_info->ascii_size;
     assert(len >= 0);
@@ -85,8 +85,8 @@ finline nofail EncodeUnicodeWriter memorize_ucs1_to_ucs4(EncodeUnicodeWriter wri
     return writer;
 }
 
-finline nofail EncodeUnicodeWriter memorize_ucs2_to_ucs4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                         EncodeUnicodeInfo *unicode_info) {
+finline nofail enc_writer_t memorize_ucs2_to_ucs4(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                  enc_ucs_info_t *unicode_info) {
     ssize diff = dst_u16(writer) - (u16 *)buf_ucs_start(u_buf_info);
     ssize len = diff - unicode_info->ascii_size - unicode_info->u8_size;
     assert(len >= 0);

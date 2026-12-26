@@ -26,9 +26,9 @@
 #include "simd/cvt.h"
 #include "simd/memcpy.h"
 
-void init_pyunicode_noinline(void *head, ssize size, int kind) { init_pyunicode(head, size, kind); }
+void py_unicode_init_noinline(void *head, ssize size, int kind) { py_unicode_init(head, size, kind); }
 
-PyObject *make_unicode_from_raw_ucs4(void *raw_buffer, usize u8size, usize u16size, usize totalsize, bool do_hash) {
+PyObject *py_unicode_from_raw_ucs4(void *raw_buffer, usize u8size, usize u16size, usize totalsize, bool do_hash) {
     PyObject *unicode = create_empty_unicode(totalsize, 4);
     if (!unicode) return NULL;
     usize u32size = totalsize - u16size - u8size;
@@ -45,7 +45,7 @@ PyObject *make_unicode_from_raw_ucs4(void *raw_buffer, usize u8size, usize u16si
     return unicode;
 }
 
-PyObject *make_unicode_from_raw_ucs2(void *raw_buffer, usize u8size, usize totalsize, bool do_hash) {
+PyObject *py_unicode_from_raw_ucs2(void *raw_buffer, usize u8size, usize totalsize, bool do_hash) {
     PyObject *unicode = create_empty_unicode(totalsize, 2);
     if (!unicode) return NULL;
     usize u16size = totalsize - u8size;
@@ -58,7 +58,7 @@ PyObject *make_unicode_from_raw_ucs2(void *raw_buffer, usize u8size, usize total
     return unicode;
 }
 
-PyObject *make_unicode_from_raw_ucs1(void *raw_buffer, usize size, bool do_hash) {
+PyObject *py_unicode_from_raw_ucs1(void *raw_buffer, usize size, bool do_hash) {
     PyObject *unicode = create_empty_unicode(size, 1);
     if (!unicode) return NULL;
     u8 *writer = py_ucs1_data(unicode);
@@ -68,7 +68,7 @@ PyObject *make_unicode_from_raw_ucs1(void *raw_buffer, usize size, bool do_hash)
     return unicode;
 }
 
-PyObject *make_unicode_from_raw_ascii(void *raw_buffer, usize size, bool do_hash) {
+PyObject *py_unicode_from_raw_ascii(void *raw_buffer, usize size, bool do_hash) {
     PyObject *unicode = create_empty_unicode(size, 0);
     if (!unicode) return NULL;
     u8 *writer = py_ascii_data(unicode);
@@ -78,7 +78,7 @@ PyObject *make_unicode_from_raw_ascii(void *raw_buffer, usize size, bool do_hash
     return unicode;
 }
 
-PyObject *make_unicode_down_ucs2_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii) {
+PyObject *py_unicode_down_ucs2_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii) {
     PyObject *unicode = create_empty_unicode(size, is_ascii ? 0 : 1);
     if (!unicode) return NULL;
     u8 *writer = is_ascii ? py_ascii_data(unicode) : py_ucs1_data(unicode);
@@ -87,7 +87,7 @@ PyObject *make_unicode_down_ucs2_u8(void *raw_buffer, usize size, bool do_hash, 
     return unicode;
 }
 
-PyObject *make_unicode_down_ucs4_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii) {
+PyObject *py_unicode_down_ucs4_u8(void *raw_buffer, usize size, bool do_hash, bool is_ascii) {
     PyObject *unicode = create_empty_unicode(size, is_ascii ? 0 : 1);
     if (!unicode) return NULL;
     u8 *writer = is_ascii ? py_ascii_data(unicode) : py_ucs1_data(unicode);
@@ -96,7 +96,7 @@ PyObject *make_unicode_down_ucs4_u8(void *raw_buffer, usize size, bool do_hash, 
     return unicode;
 }
 
-PyObject *make_unicode_down_ucs4_ucs2(void *raw_buffer, usize size, bool do_hash) {
+PyObject *py_unicode_down_ucs4_ucs2(void *raw_buffer, usize size, bool do_hash) {
     PyObject *unicode = create_empty_unicode(size, 2);
     if (!unicode) return NULL;
     u16 *writer = py_ucs2_data(unicode);

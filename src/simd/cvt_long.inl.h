@@ -22,7 +22,7 @@
 
 #ifdef SSRJSON_CLANGD_CHECKING
 #    include "ssrjson.h"
-#    ifndef SSRJSON_SIMD_LONG_CVT_H
+#    ifndef SSRJSON_SIMD_CVT_LONG_H
 #        include "cvt_part.h"
 #        include "cvt_part_back.h"
 #    endif
@@ -39,27 +39,27 @@
 #include "ctx/enter.h"
 #include "ctx/simd_enter.h"
 
-finline void srw_fn(__small_back_cvt)(dst_t **dst_addr, const src_t **src_addr, usize count, ct_arg usize max_power2) {
+finline void srw_fn(cvt_back_small)(dst_t **dst_addr, const src_t **src_addr, usize count, ct_arg usize max_power2) {
     assert((max_power2 & (max_power2 - 1)) == 0);
     assert(max_power2 > 0 && max_power2 <= 64 && count < max_power2);
-    if ((count & 1) && 1 < max_power2) rw_fn(__partial_back_cvt_1)(dst_addr, src_addr);
-    if ((count & 2) && 2 < max_power2) rw_fn(__partial_back_cvt_2)(dst_addr, src_addr);
-    if ((count & 4) && 4 < max_power2) rw_fn(__partial_back_cvt_4)(dst_addr, src_addr);
-    if ((count & 8) && 8 < max_power2) rw_fn(__partial_back_cvt_8)(dst_addr, src_addr);
-    if ((count & 16) && 16 < max_power2) rw_fn(__partial_back_cvt_16)(dst_addr, src_addr);
-    if ((count & 32) && 32 < max_power2) rw_fn(__partial_back_cvt_32)(dst_addr, src_addr);
+    if ((count & 1) && 1 < max_power2) rw_fn(cvt_back_part_1)(dst_addr, src_addr);
+    if ((count & 2) && 2 < max_power2) rw_fn(cvt_back_part_2)(dst_addr, src_addr);
+    if ((count & 4) && 4 < max_power2) rw_fn(cvt_back_part_4)(dst_addr, src_addr);
+    if ((count & 8) && 8 < max_power2) rw_fn(cvt_back_part_8)(dst_addr, src_addr);
+    if ((count & 16) && 16 < max_power2) rw_fn(cvt_back_part_16)(dst_addr, src_addr);
+    if ((count & 32) && 32 < max_power2) rw_fn(cvt_back_part_32)(dst_addr, src_addr);
 }
 
-finline void srw_fn(__small_cvt)(dst_t *restrict *dst_addr, const src_t *restrict *src_addr, usize count,
-                                 ct_arg usize max_power2) {
+finline void srw_fn(cvt_small)(dst_t *restrict *dst_addr, const src_t *restrict *src_addr, usize count,
+                               ct_arg usize max_power2) {
     assert((max_power2 & (max_power2 - 1)) == 0);
     assert(max_power2 > 0 && max_power2 <= 64 && count < max_power2);
-    if ((count & 1) && 1 < max_power2) rw_fn(__partial_cvt_1)(dst_addr, src_addr);
-    if ((count & 2) && 2 < max_power2) rw_fn(__partial_cvt_2)(dst_addr, src_addr);
-    if ((count & 4) && 4 < max_power2) rw_fn(__partial_cvt_4)(dst_addr, src_addr);
-    if ((count & 8) && 8 < max_power2) rw_fn(__partial_cvt_8)(dst_addr, src_addr);
-    if ((count & 16) && 16 < max_power2) rw_fn(__partial_cvt_16)(dst_addr, src_addr);
-    if ((count & 32) && 32 < max_power2) rw_fn(__partial_cvt_32)(dst_addr, src_addr);
+    if ((count & 1) && 1 < max_power2) rw_fn(cvt_part_1)(dst_addr, src_addr);
+    if ((count & 2) && 2 < max_power2) rw_fn(cvt_part_2)(dst_addr, src_addr);
+    if ((count & 4) && 4 < max_power2) rw_fn(cvt_part_4)(dst_addr, src_addr);
+    if ((count & 8) && 8 < max_power2) rw_fn(cvt_part_8)(dst_addr, src_addr);
+    if ((count & 16) && 16 < max_power2) rw_fn(cvt_part_16)(dst_addr, src_addr);
+    if ((count & 32) && 32 < max_power2) rw_fn(cvt_part_32)(dst_addr, src_addr);
 }
 
 #if CTX_W > CTX_R
@@ -75,7 +75,7 @@ finline void srw_fn(long_back_cvt)(dst_t *dst, const src_t *src, usize count) {
     usize not_aligned_count = align_offset / sizeof(dst_t);
     not_aligned_count = not_aligned_count > count ? count : not_aligned_count;
     if (not_aligned_count) {
-        srw_fn(__small_back_cvt)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
+        srw_fn(cvt_back_small)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
         count -= not_aligned_count;
     }
     while (count >= batch4_count) {
@@ -95,7 +95,7 @@ finline void srw_fn(long_back_cvt)(dst_t *dst, const src_t *src, usize count) {
         count -= batch_count;
         cvt_to_dst(dst, *(vec_u *)src);
     }
-    if (count) { srw_fn(__small_back_cvt)(&dst, &src, count, batch_count); }
+    if (count) { srw_fn(cvt_back_small)(&dst, &src, count, batch_count); }
 }
 #endif
 
@@ -114,7 +114,7 @@ finline void srw_fn(long_cvt)(dst_t *restrict dst, const src_t *restrict src, us
         not_aligned_count = batch_bytes / sizeof(dst_t) - not_aligned_count;
         assert(not_aligned_count);
         not_aligned_count = not_aligned_count > count ? count : not_aligned_count;
-        srw_fn(__small_cvt)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
+        srw_fn(cvt_small)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
         count -= not_aligned_count;
     }
 #endif
@@ -140,7 +140,7 @@ finline void srw_fn(long_cvt)(dst_t *restrict dst, const src_t *restrict src, us
         dst += batch_count;
         count -= batch_count;
     }
-    if (count) { srw_fn(__small_cvt)(&dst, &src, count, batch_count); }
+    if (count) { srw_fn(cvt_small)(&dst, &src, count, batch_count); }
 }
 
 #include "ctx/leave.h"

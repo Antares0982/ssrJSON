@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_NEON_ENCODE_BYTES_UCS4_H
-#define SSRJSON_SIMD_NEON_ENCODE_BYTES_UCS4_H
+#ifndef SSRJSON_SIMD_NEON_UTF8_UCS4_H
+#define SSRJSON_SIMD_NEON_UTF8_UCS4_H
 
 #include "simd/detect.h"
 #include "simd/vec.h"
@@ -37,7 +37,7 @@
 #include "ctx/enter.h"
 #include "ctx/simd_enter.h"
 
-#define __reserve_ucs4_encode_3bytes_utf8_neon (12)
+#define UTF8_RSV_UCS4_3B_NEON (12)
 
 finline void ucs4_encode_3bytes_utf8_neon(u8 *writer, vec_a x) {
     static const vec_u8_128_a t1 = {
@@ -58,7 +58,7 @@ finline void ucs4_encode_3bytes_utf8_neon(u8 *writer, vec_a x) {
     memcpy(writer, &x6, 12);
 }
 
-#define __reserve_ucs4_encode_2bytes_utf8_neon (8)
+#define UTF8_RSV_UCS4_2B_NEON (8)
 
 finline void ucs4_encode_2bytes_utf8_neon(u8 *writer, vec_a x) {
     /* abcdefgh|12300000|00000000|00000000 -> gh123[mmm]|abcdef[mm] */
@@ -79,8 +79,8 @@ finline void ucs4_encode_2bytes_utf8_neon(u8 *writer, vec_a x) {
 }
 
 /* See AVX2 code for more details. */
-#define __readbefore_bytes_write_ucs4_trailing_128 (16)
-#define __excess_bytes_write_ucs4_trailing_128 (12 - max_json_bytes_per_unicode)
+#define UTF8_READBEFORE_UCS4_TAIL_128 (16)
+#define UTF8_EXCESS_UCS4_TAIL_128 (12 - max_json_bytes_per_unicode)
 
 /* 
  * Encode UCS4 trailing to UTF-8.
@@ -90,7 +90,7 @@ finline void ucs4_encode_2bytes_utf8_neon(u8 *writer, vec_a x) {
  *   vector in 3-bytes range
  * 4-bytes case is considered as *unlikely*.
  */
-finline u8 *bytes_write_ucs4_trailing_128(u8 *writer, const u32 *src, usize len) {
+finline u8 *enc_utf8_write_ucs4_tail_128(u8 *writer, const u32 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
@@ -241,10 +241,10 @@ finished:;
 }
 
 /* See AVX2 code for more details. */
-#define __readbefore_bytes_write_ucs4_raw_utf8_trailing_128 (16)
-#define __excess_bytes_write_ucs4_raw_utf8_trailing_128 (12 - max_utf8_bytes_per_ucs4)
+#define UTF8_READBEFORE_UCS4_RAW_TAIL_128 (16)
+#define UTF8_EXCESS_UCS4_RAW_TAIL_128 (12 - max_utf8_bytes_per_ucs4)
 
-finline u8 *bytes_write_ucs4_raw_utf8_trailing_128(u8 *writer, const u32 *src, usize len) {
+finline u8 *enc_utf8_write_ucs4_raw_tail_128(u8 *writer, const u32 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     const u32 *const src_end = src + len;
     const u32 *const last_batch_start = src_end - READ_BATCH_COUNT;
@@ -379,4 +379,4 @@ finished:;
 #undef CTX_W
 #undef CTX_R
 
-#endif // SSRJSON_SIMD_NEON_ENCODE_BYTES_UCS4_H
+#endif // SSRJSON_SIMD_NEON_UTF8_UCS4_H

@@ -20,21 +20,21 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_DECODE_BYTES_ROOT_WRAP_H
-#define SSRJSON_DECODE_DECODE_BYTES_ROOT_WRAP_H
+#ifndef SSRJSON_DECODE_UTF8_ROOT_H
+#define SSRJSON_DECODE_UTF8_ROOT_H
 
 #include "decode/shared.h"
 #include "decode/ucs/ascii.h"
 #include "decode/ucs/entry.h"
 #include "decode/ucs/tools.h"
 
-#define READ_ROOT_IMPL loads_bytes_root_pretty
+#define READ_ROOT_IMPL dec_utf8_root_pretty
 #define DECODE_READ_PRETTY 1
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
 
-#define READ_ROOT_IMPL loads_bytes_root_minify
+#define READ_ROOT_IMPL dec_utf8_root_minify
 #define DECODE_READ_PRETTY 0
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
@@ -42,4 +42,4 @@
 
 #include "typed.inl.h"
 
-#endif // SSRJSON_DECODE_DECODE_BYTES_ROOT_WRAP_H
+#endif // SSRJSON_DECODE_UTF8_ROOT_H

@@ -20,12 +20,12 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_STR_ESCAPE_H
-#define SSRJSON_DECODE_STR_ESCAPE_H
+#ifndef SSRJSON_DECODE_UCS_ESCAPE_H
+#define SSRJSON_DECODE_UCS_ESCAPE_H
 
 #include "decode/shared.h"
 
-finline int process_escape_ucs1_u8(EscapeInfo escape_info, u8 **u8writer_addr, u16 **u16writer_addr,
+finline int process_escape_ucs1_u8(escape_info_t escape_info, u8 **u8writer_addr, u16 **u16writer_addr,
                                    u32 **u32writer_addr, usize *u8size_addr, u32 *max_escapeval_addr,
                                    void *temp_buffer) {
     u32 escape_val;
@@ -54,7 +54,7 @@ finline int process_escape_ucs1_u8(EscapeInfo escape_info, u8 **u8writer_addr, u
     }
 }
 
-finline int process_escape_ucs1_u16(EscapeInfo escape_info, u16 **u16writer_addr, u32 **u32writer_addr,
+finline int process_escape_ucs1_u16(escape_info_t escape_info, u16 **u16writer_addr, u32 **u32writer_addr,
                                     usize *u8size_addr, usize *u16size_addr, u32 *max_escapeval_addr,
                                     void *temp_buffer) {
     u32 escape_val;
@@ -75,7 +75,7 @@ finline int process_escape_ucs1_u16(EscapeInfo escape_info, u16 **u16writer_addr
     }
 }
 
-finline int process_escape_ucs2_u16(EscapeInfo escape_info, u16 **u16writer_addr, u32 **u32writer_addr,
+finline int process_escape_ucs2_u16(escape_info_t escape_info, u16 **u16writer_addr, u32 **u32writer_addr,
                                     usize *u16size_addr, u32 *max_escapeval_addr, void *temp_buffer) {
     u32 escape_val;
     usize escape_len;
@@ -95,7 +95,7 @@ finline int process_escape_ucs2_u16(EscapeInfo escape_info, u16 **u16writer_addr
     }
 }
 
-finline void process_escape_to_u32(EscapeInfo escape_info, u32 **u32writer_addr, u32 *max_escapeval_addr) {
+finline void process_escape_to_u32(escape_info_t escape_info, u32 **u32writer_addr, u32 *max_escapeval_addr) {
     u32 escape_val;
     usize escape_len;
     escape_val = escape_info.escape_val;
@@ -104,4 +104,4 @@ finline void process_escape_to_u32(EscapeInfo escape_info, u32 **u32writer_addr,
     *(*u32writer_addr)++ = escape_val;
 }
 
-#endif // SSRJSON_DECODE_STR_ESCAPE_H
+#endif // SSRJSON_DECODE_UCS_ESCAPE_H

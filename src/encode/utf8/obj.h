@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef ENCODE_BYTES_IMPL_WRAP_H
-#define ENCODE_BYTES_IMPL_WRAP_H
+#ifndef SSRJSON_ENCODE_UTF8_OBJ_H
+#define SSRJSON_ENCODE_UTF8_OBJ_H
 
 #include "encode/shared.h"
 #include "encode/ucs_obj.h"
@@ -50,4 +50,4 @@
 #undef CTX_R
 #undef CTX_U
 
-#endif // ENCODE_BYTES_IMPL_WRAP_H
+#endif // SSRJSON_ENCODE_UTF8_OBJ_H

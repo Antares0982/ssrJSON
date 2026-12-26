@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_SSE2_ENCODE_BYTES_UCS2_H
-#define SSRJSON_SIMD_SSE2_ENCODE_BYTES_UCS2_H
+#ifndef SSRJSON_SIMD_SSE2_UTF8_UCS2_H
+#define SSRJSON_SIMD_SSE2_UTF8_UCS2_H
 
 #include "simd/detect.h"
 #include "simd/vec.h"
@@ -40,7 +40,7 @@
 #if __SSSE3__
 #    include "simd/ssse3/common.h"
 
-#    define __reserve_ucs2_encode_3bytes_utf8_ssse3 (24)
+#    define UTF8_RSV_UCS2_3B_SSSE3 (24)
 
 finline void ucs2_encode_3bytes_utf8_ssse3(u8 *writer, vec_a x) {
     static const vec_u8_128_a t1 = {
@@ -73,7 +73,7 @@ finline void ucs2_encode_3bytes_utf8_ssse3(u8 *writer, vec_a x) {
 }
 #endif
 
-#define __reserve_ucs2_encode_2bytes_utf8_sse2 (16)
+#define UTF8_RSV_UCS2_2B_SSE2 (16)
 
 finline void ucs2_encode_2bytes_utf8_sse2(u8 *writer, vec_a x) {
     /* abcdefgh|12300000 -> gh123[mmm]|abcdef[mm] */
@@ -91,8 +91,8 @@ finline void ucs2_encode_2bytes_utf8_sse2(u8 *writer, vec_a x) {
 }
 
 /* See AVX2 code for more details. */
-#define __readbefore_bytes_write_ucs2_trailing_128 (16)
-#define __excess_bytes_write_ucs2_trailing_128 (24 - max_json_bytes_per_unicode)
+#define UTF8_READBEFORE_UCS2_TAIL_128 (16)
+#define UTF8_EXCESS_UCS2_TAIL_128 (24 - max_json_bytes_per_unicode)
 
 /* 
  * Encode UCS2 trailing to UTF-8.
@@ -101,7 +101,7 @@ finline void ucs2_encode_2bytes_utf8_sse2(u8 *writer, vec_a x) {
  *   vector in 2-bytes range
  *   vector in 3-bytes range
  */
-finline u8 *bytes_write_ucs2_trailing_128(u8 *writer, const u16 *src, usize len) {
+finline u8 *enc_utf8_write_ucs2_tail_128(u8 *writer, const u16 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
@@ -255,10 +255,10 @@ finished:;
 }
 
 /* See AVX2 code for more details. */
-#define __readbefore_bytes_write_ucs2_raw_utf8_trailing_128 (16)
-#define __excess_bytes_write_ucs2_raw_utf8_trailing_128 (24 - max_utf8_bytes_per_ucs2)
+#define UTF8_READBEFORE_UCS2_RAW_TAIL_128 (16)
+#define UTF8_EXCESS_UCS2_RAW_TAIL_128 (24 - max_utf8_bytes_per_ucs2)
 
-finline u8 *bytes_write_ucs2_raw_utf8_trailing_128(u8 *writer, const u16 *src, usize len) {
+finline u8 *enc_utf8_write_ucs2_raw_tail_128(u8 *writer, const u16 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     const u16 *const src_end = src + len;
     const u16 *const last_batch_start = src_end - READ_BATCH_COUNT;
@@ -393,4 +393,4 @@ finished:;
 #undef CTX_W
 #undef CTX_R
 
-#endif // SSRJSON_SIMD_SSE2_ENCODE_BYTES_UCS2_H
+#endif // SSRJSON_SIMD_SSE2_UTF8_UCS2_H

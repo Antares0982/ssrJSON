@@ -30,7 +30,7 @@
 extern const dst_t ControlEscapeTable[256 * 8];
 extern const ssize ControlJumpTable[256];
 
-finline dst_t *srw_fn(encode_unicode_impl)(dst_t *dst, const src_t *src, usize len) {
+finline dst_t *srw_fn(enc_ucs_str_simd)(dst_t *dst, const src_t *src, usize len) {
     for (usize i = 0; i < len; ++i) {
         src_t ch = src[i];
 #if CTX_R == 1

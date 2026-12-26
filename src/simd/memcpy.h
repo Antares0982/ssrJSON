@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_MEMCPY_H
-#define SSRJSON_MEMCPY_H
+#ifndef SSRJSON_SIMD_MEMCPY_H
+#define SSRJSON_SIMD_MEMCPY_H
 
 #include "ssrjson.h"
 #include "vec.h"
@@ -32,16 +32,16 @@
 #    define fast_memcpy_aligned memcpy
 #    define SSRJSON_MEMCPY_SIMD_SIZE 16
 #elif __AVX512F__
-#    define fast_memcpy(_d, _s, _size) ssrjson_memcpy_simd((_d), (_s), (_size), 512, false)
-#    define fast_memcpy_aligned(_d, _s, _size) ssrjson_memcpy_simd((_d), (_s), (_size), 512, true)
+#    define fast_memcpy(_d, _s, _size) memcpy_simd((_d), (_s), (_size), 512, false)
+#    define fast_memcpy_aligned(_d, _s, _size) memcpy_simd((_d), (_s), (_size), 512, true)
 #    define SSRJSON_MEMCPY_SIMD_SIZE 64
 #elif __AVX__
-#    define fast_memcpy(_d, _s, _size) ssrjson_memcpy_simd((_d), (_s), (_size), 256, false)
-#    define fast_memcpy_aligned(_d, _s, _size) ssrjson_memcpy_simd((_d), (_s), (_size), 256, true)
+#    define fast_memcpy(_d, _s, _size) memcpy_simd((_d), (_s), (_size), 256, false)
+#    define fast_memcpy_aligned(_d, _s, _size) memcpy_simd((_d), (_s), (_size), 256, true)
 #    define SSRJSON_MEMCPY_SIMD_SIZE 32
 #else
-#    define fast_memcpy(_d, _s, _size) ssrjson_memcpy_simd((_d), (_s), (_size), 128, false)
-#    define fast_memcpy_aligned(_d, _s, _size) ssrjson_memcpy_simd((_d), (_s), (_size), 128, true)
+#    define fast_memcpy(_d, _s, _size) memcpy_simd((_d), (_s), (_size), 128, false)
+#    define fast_memcpy_aligned(_d, _s, _size) memcpy_simd((_d), (_s), (_size), 128, true)
 #    define SSRJSON_MEMCPY_SIMD_SIZE 16
 #endif
 // use libc memcpy if need noinline version.
@@ -52,13 +52,13 @@ finline void power2_check(usize cnt) { assume((cnt & (cnt - 1)) == 0); }
 
 finline void small_check(usize cnt) { assume(cnt <= 128); }
 
-finline void __ssrjson_memcpy(u8 **restrict dest_addr, const u8 **restrict src_addr, ct_arg usize n_bytes) {
+finline void memcpy_vec(u8 **restrict dest_addr, const u8 **restrict src_addr, ct_arg usize n_bytes) {
     memcpy((void *)*dest_addr, (const void *)*src_addr, n_bytes);
     *dest_addr += n_bytes;
     *src_addr += n_bytes;
 }
 
-finline void ssrjson_memcpy_aligned_all_power2(void *restrict dest, const void *restrict src, ct_arg usize n_bytes) {
+finline void memcpy_aligned_pow2(void *restrict dest, const void *restrict src, ct_arg usize n_bytes) {
 #    define COPY_ALIGNED(_bits)                       \
         {                                             \
             register vec_u8_##_bits##_a __tmp;        \
@@ -93,7 +93,7 @@ finline void ssrjson_memcpy_aligned_all_power2(void *restrict dest, const void *
 #    undef COPY_ALIGNED
 }
 
-finline void ssrjson_memcpy_aligned_store_power2(void *restrict dest, const void *restrict src, ct_arg usize n_bytes) {
+finline void memcpy_store_aligned_pow2(void *restrict dest, const void *restrict src, ct_arg usize n_bytes) {
 #    define COPY_TO_ALIGNED_DST(_bits)                                      \
         {                                                                   \
             register vec_u8_##_bits##_a __tmp;                              \
@@ -128,57 +128,56 @@ finline void ssrjson_memcpy_aligned_store_power2(void *restrict dest, const void
 #    undef COPY_TO_ALIGNED_DST
 }
 
-finline void __ssrjson_memcpy_aligned_store_power2(u8 **restrict dest_addr, const u8 **restrict src_addr,
-                                                   usize n_bytes) {
-    ssrjson_memcpy_aligned_store_power2(*dest_addr, *src_addr, n_bytes);
+finline void memcpy_store_aligned_pow2_step(u8 **restrict dest_addr, const u8 **restrict src_addr, usize n_bytes) {
+    memcpy_store_aligned_pow2(*dest_addr, *src_addr, n_bytes);
     *dest_addr += n_bytes;
     *src_addr += n_bytes;
 }
 
-finline void __ssrjson_short_memcpy_small_first(u8 **restrict dest_addr, const u8 **restrict src_addr, usize n_bytes,
-                                                ct_arg usize size_less_than) {
+finline void memcpy_short_small_first(u8 **restrict dest_addr, const u8 **restrict src_addr, usize n_bytes,
+                                      ct_arg usize size_less_than) {
     power2_check(size_less_than);
     small_check(size_less_than);
     assume(n_bytes < size_less_than);
-    if (size_less_than >= 2 && (n_bytes & 1)) __ssrjson_memcpy(dest_addr, src_addr, 1);
-    if (size_less_than >= 4 && (n_bytes & 2)) __ssrjson_memcpy(dest_addr, src_addr, 2);
-    if (size_less_than >= 8 && (n_bytes & 4)) __ssrjson_memcpy(dest_addr, src_addr, 4);
-    if (size_less_than >= 16 && (n_bytes & 8)) __ssrjson_memcpy(dest_addr, src_addr, 8);
-    if (size_less_than >= 32 && (n_bytes & 16)) __ssrjson_memcpy(dest_addr, src_addr, 16);
-    if (size_less_than >= 64 && (n_bytes & 32)) __ssrjson_memcpy(dest_addr, src_addr, 32);
-    if (size_less_than >= 128 && (n_bytes & 64)) __ssrjson_memcpy(dest_addr, src_addr, 64);
+    if (size_less_than >= 2 && (n_bytes & 1)) memcpy_vec(dest_addr, src_addr, 1);
+    if (size_less_than >= 4 && (n_bytes & 2)) memcpy_vec(dest_addr, src_addr, 2);
+    if (size_less_than >= 8 && (n_bytes & 4)) memcpy_vec(dest_addr, src_addr, 4);
+    if (size_less_than >= 16 && (n_bytes & 8)) memcpy_vec(dest_addr, src_addr, 8);
+    if (size_less_than >= 32 && (n_bytes & 16)) memcpy_vec(dest_addr, src_addr, 16);
+    if (size_less_than >= 64 && (n_bytes & 32)) memcpy_vec(dest_addr, src_addr, 32);
+    if (size_less_than >= 128 && (n_bytes & 64)) memcpy_vec(dest_addr, src_addr, 64);
 }
 
-finline void __ssrjson_short_memcpy_small_first_aligned_store(u8 **restrict dest_addr, const u8 **restrict src_addr,
-                                                              usize n_bytes, ct_arg usize size_less_than) {
+finline void memcpy_short_small_first_aligned(u8 **restrict dest_addr, const u8 **restrict src_addr, usize n_bytes,
+                                              ct_arg usize size_less_than) {
     power2_check(size_less_than);
     small_check(size_less_than);
     assume(n_bytes < size_less_than);
-    if (size_less_than >= 2 && (n_bytes & 1)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 1);
-    if (size_less_than >= 4 && (n_bytes & 2)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 2);
-    if (size_less_than >= 8 && (n_bytes & 4)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 4);
-    if (size_less_than >= 16 && (n_bytes & 8)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 8);
-    if (size_less_than >= 32 && (n_bytes & 16)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 16);
-    if (size_less_than >= 64 && (n_bytes & 32)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 32);
-    if (size_less_than >= 128 && (n_bytes & 64)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 64);
+    if (size_less_than >= 2 && (n_bytes & 1)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 1);
+    if (size_less_than >= 4 && (n_bytes & 2)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 2);
+    if (size_less_than >= 8 && (n_bytes & 4)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 4);
+    if (size_less_than >= 16 && (n_bytes & 8)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 8);
+    if (size_less_than >= 32 && (n_bytes & 16)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 16);
+    if (size_less_than >= 64 && (n_bytes & 32)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 32);
+    if (size_less_than >= 128 && (n_bytes & 64)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 64);
 }
 
-finline void __ssrjson_short_memcpy_large_first(u8 **restrict dest_addr, const u8 **restrict src_addr, usize n_bytes,
-                                                ct_arg usize size_less_than) {
+finline void memcpy_short_large_first(u8 **restrict dest_addr, const u8 **restrict src_addr, usize n_bytes,
+                                      ct_arg usize size_less_than) {
     power2_check(size_less_than);
     small_check(size_less_than);
     assume(n_bytes < size_less_than);
-    if (size_less_than >= 128 && (n_bytes & 64)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 64);
-    if (size_less_than >= 64 && (n_bytes & 32)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 32);
-    if (size_less_than >= 32 && (n_bytes & 16)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 16);
-    if (size_less_than >= 16 && (n_bytes & 8)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 8);
-    if (size_less_than >= 8 && (n_bytes & 4)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 4);
-    if (size_less_than >= 4 && (n_bytes & 2)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 2);
-    if (size_less_than >= 2 && (n_bytes & 1)) __ssrjson_memcpy_aligned_store_power2(dest_addr, src_addr, 1);
+    if (size_less_than >= 128 && (n_bytes & 64)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 64);
+    if (size_less_than >= 64 && (n_bytes & 32)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 32);
+    if (size_less_than >= 32 && (n_bytes & 16)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 16);
+    if (size_less_than >= 16 && (n_bytes & 8)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 8);
+    if (size_less_than >= 8 && (n_bytes & 4)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 4);
+    if (size_less_than >= 4 && (n_bytes & 2)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 2);
+    if (size_less_than >= 2 && (n_bytes & 1)) memcpy_store_aligned_pow2_step(dest_addr, src_addr, 1);
 }
 
-finline void ssrjson_memcpy_simd(void *restrict dest, const void *restrict src, usize n_bytes, usize per_cpy_bitsize,
-                                 ct_arg bool prealigned) {
+finline void memcpy_simd(void *restrict dest, const void *restrict src, usize n_bytes, usize per_cpy_bitsize,
+                         ct_arg bool prealigned) {
     const usize per_cpy_bytesize = per_cpy_bitsize / 8;
     assert(per_cpy_bytesize && ((per_cpy_bytesize - 1) & per_cpy_bytesize) == 0);
     u8 *d = (u8 *)dest;
@@ -191,11 +190,11 @@ finline void ssrjson_memcpy_simd(void *restrict dest, const void *restrict src, 
     if (d_int & (per_cpy_bytesize - 1)) {
         usize tmp = per_cpy_bytesize - (d_int & (per_cpy_bytesize - 1));
         if (tmp >= n) {
-            __ssrjson_short_memcpy_small_first(&d, &s, n, per_cpy_bytesize);
+            memcpy_short_small_first(&d, &s, n, per_cpy_bytesize);
             return;
         }
         usize nh = tmp;
-        __ssrjson_short_memcpy_small_first_aligned_store(&d, &s, nh, per_cpy_bytesize);
+        memcpy_short_small_first_aligned(&d, &s, nh, per_cpy_bytesize);
         s_int += nh;
         n -= nh;
     }
@@ -203,13 +202,13 @@ finline void ssrjson_memcpy_simd(void *restrict dest, const void *restrict src, 
     if (ct_if(!prealigned) && (s_int & (per_cpy_bytesize - 1))) { // src is not aligned
         // unroll 4
         while (n >= 4 * per_cpy_bytesize) {
-            ssrjson_memcpy_aligned_store_power2(d, s, 4 * per_cpy_bytesize);
+            memcpy_store_aligned_pow2(d, s, 4 * per_cpy_bytesize);
             s += 4 * per_cpy_bytesize;
             d += 4 * per_cpy_bytesize;
             n -= 4 * per_cpy_bytesize;
         }
         while (n >= per_cpy_bytesize) {
-            ssrjson_memcpy_aligned_store_power2(d, s, per_cpy_bytesize);
+            memcpy_store_aligned_pow2(d, s, per_cpy_bytesize);
             s += per_cpy_bytesize;
             d += per_cpy_bytesize;
             n -= per_cpy_bytesize;
@@ -217,20 +216,20 @@ finline void ssrjson_memcpy_simd(void *restrict dest, const void *restrict src, 
     } else { // or it IS aligned
         // unroll 4
         while (n >= 4 * per_cpy_bytesize) {
-            ssrjson_memcpy_aligned_all_power2(d, s, 4 * per_cpy_bytesize);
+            memcpy_aligned_pow2(d, s, 4 * per_cpy_bytesize);
             s += 4 * per_cpy_bytesize;
             d += 4 * per_cpy_bytesize;
             n -= 4 * per_cpy_bytesize;
         }
         while (n >= per_cpy_bytesize) {
-            ssrjson_memcpy_aligned_all_power2(d, s, per_cpy_bytesize);
+            memcpy_aligned_pow2(d, s, per_cpy_bytesize);
             s += per_cpy_bytesize;
             d += per_cpy_bytesize;
             n -= per_cpy_bytesize;
         }
     }
-    if (n) __ssrjson_short_memcpy_large_first(&d, &s, n, per_cpy_bytesize);
+    if (n) memcpy_short_large_first(&d, &s, n, per_cpy_bytesize);
 }
 
 #endif
-#endif // SSRJSON_MEMCPY_H
+#endif // SSRJSON_SIMD_MEMCPY_H

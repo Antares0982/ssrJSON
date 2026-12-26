@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SIMD_MASK_TABLE_H
-#define SIMD_MASK_TABLE_H
+#ifndef SSRJSON_SIMD_MASK_TABLE_H
+#define SSRJSON_SIMD_MASK_TABLE_H
 
 #include "ssrjson.h"
 
@@ -77,4 +77,4 @@ finline const void *read_head_mask_table_8(ssize row) { return (const void *)&He
 
 finline const void *byte_rshift_mask_table(int row) { return (const void *)&RShiftMaskTable[row][0]; }
 
-#endif // SIMD_MASK_TABLE_H
+#endif // SSRJSON_SIMD_MASK_TABLE_H

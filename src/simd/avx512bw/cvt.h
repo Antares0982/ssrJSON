@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_AVX512VLDQBW_CVT_H
-#define SSRJSON_SIMD_AVX512VLDQBW_CVT_H
+#ifndef SSRJSON_SIMD_AVX512BW_CVT_H
+#define SSRJSON_SIMD_AVX512BW_CVT_H
 
 #include "simd/detect.h"
 #include "simd/vec.h"

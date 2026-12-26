@@ -41,10 +41,10 @@
 // copy 24 bytes in UCS4 case if only SSE is available
 #if SSRJSON_SCALAR
 #    define ENCODE_READ_PADDING 0
-#    define _WriteBoolCopyCnt 8
+#    define ENC_WRITE_BOOL_COPY_CNT 8
 #else
 #    define ENCODE_READ_PADDING (SIMD_BITS / 8)
-#    define _WriteBoolCopyCnt ((SSRJSON_SIMD_X64 && SIMD_BITS <= 128 && CTX_W == 4) ? 6 : 8)
+#    define ENC_WRITE_BOOL_COPY_CNT ((SSRJSON_SIMD_X64 && SIMD_BITS <= 128 && CTX_W == 4) ? 6 : 8)
 #endif
 
 #define dst_u8(_writer_) (*cast(u8 **, &(_writer_)))
@@ -58,9 +58,9 @@
  * Global Vars
  *============================================================================*/
 #if SSRJSON_GIL_ENABLED
-extern EncodeCtnWithIndex EncCtnStack[SSRJSON_ENCODE_MAX_RECURSION];
+extern enc_ctn_t EncCtnStack[SSRJSON_ENCODE_MAX_RECURSION];
 
-finline EncodeCtnWithIndex *get_encode_obj_stack_buffer(void) { return EncCtnStack; }
+finline enc_ctn_t *get_encode_obj_stack_buffer(void) { return EncCtnStack; }
 #endif
 /*==============================================================================
  * Utils
@@ -201,17 +201,17 @@ static_assert(ENCODE_STRING_PADDING_MAX < SSR_SSIZE_MAX / 4, "String padding bou
 #endif
 
 // `is_dict` is known at compile time, but `is_tuple` is not
-finline EncodeContainerType get_encode_ctn_type(ct_arg bool is_dict, bool is_tuple) {
-    if (ct_if(is_dict)) { return EncodeContainerType_Dict; }
-    return EncodeContainerType_List << unlikely(is_tuple);
+finline enc_ctn_type_t get_encode_ctn_type(ct_arg bool is_dict, bool is_tuple) {
+    if (ct_if(is_dict)) { return ENC_CTN_DICT; }
+    return ENC_CTN_LIST << unlikely(is_tuple);
 }
 
-finline void extract_index_and_type(EncodeCtnWithIndex *ctn_with_index, ssize *index, EncodeContainerType *type) {
+finline void extract_index_and_type(enc_ctn_t *ctn_with_index, ssize *index, enc_ctn_type_t *type) {
     *index = cast(ssize, ctn_with_index->index_and_type >> 2);
     *type = ctn_with_index->index_and_type & 0x3;
 }
 
-finline void set_index_and_type(EncodeCtnWithIndex *ctn_with_index, ssize index, EncodeContainerType type) {
+finline void set_index_and_type(enc_ctn_t *ctn_with_index, ssize index, enc_ctn_type_t type) {
     usize _index = cast(usize, index);
     // not expect index so large that it will overflow after left shift
     assert((_index & ~(cast(usize, -1) >> 2)) == 0);
@@ -338,10 +338,10 @@ struct _dictkeysobject {
 typedef struct {
     PyObject *me_key;
     PyObject *me_value;
-} DictUnicodeEntry;
+} dict_unicode_entry_t;
 
 static_assert(offsetof(PyDictKeysObject, dk_indices) == 3 * sizeof(ssize) + 8, "dict keys layout");
-static_assert(sizeof(DictUnicodeEntry) == 2 * sizeof(PyObject *), "dict entry layout");
+static_assert(sizeof(dict_unicode_entry_t) == 2 * sizeof(PyObject *), "dict entry layout");
 #endif
 
 finline int pydict_next(PyObject *op, ssize *ppos, PyObject **pkey, PyObject **pvalue) {
@@ -352,7 +352,8 @@ finline int pydict_next(PyObject *op, ssize *ppos, PyObject **pkey, PyObject **p
     if (likely(!dict->ma_values && keys->dk_kind == 1)) {
         ssize pos = *ppos;
         ssize end = keys->dk_nentries;
-        DictUnicodeEntry *entries = (DictUnicodeEntry *)(keys->dk_indices + ((usize)1 << keys->dk_log2_index_bytes));
+        dict_unicode_entry_t *entries = (dict_unicode_entry_t *)(keys->dk_indices +
+                                                                 ((usize)1 << keys->dk_log2_index_bytes));
         while (pos < end) {
             PyObject *value = entries[pos].me_value;
             if (value) {
@@ -373,46 +374,46 @@ finline int pydict_next(PyObject *op, ssize *ppos, PyObject **pkey, PyObject **p
 #endif
 }
 
-EncodePyTypes slow_type_check(PyTypeObject *type);
+enc_py_type_t enc_type_check_slow(PyTypeObject *type);
 
 /* Get the value type as fast as possible. */
-finline EncodePyTypes ssrjson_type_check(PyObject *val) {
+finline enc_py_type_t enc_type_check(PyObject *val) {
     u64 type = (u64)Py_TYPE(val);
     assert(type);
     u64 *py_fast_type = PyFastType;
-    if (type == PyFastType[T_Unicode]) {
-        return T_Unicode;
-    } else if (type == PyFastType[T_Long]) {
-        return T_Long;
-    } else if (type == PyFastType[T_Bool]) {
-        return T_Bool;
-    } else if (type == PyFastType[T_None]) {
-        return T_None;
-    } else if (type == PyFastType[T_Float]) {
-        return T_Float;
-    } else if (type == PyFastType[T_List]) {
-        return T_List;
-    } else if (type == PyFastType[T_Dict]) {
-        return T_Dict;
-    } else if (type == PyFastType[T_Tuple]) {
-        return T_Tuple;
+    if (type == PyFastType[ENC_TYPE_UNICODE]) {
+        return ENC_TYPE_UNICODE;
+    } else if (type == PyFastType[ENC_TYPE_LONG]) {
+        return ENC_TYPE_LONG;
+    } else if (type == PyFastType[ENC_TYPE_BOOL]) {
+        return ENC_TYPE_BOOL;
+    } else if (type == PyFastType[ENC_TYPE_NONE]) {
+        return ENC_TYPE_NONE;
+    } else if (type == PyFastType[ENC_TYPE_FLOAT]) {
+        return ENC_TYPE_FLOAT;
+    } else if (type == PyFastType[ENC_TYPE_LIST]) {
+        return ENC_TYPE_LIST;
+    } else if (type == PyFastType[ENC_TYPE_DICT]) {
+        return ENC_TYPE_DICT;
+    } else if (type == PyFastType[ENC_TYPE_TUPLE]) {
+        return ENC_TYPE_TUPLE;
     } else {
-        return slow_type_check((PyTypeObject *)type);
+        return enc_type_check_slow((PyTypeObject *)type);
     }
 }
 
-finline EncodePyTypes ssrjson_fast_str_check(PyObject *s) {
+finline enc_py_type_t ssrjson_fast_str_check(PyObject *s) {
     u64 type = (u64)Py_TYPE(s);
     assert(s);
     u64 *py_fast_type = PyFastType;
-    if (type == PyFastType[T_Unicode]) return T_Unicode;
+    if (type == PyFastType[ENC_TYPE_UNICODE]) return ENC_TYPE_UNICODE;
     else if (PyType_FastSubclass(cast(PyTypeObject *, type), Py_TPFLAGS_UNICODE_SUBCLASS))
-        return T_UnicodeNonCompact;
+        return ENC_TYPE_UNICODE_NONCOMPACT;
     else
-        return T_Unknown;
+        return ENC_TYPE_UNKNOWN;
 }
 
-finline void init_pybytes(PyObject *in_new_bytes, usize final_len) {
+finline void py_bytes_init(PyObject *in_new_bytes, usize final_len) {
     PyBytesObject *new_bytes = py_bytes(in_new_bytes);
     PyObject_Init(in_new_bytes, &PyBytes_Type);
     new_bytes->ob_base.ob_size = (ssize)final_len;
@@ -430,10 +431,10 @@ finline const void *get_src_voidp(PyObject *unicode, bool is_ascii, bool is_comp
  *============================================================================*/
 
 
-EncodeUBufInfo _u_buf_reserve(EncodeUBufInfo u_buf_info, usize target_size);
+enc_buf_t enc_buf_grow(enc_buf_t u_buf_info, usize target_size);
 
 #ifndef NDEBUG
-finline bool check_unicode_writer_valid(void *writer, EncodeUBufInfo *u_buf_info) {
+finline bool check_unicode_writer_valid(void *writer, enc_buf_t *u_buf_info) {
     return cast(u8 *, writer) <= (u8 *)u_buf_info->end && cast(u8 *, writer) >= (u8 *)u_buf_info->head;
 }
 #endif
@@ -446,26 +447,26 @@ finline bool check_unicode_writer_valid(void *writer, EncodeUBufInfo *u_buf_info
  *     len: Count of valid unicode points in the buffer.
  *     ucs_type: The unicode type of the buffer (0 stands for ascii).
  */
-bool resize_to_fit_pyunicode(EncodeUBufInfo *u_buf_info, ssize len, int ucs_type);
+bool enc_buf_fit_ucs(enc_buf_t *u_buf_info, ssize len, int ucs_type);
 
 /** Digit table from 00 to 99. */
 extern ssr_align(8) const u8 EncodeDigitTable[200];
 
 finline void byte_copy_2(void *dst, const void *src) { memcpy(dst, src, 2); }
 
-finline ssize get_u_buf_final_len_ascii(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
+finline ssize get_u_buf_final_len_ascii(enc_writer_t writer, enc_buf_t *u_buf_info) {
     return dst_u8(writer) - (u8 *)buf_ascii_start(u_buf_info);
 }
 
-finline ssize get_u_buf_final_len_ucs1(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
+finline ssize get_u_buf_final_len_ucs1(enc_writer_t writer, enc_buf_t *u_buf_info) {
     return dst_u8(writer) - (u8 *)buf_ucs_start(u_buf_info);
 }
 
-finline ssize get_u_buf_final_len_ucs2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
+finline ssize get_u_buf_final_len_ucs2(enc_writer_t writer, enc_buf_t *u_buf_info) {
     return dst_u16(writer) - (u16 *)buf_ucs_start(u_buf_info);
 }
 
-finline ssize get_u_buf_final_len_ucs4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
+finline ssize get_u_buf_final_len_ucs4(enc_writer_t writer, enc_buf_t *u_buf_info) {
     return dst_u32(writer) - (u32 *)buf_ucs_start(u_buf_info);
 }
 
@@ -475,7 +476,7 @@ finline usize get_b_buf_final_len(u8 *writer, void *head) {
     return ret;
 }
 
-finline bool resize_to_fit_pybytes(EncodeUBufInfo *u_buf_info, usize len) {
+finline bool enc_buf_fit_bytes(enc_buf_t *u_buf_info, usize len) {
     usize buffer_total_size = PYBYTES_START_OFFSET + len + 1;
     void *new_ptr = PyObject_Realloc(u_buf_info->head, buffer_total_size);
     if (unlikely(!new_ptr)) {
@@ -487,12 +488,12 @@ finline bool resize_to_fit_pybytes(EncodeUBufInfo *u_buf_info, usize len) {
 }
 
 /* Scalar encoder. */
-u8 *encode_scalar_u8_u8(u8 *restrict writer, const u8 *restrict src, usize len);
-u16 *encode_scalar_u8_u16(u16 *restrict writer, const u8 *restrict src, usize len);
-u32 *encode_scalar_u8_u32(u32 *restrict writer, const u8 *restrict src, usize len);
-u16 *encode_scalar_u16_u16(u16 *restrict writer, const u16 *restrict src, usize len);
-u32 *encode_scalar_u16_u32(u32 *restrict writer, const u16 *restrict src, usize len);
-u32 *encode_scalar_u32_u32(u32 *restrict writer, const u32 *restrict src, usize len);
+u8 *enc_ucs_str_scalar_u8_u8(u8 *restrict writer, const u8 *restrict src, usize len);
+u16 *enc_ucs_str_scalar_u8_u16(u16 *restrict writer, const u8 *restrict src, usize len);
+u32 *enc_ucs_str_scalar_u8_u32(u32 *restrict writer, const u8 *restrict src, usize len);
+u16 *enc_ucs_str_scalar_u16_u16(u16 *restrict writer, const u16 *restrict src, usize len);
+u32 *enc_ucs_str_scalar_u16_u32(u32 *restrict writer, const u16 *restrict src, usize len);
+u32 *enc_ucs_str_scalar_u32_u32(u32 *restrict writer, const u32 *restrict src, usize len);
 
 /*==============================================================================
  * Integer Writer
@@ -511,7 +512,7 @@ u32 *encode_scalar_u32_u32(u32 *restrict writer, const u32 *restrict src, usize 
  * https://gmplib.org/~tege/division-paper.pdf
  *============================================================================*/
 
-finline u8 *write_u32_len_8(u32 val, u8 *buf) {
+finline u8 *enc_write_u32_len8(u8 *buf, u32 val) {
     u32 aa, bb, cc, dd, aabb, ccdd;             /* 8 digits: aabbccdd */
     aabb = (u32)(((u64)val * 109951163) >> 40); /* (val / 10000) */
     ccdd = val - aabb * 10000;                  /* (val % 10000) */
@@ -526,7 +527,7 @@ finline u8 *write_u32_len_8(u32 val, u8 *buf) {
     return buf + 8;
 }
 
-finline u8 *write_u32_len_4(u32 val, u8 *buf) {
+finline u8 *enc_write_u32_len4(u8 *buf, u32 val) {
     u32 aa, bb;              /* 4 digits: aabb */
     aa = (val * 5243) >> 19; /* (val / 100) */
     bb = val - aa * 100;     /* (val % 100) */
@@ -535,7 +536,7 @@ finline u8 *write_u32_len_4(u32 val, u8 *buf) {
     return buf + 4;
 }
 
-finline u8 *write_u32_len_1_8(u32 val, u8 *buf) {
+finline u8 *enc_write_u32_len1_8(u8 *buf, u32 val) {
     u32 aa, bb, cc, dd, aabb, bbcc, ccdd, lz;
 
     if (val < 100) {   /* 1-2 digits: aa */
@@ -582,7 +583,7 @@ finline u8 *write_u32_len_1_8(u32 val, u8 *buf) {
     }
 }
 
-finline u8 *write_u16_len_1_5(u16 val, u8 *buf) {
+finline u8 *enc_write_u16_len1_5(u8 *buf, u16 val) {
     u32 aa, bb, cc, dd, aabb, bbcc, ccdd, lz;
 
     if (val < 100) {   /* 1-2 digits: aa */
@@ -615,7 +616,7 @@ finline u8 *write_u16_len_1_5(u16 val, u8 *buf) {
     }
 }
 
-finline u8 *write_u8_len_1_3(u8 val, u8 *buf) {
+finline u8 *enc_write_u8_len1_3(u8 *buf, u8 val) {
     u32 aa, bb, cc, dd, aabb, bbcc, ccdd, lz;
 
     if (val < 100) {   /* 1-2 digits: aa */
@@ -636,7 +637,7 @@ finline u8 *write_u8_len_1_3(u8 val, u8 *buf) {
     }
 }
 
-finline u8 *write_u64_len_5_8(u32 val, u8 *buf) {
+finline u8 *enc_write_u64_len5_8(u8 *buf, u32 val) {
     u32 aa, bb, cc, dd, aabb, bbcc, ccdd, lz;
 
     if (val < 1000000) {                       /* 5-6 digits: aabbcc */
@@ -680,7 +681,7 @@ finline u32 u64_dec_digits(u64 val) {
 
 /* Write the decimal digits of `val` (val < 10^16) left-aligned, padded with leading zeros to `digits` digits.
  * `digits` must be in 1..16 and not less than the digit count of `val`. Always stores 16 bytes. */
-finline void write_u64_digits_simd(u64 val, u8 *buf, u32 digits) {
+finline void enc_write_u64_digits_simd(u8 *buf, u64 val, u32 digits) {
     u64 hgh = val / 100000000;
     u64 low = val - hgh * 100000000;
     __m128i x = _mm_set_epi64x((i64)hgh, (i64)low);
@@ -703,35 +704,35 @@ finline void write_u64_digits_simd(u64 val, u8 *buf, u32 digits) {
 
 /* Write at most 20 digits. On x86 SIMD builds, up to 16 bytes past the returned pointer may be
  * overwritten, staying within 20 bytes from `buf`. */
-finline u8 *write_u64(u64 val, u8 *buf) {
+finline u8 *enc_write_u64(u8 *buf, u64 val) {
     u64 tmp, hgh;
     u32 mid, low;
 
     /* Tested first so that the common small ints take a single branch. */
     if (val < 100000000) { /* 1-8 digits */
-        buf = write_u32_len_1_8((u32)val, buf);
+        buf = enc_write_u32_len1_8(buf, (u32)val);
         return buf;
     }
 #if SSRJSON_SIMD_X64
-    /* AArch64 keeps the table-driven path: a NEON port of write_u64_digits_simd was slower end to end on
+    /* AArch64 keeps the table-driven path: a NEON port of enc_write_u64_digits_simd was slower end to end on
      * Cortex-A76, whose out-of-order window is too small to hide the long dependency chain. */
     u32 digits;
     if (unlikely(val >= U64(0x002386F2, 0x6FC10000))) { /* 10^16: 17-20 digits */
         hgh = val / U64(0x002386F2, 0x6FC10000);        /* 1-4 digits */
         val -= hgh * U64(0x002386F2, 0x6FC10000);
-        buf = write_u32_len_1_8((u32)hgh, buf);
+        buf = enc_write_u32_len1_8(buf, (u32)hgh);
         digits = 16;
     } else {
         digits = u64_dec_digits(val);
     }
-    write_u64_digits_simd(val, buf, digits);
+    enc_write_u64_digits_simd(buf, val, digits);
     return buf + digits;
 #else
     if (val < cast(u64, 100000000) * 100000000) { /* 9-16 digits */
         hgh = val / 100000000;                    /* (val / 100000000) */
         low = cast(u32, val - hgh * 100000000);   /* (val % 100000000) */
-        buf = write_u32_len_1_8((u32)hgh, buf);
-        buf = write_u32_len_8(low, buf);
+        buf = enc_write_u32_len1_8(buf, (u32)hgh);
+        buf = enc_write_u32_len8(buf, low);
         return buf;
 
     } else {                                /* 17-20 digits */
@@ -739,48 +740,47 @@ finline u8 *write_u64(u64 val, u8 *buf) {
         low = (u32)(val - tmp * 100000000); /* (val % 100000000) */
         hgh = (u32)(tmp / 10000);           /* (tmp / 10000) */
         mid = (u32)(tmp - hgh * 10000);     /* (tmp % 10000) */
-        buf = write_u64_len_5_8((u32)hgh, buf);
-        buf = write_u32_len_4(mid, buf);
-        buf = write_u32_len_8(low, buf);
+        buf = enc_write_u64_len5_8(buf, (u32)hgh);
+        buf = enc_write_u32_len4(buf, mid);
+        buf = enc_write_u32_len8(buf, low);
         return buf;
     }
 #endif
 }
 
 /* Write at most 10 bytes */
-finline u8 *write_u32(u32 val, u8 *buf) {
+finline u8 *enc_write_u32(u8 *buf, u32 val) {
     u64 tmp, hgh;
     u32 mid, low;
 
     if (val < 100000000) { /* 1-8 digits */
-        buf = write_u32_len_1_8(val, buf);
+        buf = enc_write_u32_len1_8(buf, val);
         return buf;
 
     } else {                         /* 9-16 digits */
         hgh = val / 100000000;       /* (val / 100000000) */
         low = val - hgh * 100000000; /* (val % 100000000) */
-                                     // buf = write_u32_len_1_8((u32)hgh, buf);
         bool lz = hgh < 10;          /* leading zero: 0 or 1 */
         byte_copy_2(buf + 0, EncodeDigitTable + hgh * 2 + lz);
         buf += 2 - lz;
 
-        buf = write_u32_len_8(low, buf);
+        buf = enc_write_u32_len8(buf, low);
         return buf;
     }
 }
 
 /* Write at most 5 bytes */
-finline u8 *write_u16(u16 val, u8 *buf) { return write_u16_len_1_5(val, buf); }
+finline u8 *enc_write_u16(u8 *buf, u16 val) { return enc_write_u16_len1_5(buf, val); }
 
 /* Write at most 3 bytes */
-finline u8 *write_u8(u8 val, u8 *buf) { return write_u8_len_1_3(val, buf); }
+finline u8 *enc_write_u8(u8 *buf, u8 val) { return enc_write_u8_len1_3(buf, val); }
 
 /*==============================================================================
  * Buffer Init
  *============================================================================*/
 
-finline bool init_encode_ctn_stack(EncodeCtnWithIndex **ctn_stack_addr) {
-    EncodeCtnWithIndex *ctn_stack = get_encode_obj_stack_buffer();
+finline bool init_encode_ctn_stack(enc_ctn_t **ctn_stack_addr) {
+    enc_ctn_t *ctn_stack = get_encode_obj_stack_buffer();
     *ctn_stack_addr = ctn_stack;
 #if SSRJSON_GIL_ENABLED
     assert(ctn_stack);
@@ -793,8 +793,8 @@ finline bool init_encode_ctn_stack(EncodeCtnWithIndex **ctn_stack_addr) {
     return true;
 }
 
-finline EncodeUnicodeWriter _init_encode_buffer(EncodeUBufInfo *u_buf_info, usize u8_start_offset) {
-    EncodeUnicodeWriter writer;
+finline enc_writer_t enc_buf_init(enc_buf_t *u_buf_info, usize u8_start_offset) {
+    enc_writer_t writer;
     u_buf_info->head = PyObject_Malloc(SSRJSON_ENCODE_DST_BUFFER_INIT_SIZE);
     if (likely(u_buf_info->head)) {
 #ifndef NDEBUG
@@ -809,11 +809,9 @@ finline EncodeUnicodeWriter _init_encode_buffer(EncodeUBufInfo *u_buf_info, usiz
     return writer;
 }
 
-finline EncodeUnicodeWriter init_u_buf(EncodeUBufInfo *u_buf_info) {
-    return _init_encode_buffer(u_buf_info, sizeof(PyASCIIObject));
-}
+finline enc_writer_t init_u_buf(enc_buf_t *u_buf_info) { return enc_buf_init(u_buf_info, sizeof(PyASCIIObject)); }
 
-finline u8 *init_b_buf(EncodeUBufInfo *u_buf_info) { return _init_encode_buffer(u_buf_info, PYBYTES_START_OFFSET); }
+finline u8 *init_b_buf(enc_buf_t *u_buf_info) { return enc_buf_init(u_buf_info, PYBYTES_START_OFFSET); }
 
 /*==============================================================================
  * Hash set for free-threading circular reference detection

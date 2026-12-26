@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef DECODE_FLOAT_BIGINT_H
-#define DECODE_FLOAT_BIGINT_H
+#ifndef SSRJSON_DECODE_NUM_BIGINT_H
+#define SSRJSON_DECODE_NUM_BIGINT_H
 
 #define CTX_R 1
 #include "bigint.inl.h"
@@ -35,4 +35,4 @@
 #include "bigint.inl.h"
 #undef CTX_R
 
-#endif // DECODE_FLOAT_BIGINT_H
+#endif // SSRJSON_DECODE_NUM_BIGINT_H

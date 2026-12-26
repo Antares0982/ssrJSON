@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_DECODE_FLOAT_WRAP_H
-#define SSRJSON_DECODE_DECODE_FLOAT_WRAP_H
+#ifndef SSRJSON_DECODE_NUM_NUM_H
+#define SSRJSON_DECODE_NUM_NUM_H
 
 #include "bigint.h"
 #include "decode/ucs/tools.h"
@@ -39,4 +39,4 @@
 #include "num.inl.h"
 #undef CTX_R
 
-#endif // SSRJSON_DECODE_DECODE_FLOAT_WRAP_H
+#endif // SSRJSON_DECODE_NUM_NUM_H

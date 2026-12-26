@@ -33,7 +33,7 @@
 
 #include "ctx/enter.h"
 
-finline bool i_fn(get_1darray_reserve_cnt)(usize cur_nested_depth, usize length, NDATypes ndatype, usize *out) {
+finline bool i_fn(enc_nda_rsv_1d)(usize cur_nested_depth, usize length, nda_type_t ndatype, usize *out) {
     if (!length) {
         *out = 3;
         return true;
@@ -51,9 +51,9 @@ finline bool i_fn(get_1darray_reserve_cnt)(usize cur_nested_depth, usize length,
     return true;
 }
 
-finline bool i_fn(get_ndarray_reserve_cnt_internal)(int nd, ssize *shape, usize cur_nested_depth, NDATypes ndatype,
-                                                    bool is_in_obj, usize *out) {
-    if (nd == 1) return i_fn(get_1darray_reserve_cnt)(cur_nested_depth, shape[0], ndatype, out);
+finline bool i_fn(enc_nda_rsv_cnt_impl)(int nd, ssize *shape, usize cur_nested_depth, nda_type_t ndatype,
+                                        bool is_in_obj, usize *out) {
+    if (nd == 1) return i_fn(enc_nda_rsv_1d)(cur_nested_depth, shape[0], ndatype, out);
 
     struct {
         usize length;
@@ -83,7 +83,7 @@ finline bool i_fn(get_ndarray_reserve_cnt_internal)(int nd, ssize *shape, usize 
     }
 
     // base case: 1-d array
-    if (unlikely(!i_fn(get_1darray_reserve_cnt)(cur_nested_depth, shape[0], ndatype, &cnt))) return false;
+    if (unlikely(!i_fn(enc_nda_rsv_1d)(cur_nested_depth, shape[0], ndatype, &cnt))) return false;
 unwind:
 
     // unwind: accumulate each outer dimension back

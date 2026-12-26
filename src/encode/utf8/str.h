@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_ENCODE_UTF8_H
-#define SSRJSON_ENCODE_UTF8_H
+#ifndef SSRJSON_ENCODE_UTF8_STR_H
+#define SSRJSON_ENCODE_UTF8_STR_H
 #ifdef SSRJSON_CLANGD_CHECKING
 #    ifndef COMPILE_CONTEXT_ENCODE
 #        define COMPILE_CONTEXT_ENCODE
@@ -41,20 +41,20 @@
 #include "ctx/simd_enter.h"
 
 /* ASCII src. */
-finline nofail u8 *bytes_write_ascii(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *enc_utf8_write_ascii(u8 *writer, const u8 *src, usize len) {
     // reuse the unicode encode loop.
     // excess written bytes = ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode >= 2
 #if SSRJSON_SCALAR
-    writer = srw_fn(encode_unicode_impl)(writer, src, len);
+    writer = srw_fn(enc_ucs_str_simd)(writer, src, len);
 #else
-    writer = srw_fn(encode_unicode_loop)(writer, &src, &len);
-    if (len) writer = srw_fn(encode_trailing_copy_with_cvt)(writer, src, len);
+    writer = srw_fn(enc_ucs_str_loop)(writer, &src, &len);
+    if (len) writer = srw_fn(enc_ucs_str_tail)(writer, src, len);
 #endif
     return writer;
 }
 
-fnoinline nofail u8 *bytes_write_ascii_noinline(u8 *writer, const u8 *src, usize len) {
-    return bytes_write_ascii(writer, src, len);
+fnoinline nofail u8 *enc_utf8_write_ascii_noinline(u8 *writer, const u8 *src, usize len) {
+    return enc_utf8_write_ascii(writer, src, len);
 }
 
 /*
@@ -66,14 +66,14 @@ fnoinline nofail u8 *bytes_write_ascii_noinline(u8 *writer, const u8 *src, usize
  Other cases: SIMD register size is 16 bytes (SSE, NEON).
  When the condition is not met, fallback to scalar writer.
  */
-finline u8 *nofail b_buf_apd_ascii_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_indented,
-                                       ct_arg bool is_compact) {
+finline u8 *nofail enc_utf8_write_ascii_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_indented,
+                                            ct_arg bool is_compact) {
     *writer++ = '"';
     if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
         // if src is utf-8 encoded, the result will be wrong in this case.
-        writer = encode_bytes_ucs1_scalar(writer, src, len);
+        writer = enc_utf8_ucs1_scalar(writer, src, len);
     } else {
-        writer = bytes_write_ascii_noinline(writer, src, len);
+        writer = enc_utf8_write_ascii_noinline(writer, src, len);
     }
     *writer++ = '"';
     *writer++ = ':';
@@ -84,10 +84,10 @@ finline u8 *nofail b_buf_apd_ascii_key(u8 *writer, const u8 *src, usize len, ct_
     return writer;
 }
 
-finline u8 *nofail b_buf_apd_utf8_cache(u8 *writer, const u8 *src, usize len, ct_arg bool is_indented) {
+finline u8 *nofail enc_utf8_write_cached_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_indented) {
     assert(USING_AVX512 || len >= (ENCODE_READ_PADDING / sizeof(src_t)));
     *writer++ = '"';
-    writer = bytes_write_ascii_noinline(writer, src, len);
+    writer = enc_utf8_write_ascii_noinline(writer, src, len);
     *writer++ = '"';
     *writer++ = ':';
     if (ct_if(is_indented)) {
@@ -97,12 +97,12 @@ finline u8 *nofail b_buf_apd_utf8_cache(u8 *writer, const u8 *src, usize len, ct
     return writer;
 }
 
-finline u8 *nofail b_buf_apd_ascii_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+finline u8 *nofail enc_utf8_write_ascii_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
     *writer++ = '"';
     if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
-        writer = encode_bytes_ucs1_scalar(writer, src, len);
+        writer = enc_utf8_ucs1_scalar(writer, src, len);
     } else {
-        writer = bytes_write_ascii_noinline(writer, src, len);
+        writer = enc_utf8_write_ascii_noinline(writer, src, len);
     }
     *writer++ = '"';
     *writer++ = ',';
@@ -212,7 +212,7 @@ finline nofail u8 *ascii_in_ucs1_encode_loop_raw_utf8(u8 *dst, const u8 **src_ad
     return dst;
 }
 
-finline nofail u8 *bytes_write_ucs1(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *enc_utf8_write_ucs1(u8 *writer, const u8 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u8 unicode;
@@ -235,30 +235,30 @@ finline nofail u8 *bytes_write_ucs1(u8 *writer, const u8 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = s_fn(bytes_write_ucs1_trailing)(writer, src, len);
+    if (len) writer = s_fn(enc_utf8_write_ucs1_tail)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
 
-fnoinline nofail u8 *bytes_write_ucs1_noinline(u8 *writer, const u8 *src, usize len) {
-    return bytes_write_ucs1(writer, src, len);
+fnoinline nofail u8 *enc_utf8_write_ucs1_noinline(u8 *writer, const u8 *src, usize len) {
+    return enc_utf8_write_ucs1(writer, src, len);
 }
 
-finline nofail u8 *bytes_write_ucs1_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+finline nofail u8 *enc_utf8_write_ucs1_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs1_scalar(writer, src, len);
+        return enc_utf8_ucs1_scalar(writer, src, len);
     }
-    return bytes_write_ucs1_noinline(writer, src, len);
+    return enc_utf8_write_ucs1_noinline(writer, src, len);
 }
 
-finline nofail u8 *bytes_write_ucs1_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+finline nofail u8 *enc_utf8_write_ucs1_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs1_scalar(writer, src, len);
+        return enc_utf8_ucs1_scalar(writer, src, len);
     }
-    return bytes_write_ucs1_noinline(writer, src, len);
+    return enc_utf8_write_ucs1_noinline(writer, src, len);
 }
 
-finline nofail u8 *bytes_write_ucs1_raw_utf8(u8 *writer, const u8 *src, usize len) {
+finline nofail u8 *enc_utf8_write_ucs1_raw(u8 *writer, const u8 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u8 unicode;
@@ -281,33 +281,33 @@ finline nofail u8 *bytes_write_ucs1_raw_utf8(u8 *writer, const u8 *src, usize le
         src++;
         len--;
     }
-    if (len) writer = s_fn(bytes_write_ucs1_raw_utf8_trailing)(writer, src, len);
+    if (len) writer = s_fn(enc_utf8_write_ucs1_raw_tail)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
 
-fnoinline nofail u8 *bytes_write_ucs1_raw_utf8_noinline(u8 *writer, const u8 *src, usize len) {
-    return bytes_write_ucs1_raw_utf8(writer, src, len);
+fnoinline nofail u8 *enc_utf8_write_ucs1_raw_noinline(u8 *writer, const u8 *src, usize len) {
+    return enc_utf8_write_ucs1_raw(writer, src, len);
 }
 
-finline nofail u8 *bytes_write_ucs1_raw_utf8_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+finline nofail u8 *enc_utf8_write_ucs1_raw_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs1_raw_utf8_scalar(writer, src, len);
+        return enc_utf8_ucs1_raw_scalar(writer, src, len);
     }
-    return bytes_write_ucs1_raw_utf8_noinline(writer, src, len);
+    return enc_utf8_write_ucs1_raw_noinline(writer, src, len);
 }
 
-finline nofail u8 *bytes_write_ucs1_raw_utf8_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+finline nofail u8 *enc_utf8_write_ucs1_raw_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs1_raw_utf8_scalar(writer, src, len);
+        return enc_utf8_ucs1_raw_scalar(writer, src, len);
     }
-    return bytes_write_ucs1_raw_utf8_noinline(writer, src, len);
+    return enc_utf8_write_ucs1_raw_noinline(writer, src, len);
 }
 
-finline nofail u8 *bytes_write_ucs1_raw_utf8_wrapped(u8 *writer, const u8 *src, usize len, ct_arg bool is_key,
-                                                     ct_arg bool is_compact) {
-    if (ct_if(is_key)) return bytes_write_ucs1_raw_utf8_key(writer, src, len, is_compact);
-    return bytes_write_ucs1_raw_utf8_str(writer, src, len, is_compact);
+finline nofail u8 *enc_utf8_write_ucs1_raw_any(u8 *writer, const u8 *src, usize len, ct_arg bool is_key,
+                                               ct_arg bool is_compact) {
+    if (ct_if(is_key)) return enc_utf8_write_ucs1_raw_key(writer, src, len, is_compact);
+    return enc_utf8_write_ucs1_raw_str(writer, src, len, is_compact);
 }
 
 #    include "ctx/leave.h"
@@ -443,7 +443,7 @@ finline void check_2bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checke
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-finline nofail u8 *_2bytes_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
+finline nofail u8 *enc_utf8_ucs2_2b_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u16 *src = *src_addr;
     usize len = *len_addr;
@@ -511,7 +511,7 @@ finline void check_3bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checke
     }
 }
 
-finline nofail u8 *_3bytes_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
+finline nofail u8 *enc_utf8_ucs2_3b_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u16 *src = *src_addr;
     usize len = *len_addr;
@@ -556,7 +556,7 @@ finline nofail u8 *_3bytes_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, us
 }
 
 /* Return false when src contains invalid character. */
-finline u8 *bytes_write_ucs2(u8 *writer, const u16 *src, usize len) {
+finline u8 *enc_utf8_write_ucs2(u8 *writer, const u16 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u16 unicode;
@@ -573,7 +573,7 @@ finline u8 *bytes_write_ucs2(u8 *writer, const u16 *src, usize len) {
         } else if (unicode < 0x800) {
             bool continuous;
             while (CAN_LOOP) {
-                writer = _2bytes_in_ucs2_encode_loop(writer, &src, &len, &continuous);
+                writer = enc_utf8_ucs2_2b_loop(writer, &src, &len, &continuous);
                 if (unlikely(!continuous)) { goto encode_one; }
             }
             assert(!CAN_LOOP);
@@ -582,7 +582,7 @@ finline u8 *bytes_write_ucs2(u8 *writer, const u16 *src, usize len) {
 #    if CTX_BITS >= 256 || __SSSE3__
             bool continuous;
             while (CAN_LOOP) {
-                writer = _3bytes_in_ucs2_encode_loop(writer, &src, &len, &continuous);
+                writer = enc_utf8_ucs2_3b_loop(writer, &src, &len, &continuous);
                 if (unlikely(!continuous)) { goto encode_one; }
             }
             assert(!CAN_LOOP);
@@ -599,30 +599,30 @@ finline u8 *bytes_write_ucs2(u8 *writer, const u16 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = s_fn(bytes_write_ucs2_trailing)(writer, src, len);
+    if (len) writer = s_fn(enc_utf8_write_ucs2_tail)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
 
-fnoinline u8 *bytes_write_ucs2_noinline(u8 *writer, const u16 *src, usize len) {
-    return bytes_write_ucs2(writer, src, len);
+fnoinline u8 *enc_utf8_write_ucs2_noinline(u8 *writer, const u16 *src, usize len) {
+    return enc_utf8_write_ucs2(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs2_key(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_ucs2_key(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs2_scalar(writer, src, len);
+        return enc_utf8_ucs2_scalar(writer, src, len);
     }
-    return bytes_write_ucs2_noinline(writer, src, len);
+    return enc_utf8_write_ucs2_noinline(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs2_str(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_ucs2_str(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs2_scalar(writer, src, len);
+        return enc_utf8_ucs2_scalar(writer, src, len);
     }
-    return bytes_write_ucs2_noinline(writer, src, len);
+    return enc_utf8_write_ucs2_noinline(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs2_raw_utf8(u8 *writer, const u16 *src, usize len) {
+finline u8 *enc_utf8_write_ucs2_raw(u8 *writer, const u16 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u16 unicode;
@@ -639,7 +639,7 @@ finline u8 *bytes_write_ucs2_raw_utf8(u8 *writer, const u16 *src, usize len) {
         } else if (unicode < 0x800) {
             bool continuous;
             while (CAN_LOOP) {
-                writer = _2bytes_in_ucs2_encode_loop(writer, &src, &len, &continuous);
+                writer = enc_utf8_ucs2_2b_loop(writer, &src, &len, &continuous);
                 if (unlikely(!continuous)) { goto encode_one; }
             }
             assert(!CAN_LOOP);
@@ -648,7 +648,7 @@ finline u8 *bytes_write_ucs2_raw_utf8(u8 *writer, const u16 *src, usize len) {
 #    if CTX_BITS >= 256 || __SSSE3__
             bool continuous;
             while (CAN_LOOP) {
-                writer = _3bytes_in_ucs2_encode_loop(writer, &src, &len, &continuous);
+                writer = enc_utf8_ucs2_3b_loop(writer, &src, &len, &continuous);
                 if (unlikely(!continuous)) { goto encode_one; }
             }
             assert(!CAN_LOOP);
@@ -665,33 +665,33 @@ finline u8 *bytes_write_ucs2_raw_utf8(u8 *writer, const u16 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = s_fn(bytes_write_ucs2_raw_utf8_trailing)(writer, src, len);
+    if (len) writer = s_fn(enc_utf8_write_ucs2_raw_tail)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
 
-fnoinline u8 *bytes_write_ucs2_raw_utf8_noinline(u8 *writer, const u16 *src, usize len) {
-    return bytes_write_ucs2_raw_utf8(writer, src, len);
+fnoinline u8 *enc_utf8_write_ucs2_raw_noinline(u8 *writer, const u16 *src, usize len) {
+    return enc_utf8_write_ucs2_raw(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs2_raw_utf8_key(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_ucs2_raw_key(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs2_raw_utf8_scalar(writer, src, len);
+        return enc_utf8_ucs2_raw_scalar(writer, src, len);
     }
-    return bytes_write_ucs2_raw_utf8_noinline(writer, src, len);
+    return enc_utf8_write_ucs2_raw_noinline(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs2_raw_utf8_str(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_ucs2_raw_str(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs2_raw_utf8_scalar(writer, src, len);
+        return enc_utf8_ucs2_raw_scalar(writer, src, len);
     }
-    return bytes_write_ucs2_raw_utf8_noinline(writer, src, len);
+    return enc_utf8_write_ucs2_raw_noinline(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs2_raw_utf8_wrapped(u8 *writer, const u16 *src, usize len, ct_arg bool is_key,
-                                              ct_arg bool is_compact) {
-    if (ct_if(is_key)) return bytes_write_ucs2_raw_utf8_key(writer, src, len, is_compact);
-    return bytes_write_ucs2_raw_utf8_str(writer, src, len, is_compact);
+finline u8 *enc_utf8_write_ucs2_raw_any(u8 *writer, const u16 *src, usize len, ct_arg bool is_key,
+                                        ct_arg bool is_compact) {
+    if (ct_if(is_key)) return enc_utf8_write_ucs2_raw_key(writer, src, len, is_compact);
+    return enc_utf8_write_ucs2_raw_str(writer, src, len, is_compact);
 }
 
 #    include "ctx/leave.h"
@@ -827,7 +827,7 @@ finline void check_2bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checke
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-finline nofail u8 *_2bytes_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
+finline nofail u8 *enc_utf8_ucs4_2b_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u32 *src = *src_addr;
     usize len = *len_addr;
@@ -891,7 +891,7 @@ finline void check_3bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checke
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-finline nofail u8 *_3bytes_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
+finline nofail u8 *enc_utf8_ucs4_3b_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
     // prepare
     const u32 *src = *src_addr;
     usize len = *len_addr;
@@ -936,7 +936,7 @@ finline nofail u8 *_3bytes_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, us
 }
 
 /* Return false when src contains invalid character. */
-finline u8 *bytes_write_ucs4(u8 *writer, const u32 *src, usize len) {
+finline u8 *enc_utf8_write_ucs4(u8 *writer, const u32 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u32 unicode;
@@ -953,7 +953,7 @@ finline u8 *bytes_write_ucs4(u8 *writer, const u32 *src, usize len) {
         } else if (unicode < 0x800) {
             bool continuous;
             while (CAN_LOOP) {
-                writer = _2bytes_in_ucs4_encode_loop(writer, &src, &len, &continuous);
+                writer = enc_utf8_ucs4_2b_loop(writer, &src, &len, &continuous);
                 if (unlikely(!continuous)) { goto encode_one; }
             }
             assert(!CAN_LOOP);
@@ -962,7 +962,7 @@ finline u8 *bytes_write_ucs4(u8 *writer, const u32 *src, usize len) {
 #    if CTX_BITS >= 256 || __SSSE3__
             bool continuous;
             while (CAN_LOOP) {
-                writer = _3bytes_in_ucs4_encode_loop(writer, &src, &len, &continuous);
+                writer = enc_utf8_ucs4_3b_loop(writer, &src, &len, &continuous);
                 if (unlikely(!continuous)) { goto encode_one; }
             }
             assert(!CAN_LOOP);
@@ -981,30 +981,30 @@ finline u8 *bytes_write_ucs4(u8 *writer, const u32 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = s_fn(bytes_write_ucs4_trailing)(writer, src, len);
+    if (len) writer = s_fn(enc_utf8_write_ucs4_tail)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
 
-fnoinline u8 *bytes_write_ucs4_noinline(u8 *writer, const u32 *src, usize len) {
-    return bytes_write_ucs4(writer, src, len);
+fnoinline u8 *enc_utf8_write_ucs4_noinline(u8 *writer, const u32 *src, usize len) {
+    return enc_utf8_write_ucs4(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs4_key(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_ucs4_key(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs4_scalar(writer, src, len);
+        return enc_utf8_ucs4_scalar(writer, src, len);
     }
-    return bytes_write_ucs4_noinline(writer, src, len);
+    return enc_utf8_write_ucs4_noinline(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs4_str(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_ucs4_str(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs4_scalar(writer, src, len);
+        return enc_utf8_ucs4_scalar(writer, src, len);
     }
-    return bytes_write_ucs4_noinline(writer, src, len);
+    return enc_utf8_write_ucs4_noinline(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs4_raw_utf8(u8 *writer, const u32 *src, usize len) {
+finline u8 *enc_utf8_write_ucs4_raw(u8 *writer, const u32 *src, usize len) {
 #    define CAN_LOOP (len >= READ_BATCH_COUNT)
     while (CAN_LOOP) {
         u32 unicode;
@@ -1021,7 +1021,7 @@ finline u8 *bytes_write_ucs4_raw_utf8(u8 *writer, const u32 *src, usize len) {
         } else if (unicode < 0x800) {
             bool continuous;
             while (CAN_LOOP) {
-                writer = _2bytes_in_ucs4_encode_loop(writer, &src, &len, &continuous);
+                writer = enc_utf8_ucs4_2b_loop(writer, &src, &len, &continuous);
                 if (unlikely(!continuous)) { goto encode_one; }
             }
             assert(!CAN_LOOP);
@@ -1030,7 +1030,7 @@ finline u8 *bytes_write_ucs4_raw_utf8(u8 *writer, const u32 *src, usize len) {
 #    if CTX_BITS >= 256 || __SSSE3__
             bool continuous;
             while (CAN_LOOP) {
-                writer = _3bytes_in_ucs4_encode_loop(writer, &src, &len, &continuous);
+                writer = enc_utf8_ucs4_3b_loop(writer, &src, &len, &continuous);
                 if (unlikely(!continuous)) { goto encode_one; }
             }
             assert(!CAN_LOOP);
@@ -1049,33 +1049,33 @@ finline u8 *bytes_write_ucs4_raw_utf8(u8 *writer, const u32 *src, usize len) {
         src++;
         len--;
     }
-    if (len) writer = s_fn(bytes_write_ucs4_raw_utf8_trailing)(writer, src, len);
+    if (len) writer = s_fn(enc_utf8_write_ucs4_raw_tail)(writer, src, len);
     return writer;
 #    undef CAN_LOOP
 }
 
-fnoinline u8 *bytes_write_ucs4_raw_utf8_noinline(u8 *writer, const u32 *src, usize len) {
-    return bytes_write_ucs4_raw_utf8(writer, src, len);
+fnoinline u8 *enc_utf8_write_ucs4_raw_noinline(u8 *writer, const u32 *src, usize len) {
+    return enc_utf8_write_ucs4_raw(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs4_raw_utf8_key(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_ucs4_raw_key(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs4_raw_utf8_scalar(writer, src, len);
+        return enc_utf8_ucs4_raw_scalar(writer, src, len);
     }
-    return bytes_write_ucs4_raw_utf8_noinline(writer, src, len);
+    return enc_utf8_write_ucs4_raw_noinline(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs4_raw_utf8_str(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_ucs4_raw_str(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
     if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
-        return encode_bytes_ucs4_raw_utf8_scalar(writer, src, len);
+        return enc_utf8_ucs4_raw_scalar(writer, src, len);
     }
-    return bytes_write_ucs4_raw_utf8_noinline(writer, src, len);
+    return enc_utf8_write_ucs4_raw_noinline(writer, src, len);
 }
 
-finline u8 *bytes_write_ucs4_raw_utf8_wrapped(u8 *writer, const u32 *src, usize len, ct_arg bool is_key,
-                                              ct_arg bool is_compact) {
-    if (ct_if(is_key)) return bytes_write_ucs4_raw_utf8_key(writer, src, len, is_compact);
-    return bytes_write_ucs4_raw_utf8_str(writer, src, len, is_compact);
+finline u8 *enc_utf8_write_ucs4_raw_any(u8 *writer, const u32 *src, usize len, ct_arg bool is_key,
+                                        ct_arg bool is_compact) {
+    if (ct_if(is_key)) return enc_utf8_write_ucs4_raw_key(writer, src, len, is_compact);
+    return enc_utf8_write_ucs4_raw_str(writer, src, len, is_compact);
 }
 
 #    include "ctx/leave.h"
@@ -1086,4 +1086,4 @@ finline u8 *bytes_write_ucs4_raw_utf8_wrapped(u8 *writer, const u32 *src, usize 
 
 #undef CTX_BITS
 
-#endif // SSRJSON_ENCODE_UTF8_H
+#endif // SSRJSON_ENCODE_UTF8_STR_H

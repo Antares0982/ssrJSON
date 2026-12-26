@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_STR_DECODER_IMPL_WRAP_H
-#define SSRJSON_DECODE_STR_DECODER_IMPL_WRAP_H
+#ifndef SSRJSON_DECODE_UCS_STR_LOOP_H
+#define SSRJSON_DECODE_UCS_STR_LOOP_H
 
 #include "decode/shared.h"
 #include "simd/impl.h"
@@ -60,4 +60,4 @@
 
 #undef CTX_BITS
 
-#endif // SSRJSON_DECODE_STR_DECODER_IMPL_WRAP_H
+#endif // SSRJSON_DECODE_UCS_STR_LOOP_H

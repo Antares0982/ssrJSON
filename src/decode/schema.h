@@ -26,7 +26,7 @@
 #include "ssrjson.h"
 
 /* Node kinds for `loads(s, type=...)`. The order matters: see the range checks below. */
-typedef enum SchemaKind {
+typedef enum schema_kind {
     SCHEMA_ANY,
     SCHEMA_SKIP, /* unknown dataclass field: validated, then dropped */
     SCHEMA_NONE,
@@ -44,83 +44,83 @@ typedef enum SchemaKind {
     SCHEMA_DICT,
     SCHEMA_DATACLASS,
     SCHEMA_SKIP_DICT,
-} SchemaKind;
+} schema_kind_t;
 
-finline bool schema_kind_is_untyped(SchemaKind kind) { return kind <= SCHEMA_SKIP; }
+finline bool schema_kind_is_untyped(schema_kind_t kind) { return kind <= SCHEMA_SKIP; }
 
-finline bool schema_kind_is_array(SchemaKind kind) { return kind >= SCHEMA_LIST && kind <= SCHEMA_SKIP_LIST; }
+finline bool schema_kind_is_array(schema_kind_t kind) { return kind >= SCHEMA_LIST && kind <= SCHEMA_SKIP_LIST; }
 
-finline bool schema_kind_is_object(SchemaKind kind) { return kind >= SCHEMA_DICT; }
+finline bool schema_kind_is_object(schema_kind_t kind) { return kind >= SCHEMA_DICT; }
 
-typedef struct SchemaNode SchemaNode;
+typedef struct schema_node schema_node_t;
 
 #define SCHEMA_WRAPPER_KINDS 4
 
-typedef struct SchemaField {
+typedef struct schema_field {
     PyObject *name;
     const char *ascii_name; /* data of `name` when it is ASCII, else NULL */
     ssize name_len;
     ssize next_guess; /* the field a key after this one most likely names, see first_guess */
-    SchemaNode *node;
+    schema_node_t *node;
     PyObject *default_value;   /* NULL: no default */
     PyObject *default_factory; /* NULL: no default factory */
     ssize slot_offset;         /* > 0: stored straight into this __slots__ member */
     bool init;
-} SchemaField;
+} schema_field_t;
 
-typedef struct SchemaFieldSlot {
+typedef struct schema_field_slot {
     PyObject *name; /* NULL marks an empty slot */
     u64 hash;       /* schema_str_hash(name) */
     ssize index;
-} SchemaFieldSlot;
+} schema_field_slot_t;
 
-struct SchemaNode {
+struct schema_node {
     PyVarObject ob_base; /* ob_size: number of children */
-    SchemaKind kind;
+    schema_kind_t kind;
     bool has_post_init;
-    bool shared;                                /* outlives the loads() call that made it, so it can keep wrappers */
-    SchemaNode *wrappers[SCHEMA_WRAPPER_KINDS]; /* list, tuple, dict and optional of this node, made on first use */
+    bool shared;                                   /* outlives the loads() call that made it, so it can keep wrappers */
+    schema_node_t *wrappers[SCHEMA_WRAPPER_KINDS]; /* list, tuple, dict and optional of this node, made on first use */
     /* SCHEMA_DATACLASS */
     PyTypeObject *cls;
     ssize nfields;
     /* the field the first key most likely names: the first that takes input and has an ASCII name, or nfields */
     ssize first_guess;
-    SchemaField *fields;
+    schema_field_t *fields;
     usize table_mask;
-    SchemaFieldSlot *table; /* fields that take input (init=True), open addressing */
-    SchemaNode *children[];
+    schema_field_slot_t *table; /* fields that take input (init=True), open addressing */
+    schema_node_t *children[];
 };
 
 /* One open container of the typed decoder. */
-typedef struct TypedFrame {
-    SchemaNode *node;
+typedef struct typed_frame {
+    schema_node_t *node;
     ssize base;       /* object stack index of the first value (dataclass: of the field slots) */
     ssize count;      /* values read so far */
     ssize field;      /* dataclass: field of the value being read, -1 when it is skipped */
     ssize next_field; /* dataclass: field the next key most likely names */
-} TypedFrame;
+} typed_frame_t;
 
-extern SchemaNode *SchemaSkip;
-extern SchemaNode *SchemaListOfAny;
-extern SchemaNode *SchemaDictOfAny;
-extern SchemaNode *SchemaSkipList;
-extern SchemaNode *SchemaSkipDict;
+extern schema_node_t *SchemaSkip;
+extern schema_node_t *SchemaListOfAny;
+extern schema_node_t *SchemaDictOfAny;
+extern schema_node_t *SchemaSkipList;
+extern schema_node_t *SchemaSkipDict;
 
-int ssrjson_schema_init(PyObject *module);
-void ssrjson_schema_free(void);
+int schema_init(PyObject *module);
+void schema_free(void);
 
 /* Compile `tp`; *out is a new reference, or NULL when `tp` is Any (decode untyped). */
-int ssrjson_schema_resolve(PyObject *tp, SchemaNode **out);
+int schema_resolve(PyObject *tp, schema_node_t **out);
 
 /* Build a dataclass instance from slots[0..nfields), consuming and clearing the slots even on failure.
  * Returns NULL with an exception, or NULL with *missing set to a required field's index. */
-PyObject *ssrjson_schema_build_dataclass(SchemaNode *node, PyObject **slots, ssize *missing);
+PyObject *schema_build_dataclass(schema_node_t *node, PyObject **slots, ssize *missing);
 
 /* Raise JSONDecodeError "<fmt> at <path>, at position <pos>" for the value being read in frames[0..depth). */
-void ssrjson_typed_error(const TypedFrame *frames, ssize depth, PyObject *const *stack, usize pos, const char *fmt,
-                         ...);
+void schema_typed_error(const typed_frame_t *frames, ssize depth, PyObject *const *stack, usize pos, const char *fmt,
+                        ...);
 
-const char *ssrjson_schema_name(SchemaNode *node);
+const char *schema_kind_name(schema_node_t *node);
 
 finline bool schema_unicode_eq(PyObject *a, PyObject *b) {
     ssize len = PyUnicode_GET_LENGTH(a);
@@ -147,11 +147,11 @@ finline u64 schema_str_hash(PyObject *s) {
 finline usize schema_key_slot(u64 hash, usize mask) { return cast(usize, hash ^ (hash >> 32)) & mask; }
 
 /* Field index of `key`, or -1 when it takes no input. */
-finline ssize schema_field_lookup(SchemaNode *node, PyObject *key) {
+finline ssize schema_field_lookup(schema_node_t *node, PyObject *key) {
     u64 hash = schema_str_hash(key);
     usize mask = node->table_mask;
     for (usize i = schema_key_slot(hash, mask); node->table[i].name; i = (i + 1) & mask) {
-        SchemaFieldSlot *slot = &node->table[i];
+        schema_field_slot_t *slot = &node->table[i];
         if (slot->hash == hash && schema_unicode_eq(slot->name, key)) return slot->index;
     }
     return -1;

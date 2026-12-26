@@ -46,21 +46,21 @@
 /* Macro IN */
 #include "ctx/enter.h"
 
-fnoinline nofail dst_t *rw_fn(encode_unicode_noinline)(dst_t *writer, const src_t *str_data, usize len) {
-    return srw_fn(encode_unicode_impl)(writer, str_data, len);
+fnoinline nofail dst_t *rw_fn(enc_ucs_str_noinline)(dst_t *writer, const src_t *str_data, usize len) {
+    return srw_fn(enc_ucs_str_simd)(writer, str_data, len);
 }
 
 // call u_buf_apd_key_rsv_idt before calling this.
-finline nofail dst_t *rw_fn(u_buf_apd_key_impl)(dst_t *writer, const src_t *str_data, usize len,
-                                                ct_arg bool is_compact) {
+finline nofail dst_t *rw_fn(enc_ucs_write_key)(dst_t *writer, const src_t *str_data, usize len,
+                                               ct_arg bool is_compact) {
     *writer++ = '"';
 #if !SSRJSON_SCALAR
     if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
-        writer = rw_fn(encode_scalar)(writer, str_data, len);
+        writer = rw_fn(enc_ucs_str_scalar)(writer, str_data, len);
     } else
 #endif
     {
-        writer = rw_fn(encode_unicode_noinline)(writer, str_data, len);
+        writer = rw_fn(enc_ucs_str_noinline)(writer, str_data, len);
     }
     *writer++ = '"';
     *writer++ = ':';
@@ -68,16 +68,16 @@ finline nofail dst_t *rw_fn(u_buf_apd_key_impl)(dst_t *writer, const src_t *str_
 }
 
 // call u_buf_apd_str_rsv_idt before calling this.
-finline nofail dst_t *rw_fn(u_buf_apd_str_impl)(dst_t *writer, const src_t *str_data, usize len,
-                                                ct_arg bool is_compact) {
+finline nofail dst_t *rw_fn(enc_ucs_write_str)(dst_t *writer, const src_t *str_data, usize len,
+                                               ct_arg bool is_compact) {
     *writer++ = '"';
 #if !SSRJSON_SCALAR
     if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
-        writer = rw_fn(encode_scalar)(writer, str_data, len);
+        writer = rw_fn(enc_ucs_str_scalar)(writer, str_data, len);
     } else
 #endif
     {
-        writer = rw_fn(encode_unicode_noinline)(writer, str_data, len);
+        writer = rw_fn(enc_ucs_str_noinline)(writer, str_data, len);
     }
     *writer++ = '"';
     *writer++ = ',';

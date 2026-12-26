@@ -55,44 +55,44 @@
  * TLS related macros
  *============================================================================*/
 #if defined(_POSIX_THREADS)
-#    define SSRJSON_DECLARE_TLS_GETTER(_key, _getter_name) \
-        finline void *_getter_name(void) { return pthread_getspecific((_key)); }
-#    define SSRJSON_DECLARE_TLS_SETTER(_key, _setter_name) \
-        finline bool _setter_name(void *ptr) { return 0 == pthread_setspecific(_key, ptr); }
+#    define SSRJSON_DECLARE_TLS_GETTER(_key, TLS_GETTER_NAME) \
+        finline void *TLS_GETTER_NAME(void) { return pthread_getspecific((_key)); }
+#    define SSRJSON_DECLARE_TLS_SETTER(_key, TLS_SETTER_NAME) \
+        finline bool TLS_SETTER_NAME(void *ptr) { return 0 == pthread_setspecific(_key, ptr); }
 #else
-#    define SSRJSON_DECLARE_TLS_GETTER(_key, _getter_name) \
-        finline void *_getter_name(void) { return FlsGetValue((_key)); }
-#    define SSRJSON_DECLARE_TLS_SETTER(_key, _setter_name) \
-        finline bool _setter_name(void *ptr) { return FlsSetValue(_key, ptr); }
+#    define SSRJSON_DECLARE_TLS_GETTER(_key, TLS_GETTER_NAME) \
+        finline void *TLS_GETTER_NAME(void) { return FlsGetValue((_key)); }
+#    define SSRJSON_DECLARE_TLS_SETTER(_key, TLS_SETTER_NAME) \
+        finline bool TLS_SETTER_NAME(void *ptr) { return FlsSetValue(_key, ptr); }
 #endif
 
 /*==============================================================================
  * TLS related API
  *============================================================================*/
-bool _ssrjson_library_tls_init(void);
-bool _ssrjson_library_tls_free(void);
+bool tls_init(void);
+bool tls_free(void);
 
 /*==============================================================================
  * Thread local decode buffers
  *============================================================================*/
 extern TLS_KEY_TYPE DecBufTlsKey;
 
-SSRJSON_DECLARE_TLS_GETTER(DecBufTlsKey, _get_decoder_buffer_linked_list_pointer)
-SSRJSON_DECLARE_TLS_SETTER(DecBufTlsKey, _set_decoder_buffer_linked_list_pointer)
+SSRJSON_DECLARE_TLS_GETTER(DecBufTlsKey, tls_get_dec_buf_list)
+SSRJSON_DECLARE_TLS_SETTER(DecBufTlsKey, tls_set_dec_buf_list)
 
-finline DecoderTLSData *tls_get_decoder_data(void) {
-    void *value = _get_decoder_buffer_linked_list_pointer();
+finline dec_tls_t *tls_get_decoder_data(void) {
+    void *value = tls_get_dec_buf_list();
     if (unlikely(value == NULL)) {
-        value = SSRJSON_TLS_MALLOC(sizeof(DecoderTLSData));
+        value = SSRJSON_TLS_MALLOC(sizeof(dec_tls_t));
         if (unlikely(value == NULL)) return NULL;
-        memset(value, 0, sizeof(DecoderTLSData));
-        bool succ = _set_decoder_buffer_linked_list_pointer(value);
+        memset(value, 0, sizeof(dec_tls_t));
+        bool succ = tls_set_dec_buf_list(value);
         if (unlikely(!succ)) {
             SSRJSON_TLS_FREE(value);
             return NULL;
         }
     }
-    return (DecoderTLSData *)value;
+    return (dec_tls_t *)value;
 }
 
 /*==============================================================================
@@ -102,22 +102,22 @@ finline DecoderTLSData *tls_get_decoder_data(void) {
 
 extern TLS_KEY_TYPE EncStackTlsKey;
 
-SSRJSON_DECLARE_TLS_GETTER(EncStackTlsKey, _get_encoder_buffer_pointer)
-SSRJSON_DECLARE_TLS_SETTER(EncStackTlsKey, _set_encoder_buffer_pointer)
+SSRJSON_DECLARE_TLS_GETTER(EncStackTlsKey, tls_get_enc_stack)
+SSRJSON_DECLARE_TLS_SETTER(EncStackTlsKey, tls_set_enc_stack)
 
-finline EncodeCtnWithIndex *get_encode_obj_stack_buffer(void) {
-    void *value = _get_encoder_buffer_pointer();
+finline enc_ctn_t *get_encode_obj_stack_buffer(void) {
+    void *value = tls_get_enc_stack();
     if (unlikely(value == NULL)) {
-        value = SSRJSON_TLS_MALLOC(sizeof(EncodeCtnWithIndex) * SSRJSON_ENCODE_MAX_RECURSION);
+        value = SSRJSON_TLS_MALLOC(sizeof(enc_ctn_t) * SSRJSON_ENCODE_MAX_RECURSION);
         if (unlikely(value == NULL)) return NULL;
         // memset(value, 0, sizeof(DecoderTLSData));
-        bool succ = _set_encoder_buffer_pointer(value);
+        bool succ = tls_set_enc_stack(value);
         if (unlikely(!succ)) {
             SSRJSON_TLS_FREE(value);
             return NULL;
         }
     }
-    return (EncodeCtnWithIndex *)value;
+    return (enc_ctn_t *)value;
 }
 #endif
 
@@ -127,21 +127,21 @@ finline EncodeCtnWithIndex *get_encode_obj_stack_buffer(void) {
 #if !SSRJSON_GIL_ENABLED
 extern TLS_KEY_TYPE DecKeyCacheTlsKey;
 
-SSRJSON_DECLARE_TLS_GETTER(DecKeyCacheTlsKey, _get_decoder_key_cache_pointer)
-SSRJSON_DECLARE_TLS_SETTER(DecKeyCacheTlsKey, _set_decoder_key_cache_pointer)
+SSRJSON_DECLARE_TLS_GETTER(DecKeyCacheTlsKey, tls_get_key_cache)
+SSRJSON_DECLARE_TLS_SETTER(DecKeyCacheTlsKey, tls_set_key_cache)
 
-finline decode_cache_t *get_tls_decoder_key_cache(void) {
-    void *value = _get_decoder_key_cache_pointer();
+finline dec_key_cache_t *get_tls_decoder_key_cache(void) {
+    void *value = tls_get_key_cache();
     if (unlikely(value == NULL)) {
-        value = SSRJSON_TLS_CALLOC(SSRJSON_KEY_CACHE_SIZE, sizeof(decode_cache_t));
+        value = SSRJSON_TLS_CALLOC(SSRJSON_KEY_CACHE_SIZE, sizeof(dec_key_cache_t));
         if (unlikely(value == NULL)) return NULL;
-        bool succ = _set_decoder_key_cache_pointer(value);
+        bool succ = tls_set_key_cache(value);
         if (unlikely(!succ)) {
             SSRJSON_TLS_FREE(value);
             return NULL;
         }
     }
-    return (decode_cache_t *)value;
+    return (dec_key_cache_t *)value;
 }
 #endif
 

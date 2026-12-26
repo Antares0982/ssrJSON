@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef RESERVE_IMPL_H
-#define RESERVE_IMPL_H
+#ifndef SSRJSON_ENCODE_RESERVE_H
+#define SSRJSON_ENCODE_RESERVE_H
 
 #include "shared.h"
 
@@ -38,4 +38,4 @@
 #undef CTX_W
 
 
-#endif // RESERVE_IMPL_H
+#endif // SSRJSON_ENCODE_RESERVE_H

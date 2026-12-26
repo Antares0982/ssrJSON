@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_NDARRAY_H
-#define SSRJSON_NDARRAY_H
+#ifndef SSRJSON_ENCODE_NDARRAY_COMMON_H
+#define SSRJSON_ENCODE_NDARRAY_COMMON_H
 
 #include "encode/reserve.h"
 #include "encode/writers.h"
@@ -36,20 +36,20 @@
 #define NPY_ARRAY_NOTSWAPPED 0x0200
 
 typedef enum {
-    NDA_f64,
-    NDA_f32,
-    NDA_f16,
-    NDA_i64,
-    NDA_i32,
-    NDA_i16,
-    NDA_i8,
-    NDA_u64,
-    NDA_u32,
-    NDA_u16,
-    NDA_u8,
-    NDA_bool,
-    NDA_err,
-} NDATypes;
+    NDA_TYPE_F64,
+    NDA_TYPE_F32,
+    NDA_TYPE_F16,
+    NDA_TYPE_I64,
+    NDA_TYPE_I32,
+    NDA_TYPE_I16,
+    NDA_TYPE_I8,
+    NDA_TYPE_U64,
+    NDA_TYPE_U32,
+    NDA_TYPE_U16,
+    NDA_TYPE_U8,
+    NDA_TYPE_BOOL,
+    NDA_TYPE_ERR,
+} nda_type_t;
 
 typedef struct {
     int two;         /* contains the integer 2 -- simple sanity check */
@@ -64,7 +64,7 @@ typedef struct {
     PyObject *descr; /* NULL or data-description (same as descr key
                                 of __array_interface__) -- must set ARR_HAS_DESCR
                                 flag or this will be ignored. */
-} PyArrayInterface;
+} py_array_iface_t;
 
 extern u8 *xjb64(f64 value, u8 *buffer);
 extern u8 *xjb32(f32 value, u8 *buffer);
@@ -75,116 +75,116 @@ extern u8 *xjb32(f32 value, u8 *buffer);
  * Each writes the value followed by a trailing comma.
  *============================================================================*/
 
-finline nofail u8 *ndarray_write_i8_elem(u8 *writer, i8 v) {
+finline nofail u8 *enc_nda_write_i8(u8 *writer, i8 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
     } else {
         int sign = v < 0;
         *writer = '-';
-        writer = write_u8(sign ? -(u8)v : (u8)v, writer + sign);
+        writer = enc_write_u8(writer + sign, sign ? -(u8)v : (u8)v);
         *writer++ = ',';
     }
     return writer;
 }
 
-finline nofail u8 *ndarray_write_i16_elem(u8 *writer, i16 v) {
+finline nofail u8 *enc_nda_write_i16(u8 *writer, i16 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
     } else {
         int sign = v < 0;
         *writer = '-';
-        writer = write_u16(sign ? -(u16)v : (u16)v, writer + sign);
+        writer = enc_write_u16(writer + sign, sign ? -(u16)v : (u16)v);
         *writer++ = ',';
     }
     return writer;
 }
 
-finline nofail u8 *ndarray_write_i32_elem(u8 *writer, i32 v) {
+finline nofail u8 *enc_nda_write_i32(u8 *writer, i32 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
     } else {
         int sign = v < 0;
         *writer = '-';
-        writer = write_u32(sign ? -(u32)v : (u32)v, writer + sign);
+        writer = enc_write_u32(writer + sign, sign ? -(u32)v : (u32)v);
         *writer++ = ',';
     }
     return writer;
 }
 
-finline nofail u8 *ndarray_write_i64_elem(u8 *writer, i64 v) {
+finline nofail u8 *enc_nda_write_i64(u8 *writer, i64 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
     } else {
         int sign = v < 0;
         *writer = '-';
-        writer = write_u64(sign ? -(u64)v : (u64)v, writer + sign);
+        writer = enc_write_u64(writer + sign, sign ? -(u64)v : (u64)v);
         *writer++ = ',';
     }
     return writer;
 }
 
-finline nofail u8 *ndarray_write_u8_elem(u8 *writer, u8 v) {
+finline nofail u8 *enc_nda_write_u8(u8 *writer, u8 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
     } else {
-        writer = write_u8(v, writer);
+        writer = enc_write_u8(writer, v);
         *writer++ = ',';
     }
     return writer;
 }
 
-finline nofail u8 *ndarray_write_u16_elem(u8 *writer, u16 v) {
+finline nofail u8 *enc_nda_write_u16(u8 *writer, u16 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
     } else {
-        writer = write_u16(v, writer);
+        writer = enc_write_u16(writer, v);
         *writer++ = ',';
     }
     return writer;
 }
 
-finline nofail u8 *ndarray_write_u32_elem(u8 *writer, u32 v) {
+finline nofail u8 *enc_nda_write_u32(u8 *writer, u32 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
     } else {
-        writer = write_u32(v, writer);
+        writer = enc_write_u32(writer, v);
         *writer++ = ',';
     }
     return writer;
 }
 
-finline nofail u8 *ndarray_write_u64_elem(u8 *writer, u64 v) {
+finline nofail u8 *enc_nda_write_u64(u8 *writer, u64 v) {
     if (v == 0) {
         *writer++ = '0';
         *writer++ = ',';
     } else {
-        writer = write_u64(v, writer);
+        writer = enc_write_u64(writer, v);
         *writer++ = ',';
     }
     return writer;
 }
 
-finline nofail u8 *ndarray_write_f16_elem(u8 *writer, u16 raw) {
+finline nofail u8 *enc_nda_write_f16(u8 *writer, u16 raw) {
     f32 v = f16_to_f32(raw);
     writer = xjb32(v, writer);
     *writer++ = ',';
     return writer;
 }
 
-finline nofail u8 *ndarray_write_f32_elem(u8 *writer, f32 v) {
+finline nofail u8 *enc_nda_write_f32(u8 *writer, f32 v) {
     writer = xjb32(v, writer);
     *writer++ = ',';
     return writer;
 }
 
-finline nofail u8 *ndarray_write_f64_elem(u8 *writer, f64 v) {
+finline nofail u8 *enc_nda_write_f64(u8 *writer, f64 v) {
     writer = xjb64(v, writer);
     *writer++ = ',';
     return writer;
@@ -199,7 +199,7 @@ finline nofail u8 *ndarray_write_f64_elem(u8 *writer, f64 v) {
 
 extern const usize NdaElemSizeTable[];
 
-finline usize get_elem_write_size(NDATypes ndatype) { return NdaElemSizeTable[ndatype]; }
+finline usize get_elem_write_size(nda_type_t ndatype) { return NdaElemSizeTable[ndatype]; }
 
 /*==============================================================================
  * Stack frame for iterative traversal
@@ -209,51 +209,51 @@ typedef struct {
     const char *data_ptr;
     ssize remaining;
     ssize stride;
-} NdarrayFrame;
+} nda_frame_t;
 
-finline NDATypes to_ndatype(char typekind, int itemsize) {
+finline nda_type_t to_ndatype(char typekind, int itemsize) {
     switch (typekind) {
         case 'f':
             switch (itemsize) {
                 case 8:
-                    return NDA_f64;
+                    return NDA_TYPE_F64;
                 case 4:
-                    return NDA_f32;
+                    return NDA_TYPE_F32;
                 case 2:
-                    return NDA_f16;
+                    return NDA_TYPE_F16;
                 default:
-                    return NDA_err;
+                    return NDA_TYPE_ERR;
             }
         case 'i':
             switch (itemsize) {
                 case 8:
-                    return NDA_i64;
+                    return NDA_TYPE_I64;
                 case 4:
-                    return NDA_i32;
+                    return NDA_TYPE_I32;
                 case 2:
-                    return NDA_i16;
+                    return NDA_TYPE_I16;
                 case 1:
-                    return NDA_i8;
+                    return NDA_TYPE_I8;
                 default:
-                    return NDA_err;
+                    return NDA_TYPE_ERR;
             }
         case 'u':
             switch (itemsize) {
                 case 8:
-                    return NDA_u64;
+                    return NDA_TYPE_U64;
                 case 4:
-                    return NDA_u32;
+                    return NDA_TYPE_U32;
                 case 2:
-                    return NDA_u16;
+                    return NDA_TYPE_U16;
                 case 1:
-                    return NDA_u8;
+                    return NDA_TYPE_U8;
                 default:
-                    return NDA_err;
+                    return NDA_TYPE_ERR;
             }
         case 'b':
-            return NDA_bool;
+            return NDA_TYPE_BOOL;
         default:
-            return NDA_err;
+            return NDA_TYPE_ERR;
     }
 }
 
@@ -287,4 +287,4 @@ finline PyObject *get_ndarray_array_struct(PyObject *obj) {
 }
 
 
-#endif // SSRJSON_NDARRAY_H
+#endif // SSRJSON_ENCODE_NDARRAY_COMMON_H

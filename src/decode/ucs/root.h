@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_DECODE_STR_ROOT_WRAP_H
-#define SSRJSON_DECODE_DECODE_STR_ROOT_WRAP_H
+#ifndef SSRJSON_DECODE_UCS_ROOT_H
+#define SSRJSON_DECODE_UCS_ROOT_H
 
 #include "ascii.h"
 #include "decode/num/float_utils.h"
@@ -36,13 +36,13 @@
 #define CTX_U 0
 #define CTX_R 1
 
-#define READ_ROOT_IMPL loads_root_pretty
+#define READ_ROOT_IMPL dec_ucs_root_pretty
 #define DECODE_READ_PRETTY 1
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
 //
-#define READ_ROOT_IMPL loads_root_minify
+#define READ_ROOT_IMPL dec_ucs_root_minify
 #define DECODE_READ_PRETTY 0
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
@@ -57,13 +57,13 @@
 #define CTX_U 1
 #define CTX_R 1
 
-#define READ_ROOT_IMPL loads_root_pretty
+#define READ_ROOT_IMPL dec_ucs_root_pretty
 #define DECODE_READ_PRETTY 1
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
 //
-#define READ_ROOT_IMPL loads_root_minify
+#define READ_ROOT_IMPL dec_ucs_root_minify
 #define DECODE_READ_PRETTY 0
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
@@ -78,13 +78,13 @@
 #define CTX_U 2
 #define CTX_R 2
 
-#define READ_ROOT_IMPL loads_root_pretty
+#define READ_ROOT_IMPL dec_ucs_root_pretty
 #define DECODE_READ_PRETTY 1
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
 //
-#define READ_ROOT_IMPL loads_root_minify
+#define READ_ROOT_IMPL dec_ucs_root_minify
 #define DECODE_READ_PRETTY 0
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
@@ -99,13 +99,13 @@
 #define CTX_U 4
 #define CTX_R 4
 
-#define READ_ROOT_IMPL loads_root_pretty
+#define READ_ROOT_IMPL dec_ucs_root_pretty
 #define DECODE_READ_PRETTY 1
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
 #undef READ_ROOT_IMPL
 //
-#define READ_ROOT_IMPL loads_root_minify
+#define READ_ROOT_IMPL dec_ucs_root_minify
 #define DECODE_READ_PRETTY 0
 #include "root.inl.h"
 #undef DECODE_READ_PRETTY
@@ -120,4 +120,4 @@
 #undef CTX_BITS
 
 
-#endif // SSRJSON_DECODE_DECODE_STR_ROOT_WRAP_H
+#endif // SSRJSON_DECODE_UCS_ROOT_H

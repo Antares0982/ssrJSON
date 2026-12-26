@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_AVX512VLDQBW_ENCODE_H
-#define SSRJSON_SIMD_AVX512VLDQBW_ENCODE_H
+#ifndef SSRJSON_SIMD_AVX512BW_ENCODE_H
+#define SSRJSON_SIMD_AVX512BW_ENCODE_H
 
 #include "utf8.h"
 
@@ -67,4 +67,4 @@
 #undef CTX_BITS
 
 
-#endif // SSRJSON_SIMD_AVX512VLDQBW_ENCODE_H
+#endif // SSRJSON_SIMD_AVX512BW_ENCODE_H

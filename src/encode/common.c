@@ -38,7 +38,7 @@ const u64 EncodePow10Table[20] = {
         U64(0x0DE0B6B3, 0xA7640000), U64(0x8AC72304, 0x89E80000),
 };
 
-EncodeUBufInfo _u_buf_reserve(EncodeUBufInfo u_buf_info, usize target_size) {
+enc_buf_t enc_buf_grow(enc_buf_t u_buf_info, usize target_size) {
 #if ENCODE_RESERVE_DEBUG
     void *new_ptr = PyObject_Realloc(u_buf_info.head, target_size);
     if (unlikely(!new_ptr)) {
@@ -72,7 +72,7 @@ EncodeUBufInfo _u_buf_reserve(EncodeUBufInfo u_buf_info, usize target_size) {
 #endif
 }
 
-bool resize_to_fit_pyunicode(EncodeUBufInfo *u_buf_info, ssize len, int ucs_type) {
+bool enc_buf_fit_ucs(enc_buf_t *u_buf_info, ssize len, int ucs_type) {
     ssize char_size = ucs_type ? ucs_type : 1;
     ssize struct_size = ucs_type ? sizeof(PyCompactUnicodeObject) : sizeof(PyASCIIObject);
     assert(len <= ((SSR_SSIZE_MAX - struct_size) / char_size - 1));
@@ -86,40 +86,40 @@ bool resize_to_fit_pyunicode(EncodeUBufInfo *u_buf_info, ssize len, int ucs_type
     return true;
 }
 
-EncodePyTypes slow_type_check(PyTypeObject *type) {
+enc_py_type_t enc_type_check_slow(PyTypeObject *type) {
     // Standard Python type checks first
     if (PyType_FastSubclass(type, Py_TPFLAGS_DICT_SUBCLASS)) {
-        return T_Dict;
+        return ENC_TYPE_DICT;
     } else if (PyType_FastSubclass(type, Py_TPFLAGS_LIST_SUBCLASS)) {
-        return T_List;
+        return ENC_TYPE_LIST;
     } else if (PyType_FastSubclass(type, Py_TPFLAGS_TUPLE_SUBCLASS)) {
-        return T_Tuple;
+        return ENC_TYPE_TUPLE;
     } else if (PyType_FastSubclass(type, Py_TPFLAGS_UNICODE_SUBCLASS)) {
-        return T_UnicodeNonCompact;
+        return ENC_TYPE_UNICODE_NONCOMPACT;
     } else if (PyType_FastSubclass(type, Py_TPFLAGS_LONG_SUBCLASS)) {
-        return T_Long;
+        return ENC_TYPE_LONG;
     } else if (PyType_IsSubtype(type, &PyFloat_Type)) {
-        return T_Float;
+        return ENC_TYPE_FLOAT;
     }
 
     if (NumpyTypes.ndarray) {
-        if (PyType_IsSubtype(type, NumpyTypes.ndarray)) return T_NumpyArray;
+        if (PyType_IsSubtype(type, NumpyTypes.ndarray)) return ENC_TYPE_NP_ARRAY;
         /* np.float64 is not checked here: it is a subclass of Python float,
          * already caught by PyType_IsSubtype(type, &PyFloat_Type) above. */
-        if (type == NumpyTypes.float32) return T_NumpyFloat32;
-        if (type == NumpyTypes.int64) return T_NumpyInt64;
-        if (type == NumpyTypes.int32) return T_NumpyInt32;
-        if (type == NumpyTypes.uint64) return T_NumpyUint64;
-        if (type == NumpyTypes.uint32) return T_NumpyUint32;
-        if (type == NumpyTypes.bool_) return T_NumpyBool;
-        if (type == NumpyTypes.float16) return T_NumpyFloat16;
-        if (type == NumpyTypes.int16) return T_NumpyInt16;
-        if (type == NumpyTypes.int8) return T_NumpyInt8;
-        if (type == NumpyTypes.uint16) return T_NumpyUint16;
-        if (type == NumpyTypes.uint8) return T_NumpyUint8;
+        if (type == NumpyTypes.float32) return ENC_TYPE_NP_F32;
+        if (type == NumpyTypes.int64) return ENC_TYPE_NP_I64;
+        if (type == NumpyTypes.int32) return ENC_TYPE_NP_I32;
+        if (type == NumpyTypes.uint64) return ENC_TYPE_NP_U64;
+        if (type == NumpyTypes.uint32) return ENC_TYPE_NP_U32;
+        if (type == NumpyTypes.bool_) return ENC_TYPE_NP_BOOL;
+        if (type == NumpyTypes.float16) return ENC_TYPE_NP_F16;
+        if (type == NumpyTypes.int16) return ENC_TYPE_NP_I16;
+        if (type == NumpyTypes.int8) return ENC_TYPE_NP_I8;
+        if (type == NumpyTypes.uint16) return ENC_TYPE_NP_U16;
+        if (type == NumpyTypes.uint8) return ENC_TYPE_NP_U8;
     }
 
-    return T_Unknown;
+    return ENC_TYPE_UNKNOWN;
 }
 
 extern const u8 ControlEscapeTableU8[256 * 8];
@@ -139,43 +139,43 @@ extern const u32 ControlEscapeTableU32[256 * 8];
         }                                                                                             \
     }
 
-u8 *nofail encode_scalar_u8_u8(u8 *restrict writer, const u8 *restrict src, usize len) {
+u8 *nofail enc_ucs_str_scalar_u8_u8(u8 *restrict writer, const u8 *restrict src, usize len) {
     assume(len < 32);
     scalar_encoder(u8, u8, U8);
     return writer;
 }
 
-u16 *nofail encode_scalar_u8_u16(u16 *restrict writer, const u8 *restrict src, usize len) {
+u16 *nofail enc_ucs_str_scalar_u8_u16(u16 *restrict writer, const u8 *restrict src, usize len) {
     assume(len < 32);
     scalar_encoder(u8, u16, U16);
     return writer;
 }
 
-u32 *nofail encode_scalar_u8_u32(u32 *restrict writer, const u8 *restrict src, usize len) {
+u32 *nofail enc_ucs_str_scalar_u8_u32(u32 *restrict writer, const u8 *restrict src, usize len) {
     assume(len < 32);
     scalar_encoder(u8, u32, U32);
     return writer;
 }
 
-u16 *nofail encode_scalar_u16_u16(u16 *restrict writer, const u16 *restrict src, usize len) {
+u16 *nofail enc_ucs_str_scalar_u16_u16(u16 *restrict writer, const u16 *restrict src, usize len) {
     assume(len < 16);
     scalar_encoder(u16, u16, U16);
     return writer;
 }
 
-u32 *nofail encode_scalar_u16_u32(u32 *restrict writer, const u16 *restrict src, usize len) {
+u32 *nofail enc_ucs_str_scalar_u16_u32(u32 *restrict writer, const u16 *restrict src, usize len) {
     assume(len < 16);
     scalar_encoder(u16, u32, U32);
     return writer;
 }
 
-u32 *nofail encode_scalar_u32_u32(u32 *restrict writer, const u32 *restrict src, usize len) {
+u32 *nofail enc_ucs_str_scalar_u32_u32(u32 *restrict writer, const u32 *restrict src, usize len) {
     assume(len < 8);
     scalar_encoder(u32, u32, U32);
     return writer;
 }
 
-u8 *nofail encode_bytes_ucs1_scalar(u8 *writer, const u8 *src, usize len) {
+u8 *nofail enc_utf8_ucs1_scalar(u8 *writer, const u8 *src, usize len) {
     assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 32);
     const u8 *const src_end = src + len;
     while (src < src_end) {
@@ -185,7 +185,7 @@ u8 *nofail encode_bytes_ucs1_scalar(u8 *writer, const u8 *src, usize len) {
     return writer;
 }
 
-u8 *encode_bytes_ucs2_scalar(u8 *writer, const u16 *src, usize len) {
+u8 *enc_utf8_ucs2_scalar(u8 *writer, const u16 *src, usize len) {
     assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 16);
     // encode ucs2 may fail.
     const u16 *const src_end = src + len;
@@ -197,7 +197,7 @@ u8 *encode_bytes_ucs2_scalar(u8 *writer, const u16 *src, usize len) {
     return writer;
 }
 
-u8 *encode_bytes_ucs4_scalar(u8 *writer, const u32 *src, usize len) {
+u8 *enc_utf8_ucs4_scalar(u8 *writer, const u32 *src, usize len) {
     assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 8);
     // encode ucs4 may fail.
     const u32 *const src_end = src + len;
@@ -209,14 +209,14 @@ u8 *encode_bytes_ucs4_scalar(u8 *writer, const u32 *src, usize len) {
     return writer;
 }
 
-u8 *nofail encode_bytes_ucs1_raw_utf8_scalar(u8 *writer, const u8 *src, usize len) {
+u8 *nofail enc_utf8_ucs1_raw_scalar(u8 *writer, const u8 *src, usize len) {
     assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 32);
     const u8 *const src_end = src + len;
     while (src < src_end) { writer = encode_one_ucs1_noescape(writer, *src++); }
     return writer;
 }
 
-u8 *encode_bytes_ucs2_raw_utf8_scalar(u8 *writer, const u16 *src, usize len) {
+u8 *enc_utf8_ucs2_raw_scalar(u8 *writer, const u16 *src, usize len) {
     assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 16);
     // encode ucs2 may fail.
     const u16 *const src_end = src + len;
@@ -227,7 +227,7 @@ u8 *encode_bytes_ucs2_raw_utf8_scalar(u8 *writer, const u16 *src, usize len) {
     return writer;
 }
 
-u8 *encode_bytes_ucs4_raw_utf8_scalar(u8 *writer, const u32 *src, usize len) {
+u8 *enc_utf8_ucs4_raw_scalar(u8 *writer, const u32 *src, usize len) {
     assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 8);
     // encode ucs4 may fail.
     const u32 *const src_end = src + len;
@@ -242,5 +242,5 @@ u8 *encode_bytes_ucs4_raw_utf8_scalar(u8 *writer, const u32 *src, usize len) {
  * Global Vars
  *============================================================================*/
 #if SSRJSON_GIL_ENABLED
-EncodeCtnWithIndex EncCtnStack[SSRJSON_ENCODE_MAX_RECURSION];
+enc_ctn_t EncCtnStack[SSRJSON_ENCODE_MAX_RECURSION];
 #endif

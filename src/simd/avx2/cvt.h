@@ -91,17 +91,17 @@ finline void cvt_to_dst_u32_u8_256(u8 *dst, vec_u32_256_a y) { *(vec_u8_64_u *)d
 finline void cvt_to_dst_u32_u16_256(u16 *dst, vec_u32_256_a y) { *(vec_u16_128_u *)dst = cvt_u32_to_u16_256(y); }
 
 /*==============================================================================
- * `avx2_trailing_cvt` Series.
+ * `avx2_tail_cvt` Series.
  * Copy `[src, src_end)` to `dst` with conversion. 
  * Assuming that 16 bytes before `src_end` are readable,
  * and `32 * sizeof(dst_t) / sizeof(src_t)`
  * bytes after `dst` are writable.
  *============================================================================*/
 
-finline void __avx2_trailing_cvt_same_size(const void *__src, const void *__src_end, void *__dst) {
-    const u8 *const src = cast(u8 *, __src);
-    const u8 *const end = cast(u8 *, __src_end);
-    u8 *const dst = cast(u8 *, __dst);
+finline void avx2_tail_cvt_same(void *dst_p, const void *src_p, const void *src_end_p) {
+    const u8 *const src = cast(const u8 *, src_p);
+    const u8 *const end = cast(const u8 *, src_end_p);
+    u8 *const dst = cast(u8 *, dst_p);
     const usize len = end - src;
     const usize shift = len < 16 ? 16 - len : 0;
     const usize offset = len < 16 ? 0 : len - 16;
@@ -112,21 +112,19 @@ finline void __avx2_trailing_cvt_same_size(const void *__src, const void *__src_
     *(vec_u8_128_u *)dst = head;
 }
 
-finline void avx2_trailing_cvt_u8_u8(const u8 *src, const u8 *src_end, u8 *dst) {
-    __avx2_trailing_cvt_same_size(src, src_end, dst);
+finline void avx2_tail_cvt_u8_u8(u8 *dst, const u8 *src, const u8 *src_end) { avx2_tail_cvt_same(dst, src, src_end); }
+
+finline void avx2_tail_cvt_u16_u16(u16 *dst, const u16 *src, const u16 *src_end) {
+    avx2_tail_cvt_same(dst, src, src_end);
 }
 
-finline void avx2_trailing_cvt_u16_u16(const u16 *src, const u16 *src_end, u16 *dst) {
-    __avx2_trailing_cvt_same_size(src, src_end, dst);
-}
-
-finline void avx2_trailing_cvt_u32_u32(const u32 *src, const u32 *src_end, u32 *dst) {
-    __avx2_trailing_cvt_same_size(src, src_end, dst);
+finline void avx2_tail_cvt_u32_u32(u32 *dst, const u32 *src, const u32 *src_end) {
+    avx2_tail_cvt_same(dst, src, src_end);
 }
 
 // trailing cvt (up)
 
-finline void avx2_trailing_cvt_u8_u16(const u8 *src, const u8 *src_end, u16 *dst) {
+finline void avx2_tail_cvt_u8_u16(u16 *dst, const u8 *src, const u8 *src_end) {
     const usize half = 32 / 2 / sizeof(u8);
     // 16 bytes before src_end
     const u8 *t1 = src_end - half;
@@ -136,17 +134,17 @@ finline void avx2_trailing_cvt_u8_u16(const u8 *src, const u8 *src_end, u16 *dst
     s1 = *(vec_u8_128_u *)(t1_before_src ? t1 : src);
     s2 = *(vec_u8_128_u *)t1;
     //
-    int __shl1 = (src - t1);
-    int __shl2 = (half - (t1 - src));
-    int shl1 = t1_before_src ? __shl1 : 0;
-    int shl2 = t1_before_src ? 0 : __shl2;
+    int shl1_raw = (src - t1);
+    int shl2_raw = (half - (t1 - src));
+    int shl1 = t1_before_src ? shl1_raw : 0;
+    int shl2 = t1_before_src ? 0 : shl2_raw;
     s1 = runtime_byte_rshift_128(s1, shl1);
     s2 = runtime_byte_rshift_128(s2, shl2);
     *(cast(vec_u16_256_u *, dst) + 0) = cvt_u8_to_u16_256(s1);
     *(cast(vec_u16_256_u *, dst) + 1) = cvt_u8_to_u16_256(s2);
 }
 
-finline void avx2_trailing_cvt_u8_u32(const u8 *src, const u8 *src_end, u32 *dst) {
+finline void avx2_tail_cvt_u8_u32(u32 *dst, const u8 *src, const u8 *src_end) {
     const usize half = 32 / 2 / sizeof(u8);
     // 16 bytes before src_end
     const u8 *t1 = src_end - half;
@@ -155,10 +153,10 @@ finline void avx2_trailing_cvt_u8_u32(const u8 *src, const u8 *src_end, u32 *dst
     vec_u8_128_a s1, s2;
     s1 = *(vec_u8_128_u *)(t1_before_src ? t1 : src);
     s2 = *(vec_u8_128_u *)t1;
-    int __shl1 = (src - t1);
-    int __shl2 = (half - (t1 - src));
-    int shl1 = t1_before_src ? __shl1 : 0;
-    int shl2 = t1_before_src ? 0 : __shl2;
+    int shl1_raw = (src - t1);
+    int shl2_raw = (half - (t1 - src));
+    int shl1 = t1_before_src ? shl1_raw : 0;
+    int shl2 = t1_before_src ? 0 : shl2_raw;
     vec_u8_128_a x1, x2, x3, x4;
     x1 = runtime_byte_rshift_128(s1, shl1);
     x3 = runtime_byte_rshift_128(s2, shl2);
@@ -170,7 +168,7 @@ finline void avx2_trailing_cvt_u8_u32(const u8 *src, const u8 *src_end, u32 *dst
     *(vec_u32_256_u *)(dst + 24) = cvt_u8_to_u32_256(x4);
 }
 
-finline void avx2_trailing_cvt_u16_u32(const u16 *src, const u16 *src_end, u32 *dst) {
+finline void avx2_tail_cvt_u16_u32(u32 *dst, const u16 *src, const u16 *src_end) {
     const usize half = 32 / 2 / sizeof(u16);
     // 16 bytes before src_end
     const u16 *t1 = src_end - half;
@@ -180,10 +178,10 @@ finline void avx2_trailing_cvt_u16_u32(const u16 *src, const u16 *src_end, u32 *
     s1 = *(vec_u8_128_u *)(t1_before_src ? t1 : src);
     s2 = *(vec_u8_128_u *)t1;
     //
-    int __shl1 = (src - t1) * 2;
-    int __shl2 = (half - (t1 - src)) * 2;
-    int shl1 = t1_before_src ? __shl1 : 0;
-    int shl2 = t1_before_src ? 0 : __shl2;
+    int shl1_raw = (src - t1) * 2;
+    int shl2_raw = (half - (t1 - src)) * 2;
+    int shl1 = t1_before_src ? shl1_raw : 0;
+    int shl2 = t1_before_src ? 0 : shl2_raw;
     s1 = runtime_byte_rshift_128(s1, shl1);
     s2 = runtime_byte_rshift_128(s2, shl2);
     *(cast(vec_u32_256_u *, dst) + 0) = cvt_u16_to_u32_256(s1);
@@ -191,7 +189,7 @@ finline void avx2_trailing_cvt_u16_u32(const u16 *src, const u16 *src_end, u32 *
 }
 
 // trailing cvt (down)
-finline void avx2_trailing_cvt_u16_u8(const u16 *src, const u16 *src_end, u8 *dst) {
+finline void avx2_tail_cvt_u16_u8(u8 *dst, const u16 *src, const u16 *src_end) {
     const usize half = 32 / 2 / sizeof(u16);
     // 16 bytes before src_end
     const u16 *t1 = src_end - half;
@@ -201,16 +199,16 @@ finline void avx2_trailing_cvt_u16_u8(const u16 *src, const u16 *src_end, u8 *ds
     s1 = *(vec_u8_128_u *)(t1_before_src ? t1 : src);
     s2 = *(vec_u8_128_u *)t1;
     //
-    int __shl1 = (src - t1) * 2;
-    int __shl2 = (half - (t1 - src)) * 2;
-    int shl1 = t1_before_src ? __shl1 : 0;
-    int shl2 = t1_before_src ? 0 : __shl2;
+    int shl1_raw = (src - t1) * 2;
+    int shl2_raw = (half - (t1 - src)) * 2;
+    int shl1 = t1_before_src ? shl1_raw : 0;
+    int shl2 = t1_before_src ? 0 : shl2_raw;
     s1 = runtime_byte_rshift_128(s1, shl1);
     s2 = runtime_byte_rshift_128(s2, shl2);
     *cast(vec_u8_128_u *, dst) = _mm_packus_epi16(s1, s2);
 }
 
-finline void avx2_trailing_cvt_u32_u8(const u32 *src, const u32 *src_end, u8 *dst) {
+finline void avx2_tail_cvt_u32_u8(u8 *dst, const u32 *src, const u32 *src_end) {
     const usize half = 32 / 2 / sizeof(u32);
     // 16 bytes before src_end
     const u32 *t1 = src_end - half;
@@ -219,10 +217,10 @@ finline void avx2_trailing_cvt_u32_u8(const u32 *src, const u32 *src_end, u8 *ds
     vec_u8_128_a s1, s2;
     s1 = *(vec_u8_128_u *)(t1_before_src ? t1 : src);
     s2 = *(vec_u8_128_u *)t1;
-    int __shl1 = (src - t1);
-    int __shl2 = (half - (t1 - src));
-    int shl1 = t1_before_src ? __shl1 : 0;
-    int shl2 = t1_before_src ? 0 : __shl2;
+    int shl1_raw = (src - t1);
+    int shl2_raw = (half - (t1 - src));
+    int shl1 = t1_before_src ? shl1_raw : 0;
+    int shl2 = t1_before_src ? 0 : shl2_raw;
     assert(shl1 >= 0 && shl1 < 4);
     assert(shl2 >= 0 && shl2 <= 4);
     s1 = _mm_shuffle_epi8(s1, *cast(vec_u8_128_a *, &Avx2CvtRShiftMaskU32ToU8[shl1][0]));

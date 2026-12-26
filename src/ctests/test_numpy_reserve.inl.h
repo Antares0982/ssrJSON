@@ -36,7 +36,7 @@
 #include "ctx/enter.h"
 
 static usize i_fn(test_get_ndarray_reserve_cnt_reference)(int nd, ssize *shape, usize cur_nested_depth,
-                                                          NDATypes ndatype, bool is_in_obj) {
+                                                          nda_type_t ndatype, bool is_in_obj) {
     if (nd == 1) {
 #if CTX_I > 0
         usize length = shape[0];
@@ -133,24 +133,24 @@ int i_fn(test_ndarray_reserve_cnt)(void) {
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
     ssize huge[] = {SSR_SSIZE_MAX, SSR_SSIZE_MAX};
-    CHECK(!i_fn(get_ndarray_reserve_cnt_internal)(2, huge, 1, NDA_u64, false, &result));
+    CHECK(!i_fn(enc_nda_rsv_cnt_impl)(2, huge, 1, NDA_TYPE_U64, false, &result));
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
     huge[1] = 1;
-    CHECK(!i_fn(get_ndarray_reserve_cnt_internal)(2, huge, 1, NDA_u64, false, &result));
+    CHECK(!i_fn(enc_nda_rsv_cnt_impl)(2, huge, 1, NDA_TYPE_U64, false, &result));
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
-    CHECK(!i_fn(get_1darray_reserve_cnt)(1, SSR_SSIZE_MAX, NDA_u64, &result));
+    CHECK(!i_fn(enc_nda_rsv_1d)(1, SSR_SSIZE_MAX, NDA_TYPE_U64, &result));
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
     ssize deep_shape[MAX_NDARRAY_DIMENSION];
     for (int i = 0; i < MAX_NDARRAY_DIMENSION; i++) deep_shape[i] = 1;
-    CHECK(i_fn(get_ndarray_reserve_cnt_internal)(
-            MAX_NDARRAY_DIMENSION, deep_shape, SSRJSON_ENCODE_MAX_RECURSION + 1, NDA_u64, false, &result));
+    CHECK(i_fn(enc_nda_rsv_cnt_impl)(
+            MAX_NDARRAY_DIMENSION, deep_shape, SSRJSON_ENCODE_MAX_RECURSION + 1, NDA_TYPE_U64, false, &result));
     CHECK(result == i_fn(test_get_ndarray_reserve_cnt_reference)(
-                            MAX_NDARRAY_DIMENSION, deep_shape, SSRJSON_ENCODE_MAX_RECURSION + 1, NDA_u64, false));
-    NDATypes all_types[] = {
-            NDA_f64, NDA_f32, NDA_f16, NDA_i64, NDA_i32, NDA_i16, NDA_i8, NDA_u64, NDA_u32, NDA_u16, NDA_u8, NDA_bool};
+                            MAX_NDARRAY_DIMENSION, deep_shape, SSRJSON_ENCODE_MAX_RECURSION + 1, NDA_TYPE_U64, false));
+    nda_type_t all_types[] = {NDA_TYPE_F64, NDA_TYPE_F32, NDA_TYPE_F16, NDA_TYPE_I64, NDA_TYPE_I32, NDA_TYPE_I16,
+                              NDA_TYPE_I8,  NDA_TYPE_U64, NDA_TYPE_U32, NDA_TYPE_U16, NDA_TYPE_U8,  NDA_TYPE_BOOL};
     int num_types = sizeof(all_types) / sizeof(all_types[0]);
 
     for (int round = 0; round < TEST_NDARRAY_RESERVE_ROUNDS; round++) {
@@ -160,12 +160,12 @@ int i_fn(test_ndarray_reserve_cnt)(void) {
             shape[i] = rand() % (TEST_NDARRAY_RESERVE_MAX_DIM_SIZE + 1); // 0 to MAX_DIM_SIZE
         }
         usize depth = rand() % 4;
-        NDATypes ndatype = all_types[rand() % num_types];
+        nda_type_t ndatype = all_types[rand() % num_types];
         bool is_in_obj = rand() & 1;
 
         usize expected = i_fn(test_get_ndarray_reserve_cnt_reference)(nd, shape, depth, ndatype, is_in_obj);
         usize actual;
-        CHECK(i_fn(get_ndarray_reserve_cnt_internal)(nd, shape, depth, ndatype, is_in_obj, &actual));
+        CHECK(i_fn(enc_nda_rsv_cnt_impl)(nd, shape, depth, ndatype, is_in_obj, &actual));
 
         if (expected != actual) {
             printf("\n  FAIL: indent=%d nd=%d depth=%zu ndatype=%d is_in_obj=%d shape=[", CTX_I, nd, depth,

@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef DECODE_FLOAT_UTILS_H
-#define DECODE_FLOAT_UTILS_H
+#ifndef SSRJSON_DECODE_NUM_FLOAT_UTILS_H
+#define SSRJSON_DECODE_NUM_FLOAT_UTILS_H
 #include "decode/shared.h"
 
 /** Maximum exponent of exact pow10 */
@@ -51,14 +51,14 @@ static const u64 U64Pow10Table[U64_POW10_MAX_EXP + 1] = {
 typedef struct bigint {
     u32 used;                    /* used chunks count, should not be 0 */
     u64 bits[BIGINT_MAX_CHUNKS]; /* chunks */
-} bigint;
+} bigint_t;
 
 /** "Do It Yourself Floating Point" struct. */
 typedef struct diy_fp {
     u64 sig; /* significand */
     i32 exp; /* exponent, base 2 */
     i32 pad; /* padding, useless */
-} diy_fp;
+} diy_fp_t;
 
 /*==============================================================================
  * BigInt For Floating Point Number Reader
@@ -72,7 +72,7 @@ typedef struct diy_fp {
  @param big A big number (can be 0).
  @param val An unsigned integer (can be 0).
  */
-finline void bigint_add_u64(bigint *big, u64 val) {
+finline void bigint_add_u64(bigint_t *big, u64 val) {
     u32 idx, max;
     u64 num = big->bits[0];
     u64 add = num + val;
@@ -93,7 +93,7 @@ finline void bigint_add_u64(bigint *big, u64 val) {
  @param big A big number (can be 0).
  @param val An unsigned integer (cannot be 0).
  */
-finline void bigint_mul_u64(bigint *big, u64 val) {
+finline void bigint_mul_u64(bigint_t *big, u64 val) {
     u32 idx = 0, max = big->used;
     u64 hi, lo, carry = 0;
     for (; idx < max; idx++) {
@@ -112,7 +112,7 @@ finline void bigint_mul_u64(bigint *big, u64 val) {
  @param big A big number (can be 0).
  @param exp An exponent integer (can be 0).
  */
-finline void bigint_mul_pow2(bigint *big, u32 exp) {
+finline void bigint_mul_pow2(bigint_t *big, u32 exp) {
     u32 shft = exp % 64;
     u32 move = exp / 64;
     u32 idx = big->used;
@@ -138,7 +138,7 @@ finline void bigint_mul_pow2(bigint *big, u32 exp) {
  @param big A big number (can be 0).
  @param exp An exponent integer (cannot be 0).
  */
-finline void bigint_mul_pow10(bigint *big, i32 exp) {
+finline void bigint_mul_pow10(bigint_t *big, i32 exp) {
     for (; exp >= U64_POW10_MAX_EXP; exp -= U64_POW10_MAX_EXP) {
         bigint_mul_u64(big, U64Pow10Table[U64_POW10_MAX_EXP]);
     }
@@ -149,7 +149,7 @@ finline void bigint_mul_pow10(bigint *big, i32 exp) {
  Compare two bigint.
  @return -1 if 'a < b', +1 if 'a > b', 0 if 'a == b'.
  */
-finline i32 bigint_cmp(bigint *a, bigint *b) {
+finline i32 bigint_cmp(bigint_t *a, bigint_t *b) {
     u32 idx = a->used;
     if (a->used < b->used) return -1;
     if (a->used > b->used) return +1;
@@ -167,7 +167,7 @@ finline i32 bigint_cmp(bigint *a, bigint *b) {
  @param big A big number (can be 0).
  @param val An unsigned integer (can be 0).
  */
-finline void bigint_set_u64(bigint *big, u64 val) {
+finline void bigint_set_u64(bigint_t *big, u64 val) {
     big->used = 1;
     big->bits[0] = val;
 }
@@ -177,8 +177,8 @@ finline void bigint_set_u64(bigint *big, u64 val) {
  *============================================================================*/
 /** Get cached rounded diy_fp with pow(10, e) The input value must in range
     [POW10_SIG_TABLE_MIN_EXP, POW10_SIG_TABLE_MAX_EXP]. */
-finline diy_fp diy_fp_get_cached_pow10(i32 exp10) {
-    diy_fp fp;
+finline diy_fp_t diy_fp_get_cached_pow10(i32 exp10) {
+    diy_fp_t fp;
     u64 sig_ext;
     pow10_table_get_sig(exp10, &fp.sig, &sig_ext);
     pow10_table_get_exp(exp10, &fp.exp);
@@ -187,7 +187,7 @@ finline diy_fp diy_fp_get_cached_pow10(i32 exp10) {
 }
 
 /** Returns fp * fp2. */
-finline diy_fp diy_fp_mul(diy_fp fp, diy_fp fp2) {
+finline diy_fp_t diy_fp_mul(diy_fp_t fp, diy_fp_t fp2) {
     u64 hi, lo;
     u128_mul(fp.sig, fp2.sig, &hi, &lo);
     fp.sig = hi + (lo >> 63);
@@ -196,7 +196,7 @@ finline diy_fp diy_fp_mul(diy_fp fp, diy_fp fp2) {
 }
 
 /** Convert diy_fp to IEEE-754 raw value. */
-finline u64 diy_fp_to_ieee_raw(diy_fp fp) {
+finline u64 diy_fp_to_ieee_raw(diy_fp_t fp) {
     u64 sig = fp.sig;
     i32 exp = fp.exp;
     u32 lz_bits;
@@ -225,4 +225,4 @@ finline u64 diy_fp_to_ieee_raw(diy_fp fp) {
     }
 }
 
-#endif // DECODE_FLOAT_UTILS_H
+#endif // SSRJSON_DECODE_NUM_FLOAT_UTILS_H

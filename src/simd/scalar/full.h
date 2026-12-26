@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SCALAR_FULL_H
-#define SSRJSON_SCALAR_FULL_H
+#ifndef SSRJSON_SIMD_SCALAR_FULL_H
+#define SSRJSON_SIMD_SCALAR_FULL_H
 
 #define CTX_BITS 0
 #if defined(COMPILE_CONTEXT_DECODE)

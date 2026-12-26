@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_ENCODE_NON_ASCII_H
-#define SSRJSON_ENCODE_NON_ASCII_H
+#ifndef SSRJSON_ENCODE_UTF8_NON_ASCII_H
+#define SSRJSON_ENCODE_UTF8_NON_ASCII_H
 
 #include "py_compat.h"
 #include "ssrjson.h"
@@ -38,33 +38,33 @@ finline bool write_cache_impl(const void *src_voidp, int src_pykind, usize len, 
     switch (src_pykind) {
         case 1: {
             static_assert(max_utf8_bytes_per_ucs1 <= 4, "UTF-8 expansion bound");
-            static_assert(simd_cur(__excess_bytes_write_ucs1_raw_utf8_trailing) <= SIZE_MAX / 4, "UTF-8 padding bound");
-            usize size = len * max_utf8_bytes_per_ucs1 + simd_cur(__excess_bytes_write_ucs1_raw_utf8_trailing);
+            static_assert(simd_cur(UTF8_EXCESS_UCS1_RAW_TAIL) <= SIZE_MAX / 4, "UTF-8 padding bound");
+            usize size = len * max_utf8_bytes_per_ucs1 + simd_cur(UTF8_EXCESS_UCS1_RAW_TAIL);
             new_buffer = pymem_malloc_wrapped(size);
             ret_if(!new_buffer);
             writer = cast(u8 *, new_buffer);
-            writer = bytes_write_ucs1_raw_utf8_wrapped(writer, src_voidp, len, is_key, is_compact);
+            writer = enc_utf8_write_ucs1_raw_any(writer, src_voidp, len, is_key, is_compact);
             break;
         }
         case 2: {
             static_assert(max_utf8_bytes_per_ucs2 <= 4, "UTF-8 expansion bound");
-            static_assert(simd_cur(__excess_bytes_write_ucs2_raw_utf8_trailing) <= SIZE_MAX / 4, "UTF-8 padding bound");
-            usize size = len * max_utf8_bytes_per_ucs2 + simd_cur(__excess_bytes_write_ucs2_raw_utf8_trailing);
+            static_assert(simd_cur(UTF8_EXCESS_UCS2_RAW_TAIL) <= SIZE_MAX / 4, "UTF-8 padding bound");
+            usize size = len * max_utf8_bytes_per_ucs2 + simd_cur(UTF8_EXCESS_UCS2_RAW_TAIL);
             new_buffer = pymem_malloc_wrapped(size);
             ret_if(!new_buffer);
             writer = cast(u8 *, new_buffer);
-            writer = bytes_write_ucs2_raw_utf8_wrapped(writer, src_voidp, len, is_key, is_compact);
+            writer = enc_utf8_write_ucs2_raw_any(writer, src_voidp, len, is_key, is_compact);
             if (unlikely(!writer)) goto fail;
             break;
         }
         case 4: {
             static_assert(max_utf8_bytes_per_ucs4 <= 4, "UTF-8 expansion bound");
-            static_assert(simd_cur(__excess_bytes_write_ucs4_raw_utf8_trailing) <= SIZE_MAX / 4, "UTF-8 padding bound");
-            usize size = len * max_utf8_bytes_per_ucs4 + simd_cur(__excess_bytes_write_ucs4_raw_utf8_trailing);
+            static_assert(simd_cur(UTF8_EXCESS_UCS4_RAW_TAIL) <= SIZE_MAX / 4, "UTF-8 padding bound");
+            usize size = len * max_utf8_bytes_per_ucs4 + simd_cur(UTF8_EXCESS_UCS4_RAW_TAIL);
             new_buffer = pymem_malloc_wrapped(size);
             ret_if(!new_buffer);
             writer = cast(u8 *, new_buffer);
-            writer = bytes_write_ucs4_raw_utf8_wrapped(writer, src_voidp, len, is_key, is_compact);
+            writer = enc_utf8_write_ucs4_raw_any(writer, src_voidp, len, is_key, is_compact);
             if (unlikely(!writer)) goto fail;
             break;
         }
@@ -88,8 +88,8 @@ fail:;
     return false;
 }
 
-finline u8 *b_buf_apd_nonascii_str_write_cache(u8 *writer, const void *src_voidp, usize len, int src_pykind,
-                                               PyObject *str, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_nonascii_str_cache(u8 *writer, const void *src_voidp, usize len, int src_pykind,
+                                              PyObject *str, ct_arg bool is_compact) {
     const u8 *utf8_cache;
     usize utf8_length;
     get_utf8_cache(str, &utf8_cache, &utf8_length);
@@ -110,7 +110,7 @@ finline u8 *b_buf_apd_nonascii_str_write_cache(u8 *writer, const void *src_voidp
     if (USING_AVX512 || utf8_length >= ENCODE_READ_PADDING) {
         // is_compact is not needed here.
         *writer++ = '"';
-        writer = bytes_write_ascii_noinline(writer, utf8_cache, utf8_length);
+        writer = enc_utf8_write_ascii_noinline(writer, utf8_cache, utf8_length);
         *writer++ = '"';
         *writer++ = ',';
         return writer;
@@ -119,16 +119,16 @@ finline u8 *b_buf_apd_nonascii_str_write_cache(u8 *writer, const void *src_voidp
         *writer++ = '"';
         switch (src_pykind) {
             case 1: {
-                writer = bytes_write_ucs1_str(writer, src_voidp, len, is_compact);
+                writer = enc_utf8_write_ucs1_str(writer, src_voidp, len, is_compact);
                 break;
             }
             case 2: {
-                writer = bytes_write_ucs2_str(writer, src_voidp, len, is_compact);
+                writer = enc_utf8_write_ucs2_str(writer, src_voidp, len, is_compact);
                 if (unlikely(!writer)) return NULL;
                 break;
             }
             case 4: {
-                writer = bytes_write_ucs4_str(writer, src_voidp, len, is_compact);
+                writer = enc_utf8_write_ucs4_str(writer, src_voidp, len, is_compact);
                 if (unlikely(!writer)) return NULL;
                 break;
             }
@@ -142,8 +142,8 @@ finline u8 *b_buf_apd_nonascii_str_write_cache(u8 *writer, const void *src_voidp
     }
 }
 
-finline u8 *b_buf_apd_nonascii_str_no_write_cache(u8 *writer, const void *src_voidp, usize len, int src_pykind,
-                                                  PyObject *str, ct_arg bool is_compact) {
+finline u8 *enc_utf8_write_nonascii_str_nocache(u8 *writer, const void *src_voidp, usize len, int src_pykind,
+                                                PyObject *str, ct_arg bool is_compact) {
     const u8 *utf8_cache;
     usize utf8_length;
     get_utf8_cache(str, &utf8_cache, &utf8_length);
@@ -151,7 +151,7 @@ finline u8 *b_buf_apd_nonascii_str_no_write_cache(u8 *writer, const void *src_vo
     if (utf8_cache && (USING_AVX512 || utf8_length >= ENCODE_READ_PADDING)) {
         // is_compact is not needed here.
         *writer++ = '"';
-        writer = bytes_write_ascii_noinline(writer, utf8_cache, utf8_length);
+        writer = enc_utf8_write_ascii_noinline(writer, utf8_cache, utf8_length);
         *writer++ = '"';
         *writer++ = ',';
         return writer;
@@ -159,16 +159,16 @@ finline u8 *b_buf_apd_nonascii_str_no_write_cache(u8 *writer, const void *src_vo
         *writer++ = '"';
         switch (src_pykind) {
             case 1: {
-                writer = bytes_write_ucs1_str(writer, src_voidp, len, is_compact);
+                writer = enc_utf8_write_ucs1_str(writer, src_voidp, len, is_compact);
                 break;
             }
             case 2: {
-                writer = bytes_write_ucs2_str(writer, src_voidp, len, is_compact);
+                writer = enc_utf8_write_ucs2_str(writer, src_voidp, len, is_compact);
                 if (unlikely(!writer)) return NULL;
                 break;
             }
             case 4: {
-                writer = bytes_write_ucs4_str(writer, src_voidp, len, is_compact);
+                writer = enc_utf8_write_ucs4_str(writer, src_voidp, len, is_compact);
                 if (unlikely(!writer)) return NULL;
                 break;
             }
@@ -182,4 +182,4 @@ finline u8 *b_buf_apd_nonascii_str_no_write_cache(u8 *writer, const void *src_vo
     }
 }
 
-#endif // SSRJSON_ENCODE_NON_ASCII_H
+#endif // SSRJSON_ENCODE_UTF8_NON_ASCII_H

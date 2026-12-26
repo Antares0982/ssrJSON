@@ -77,7 +77,7 @@ fail:;
     return NULL;
 }
 
-const char *_update_simd_features(void) {
+const char *simd_init(void) {
 #if SSRJSON_BUILD_NATIVE || SSRJSON_SCALAR
     // if using native build, don't check for features, assume all features are available
     return NULL;
@@ -87,18 +87,18 @@ const char *_update_simd_features(void) {
     PLATFORM_SIMD_LEVEL simd_feature = get_simd_feature();
 #        if HAS_AVX512
     // compile support 512 bits
-    if (simd_feature < X86SIMDFeatureLevelAVX512) {
+    if (simd_feature < SIMD_AVX512) {
         return "AVX512 is not supported by the current CPU, but the library was compiled with AVX512 support.";
     }
     return NULL;
 #        elif HAS_AVX2
     // compile support 256 bits
-    if (simd_feature < X86SIMDFeatureLevelAVX2) {
+    if (simd_feature < SIMD_AVX2) {
         return "AVX2 is not supported by the current CPU, but the library was compiled with AVX2 support.";
     }
     return NULL;
 #        elif HAS_SSE4_2
-    if (simd_feature < X86SIMDFeatureLevelSSE4_2) {
+    if (simd_feature < SIMD_SSE4_2) {
         return "SSE4.2 is not supported by the current CPU, but the library was compiled with SSE4.2 support.";
     }
     return NULL;

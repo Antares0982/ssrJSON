@@ -52,8 +52,7 @@
 /* Macro IN */
 #include "ctx/enter.h"
 
-finline dst_t *irw_fn(u_buf_apd_key_rsv_idt)(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info,
-                                             usize cur_nested_depth) {
+finline dst_t *irw_fn(enc_ucs_rsv_key)(dst_t *writer, usize len, enc_buf_t *u_buf_info, usize cur_nested_depth) {
     // write_unicode_indent and '"' writes `get_indent_char_count() + 1` unicodes
     // max_json_bytes_per_unicode * len is the written count when every character needs to be escaped
     // excess `ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode` unicodes written
@@ -65,17 +64,17 @@ finline dst_t *irw_fn(u_buf_apd_key_rsv_idt)(dst_t *writer, usize len, EncodeUBu
     usize excess_count_after = (CTX_I > 0) ? 4 : 2;
     excess_count_after = max_of(excess_count_after, excess_count_in_encoding);
 
-    writer = w_fn(u_buf_reserve_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
-    if (likely(writer)) writer = iw_fn(write_unicode_indent)(writer, cur_nested_depth);
+    writer = w_fn(enc_ucs_rsv_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
+    if (likely(writer)) writer = iw_fn(enc_ucs_write_indent)(writer, cur_nested_depth);
     return writer;
 }
 
-finline dst_t *irw_fn(u_buf_apd_key)(const src_t *str_data, usize len, dst_t *writer, EncodeUBufInfo *u_buf_info,
-                                     usize cur_nested_depth, ct_arg bool is_compact) {
+finline dst_t *irw_fn(enc_ucs_put_key)(dst_t *writer, const src_t *str_data, usize len, enc_buf_t *u_buf_info,
+                                       usize cur_nested_depth, ct_arg bool is_compact) {
     static_assert(CTX_R <= CTX_W, "CTX_R <= CTX_W");
-    writer = irw_fn(u_buf_apd_key_rsv_idt)(writer, len, u_buf_info, cur_nested_depth);
+    writer = irw_fn(enc_ucs_rsv_key)(writer, len, u_buf_info, cur_nested_depth);
     if (likely(writer)) {
-        writer = rw_fn(u_buf_apd_key_impl)(writer, str_data, len, is_compact);
+        writer = rw_fn(enc_ucs_write_key)(writer, str_data, len, is_compact);
 #if CTX_I > 0
         *writer++ = ' ';
 #    if CTX_W < 4
@@ -87,8 +86,8 @@ finline dst_t *irw_fn(u_buf_apd_key)(const src_t *str_data, usize len, dst_t *wr
     return writer;
 }
 
-finline dst_t *irw_fn(u_buf_apd_str_rsv_idt)(dst_t *writer, usize len, EncodeUBufInfo *u_buf_info,
-                                             usize cur_nested_depth, ct_arg bool is_in_obj) {
+finline dst_t *irw_fn(enc_ucs_rsv_str_indent)(dst_t *writer, usize len, enc_buf_t *u_buf_info, usize cur_nested_depth,
+                                              ct_arg bool is_in_obj) {
     const usize excess_count_in_encoding = max_of((ENCODE_READ_PADDING / sizeof(src_t)), 8) -
                                            max_json_bytes_per_unicode;
     usize excess_count_after = 2;
@@ -100,7 +99,7 @@ finline dst_t *irw_fn(u_buf_apd_str_rsv_idt)(dst_t *writer, usize len, EncodeUBu
         // in encode_unicode_impl (see comments in AVX2 impl of encode_unicode_impl)
         // '"' and ',': 2 unicodes
         const usize excess_count_before = 1;
-        return w_fn(u_buf_reserve_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
+        return w_fn(enc_ucs_rsv_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
     } else {
         // write_unicode_indent and '"' writes `get_indent_char_count() + 1` unicodes
         // max_json_bytes_per_unicode * len is the written count when every character needs to be escaped
@@ -108,19 +107,19 @@ finline dst_t *irw_fn(u_buf_apd_str_rsv_idt)(dst_t *writer, usize len, EncodeUBu
         // in encode_unicode_impl (see comments in AVX2 impl of encode_unicode_impl)
         // '"' and ',': 2 unicodes
         const usize excess_count_before = get_indent_char_count(cur_nested_depth, CTX_I) + 1;
-        writer = w_fn(u_buf_reserve_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
-        if (likely(writer)) writer = iw_fn(write_unicode_indent)(writer, cur_nested_depth);
+        writer = w_fn(enc_ucs_rsv_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
+        if (likely(writer)) writer = iw_fn(enc_ucs_write_indent)(writer, cur_nested_depth);
         return writer;
     }
 }
 
-finline dst_t *irw_fn(u_buf_apd_str)(dst_t *writer, const src_t *str_data, usize len, EncodeUBufInfo *u_buf_info,
-                                     usize cur_nested_depth, ct_arg bool is_in_obj, ct_arg bool is_compact) {
+finline dst_t *irw_fn(enc_ucs_put_str)(dst_t *writer, const src_t *str_data, usize len, enc_buf_t *u_buf_info,
+                                       usize cur_nested_depth, ct_arg bool is_in_obj, ct_arg bool is_compact) {
     static_assert(CTX_R <= CTX_W, "CTX_R <= CTX_W");
     //
-    writer = irw_fn(u_buf_apd_str_rsv_idt)(writer, len, u_buf_info, cur_nested_depth, is_in_obj);
+    writer = irw_fn(enc_ucs_rsv_str_indent)(writer, len, u_buf_info, cur_nested_depth, is_in_obj);
     if (likely(writer)) {
-        writer = rw_fn(u_buf_apd_str_impl)(writer, str_data, len, is_compact);
+        writer = rw_fn(enc_ucs_write_str)(writer, str_data, len, is_compact);
         assert(check_unicode_writer_valid(writer, u_buf_info));
     }
     return writer;

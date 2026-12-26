@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_ENCODE_INDENT_WRITER_H
-#define SSRJSON_ENCODE_INDENT_WRITER_H
+#ifndef SSRJSON_ENCODE_INDENT_H
+#define SSRJSON_ENCODE_INDENT_H
 
 
 #define CTX_I 0
@@ -79,4 +79,4 @@
 #undef CTX_I
 
 
-#endif // SSRJSON_ENCODE_INDENT_WRITER_H
+#endif // SSRJSON_ENCODE_INDENT_H

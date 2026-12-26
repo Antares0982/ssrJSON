@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SIMD_CVT_H
-#define SIMD_CVT_H
+#ifndef SSRJSON_SIMD_CVT_H
+#define SSRJSON_SIMD_CVT_H
 
 #include "detect.h"
 #include "mask_table.h"
@@ -54,4 +54,4 @@ ssr_export void simd_sym(ssrjson_cvt_u32_u8)(u8 *restrict write_start, const u32
 
 ssr_export void simd_sym(ssrjson_cvt_u16_u8)(u8 *restrict write_start, const u16 *restrict read_start, usize _len);
 
-#endif // SIMD_CVT_H
+#endif // SSRJSON_SIMD_CVT_H

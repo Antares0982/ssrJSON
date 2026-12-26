@@ -63,7 +63,7 @@ usize TraceHashAdds = 0;
 finline PyObject *make_string(const u8 *unicode_str, ssize len, int kind, ct_arg bool is_key kc_param) {
     SSRJSON_TRACE_STR_LEN(len);
     PyObject *obj;
-    decode_keyhash_t hash;
+    dec_keyhash_t hash;
     usize real_len;
     ssize offset;
     int pyunicode_kind;
@@ -144,17 +144,15 @@ success:
 #endif
 
 
-bool _decode_obj_stack_resize(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                              decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                              decode_obj_stack_ptr_t *decode_obj_stack_end_addr);
+bool dec_obj_stack_grow(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr);
 
-finline bool _decoder_push_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                               decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                               decode_obj_stack_ptr_t *decode_obj_stack_end_addr, pyobj_ptr_t obj) {
+finline bool dec_push_obj(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                          dec_obj_ptr_t *decode_obj_stack_end_addr, pyobj_ptr_t obj) {
     static_assert(
             ((ssize)SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE << 1) > 0, "(SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE << 1) > 0");
     if (unlikely((*decode_obj_writer_addr) >= (*decode_obj_stack_end_addr))) {
-        bool c = _decode_obj_stack_resize(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr);
+        bool c = dec_obj_stack_grow(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr);
         ret_if(!c);
     }
     *(*decode_obj_writer_addr)++ = obj;
@@ -206,52 +204,52 @@ fail:
     return NULL;
 }
 
-finline bool decode_arr(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize arr_len) {
-    decode_obj_stack_ptr_t list_val_start = (*decode_obj_writer_addr) - arr_len;
+finline bool decode_arr(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr, usize arr_len) {
+    dec_obj_ptr_t list_val_start = (*decode_obj_writer_addr) - arr_len;
     assert(list_val_start >= (*decode_obj_stack_addr));
     PyObject *list = decode_build_list(list_val_start, arr_len);
     (*decode_obj_writer_addr) = list_val_start;
     ret_if(!list);
-    return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, list);
+    return dec_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, list);
 }
 
-finline bool decode_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr, usize dict_len) {
-    decode_obj_stack_ptr_t dict_val_start = (*decode_obj_writer_addr) - dict_len * 2;
+finline bool decode_obj(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr, usize dict_len) {
+    dec_obj_ptr_t dict_val_start = (*decode_obj_writer_addr) - dict_len * 2;
     PyObject *dict = decode_build_dict(dict_val_start, dict_len);
     (*decode_obj_writer_addr) = dict_val_start;
     ret_if(!dict);
-    return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, dict);
+    return dec_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, dict);
 }
 
-finline bool decode_null(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                         decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
+finline bool decode_null(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                         dec_obj_ptr_t *decode_obj_stack_end_addr) {
     SSRJSON_TRACE_OP(SSRJSON_OP_CONSTANTS);
     Py_Immortal_IncRef(Py_None);
-    return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, Py_None);
+    return dec_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, Py_None);
 }
 
-finline bool decode_false(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                          decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
+finline bool decode_false(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                          dec_obj_ptr_t *decode_obj_stack_end_addr) {
     SSRJSON_TRACE_OP(SSRJSON_OP_CONSTANTS);
     Py_Immortal_IncRef(Py_False);
-    return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, Py_False);
+    return dec_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, Py_False);
 }
 
-finline bool decode_true(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                         decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
+finline bool decode_true(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                         dec_obj_ptr_t *decode_obj_stack_end_addr) {
     SSRJSON_TRACE_OP(SSRJSON_OP_CONSTANTS);
     Py_Immortal_IncRef(Py_True);
-    return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, Py_True);
+    return dec_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, Py_True);
 }
 
-finline bool decode_nan(decode_obj_stack_ptr_t *decode_obj_writer_addr, decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                        decode_obj_stack_ptr_t *decode_obj_stack_end_addr, bool is_signed) {
+finline bool decode_nan(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr, bool is_signed) {
     SSRJSON_TRACE_OP(SSRJSON_OP_NAN_INF);
     PyObject *o = PyFloat_FromDouble(is_signed ? -fabs(Py_NAN) : fabs(Py_NAN));
     ret_if(!o);
-    return _decoder_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, o);
+    return dec_push_obj(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr, o);
 }
 
 finline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, PyObject *kwnames, PyObject **s_out,
@@ -317,7 +315,7 @@ finline bool decode_argparse_with_kw(PyObject *const *args, usize npargs, PyObje
         }
         // unknown argument
         if (!nonstrict_argparse) {
-            handle_unexpected_kw(func_name, kwname);
+            py_err_unexpected_kw(func_name, kwname);
             return false;
         }
         if (!invalid_arg_checked) {
@@ -345,13 +343,13 @@ finline PyObject *make_compact_unicode_copy(PyObject *s) {
     return PyUnicode_FromKindAndData(PyUnicode_KIND(s), PyUnicode_DATA(s), PyUnicode_GET_LENGTH(s));
 }
 
-finline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
+finline PyObject *decode_impl(PyObject *s, schema_node_t *schema) {
     PyObject *ret;
-    DecoderBuffers *decoder_context;
+    dec_buf_t *decoder_context;
 #if !SSRJSON_GIL_ENABLED
-    decode_cache_t *decoder_key_cache_arr;
+    dec_key_cache_t *decoder_key_cache_arr;
 #endif
-    DecoderTLSData *tls_data_ptr;
+    dec_tls_t *tls_data_ptr;
 #if !SSRJSON_GIL_ENABLED
     decoder_key_cache_arr = get_tls_decoder_key_cache();
     if (unlikely(!decoder_key_cache_arr)) {
@@ -375,7 +373,7 @@ finline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
         }
         if (!tls_data_ptr->cur_buffer) {
             // this is the first ctx
-            DecoderBufferLinkedList *new_linked_list = aligned_malloc(64, sizeof(DecoderBufferLinkedList));
+            dec_buf_node_t *new_linked_list = aligned_malloc(64, sizeof(dec_buf_node_t));
             if (unlikely(!new_linked_list)) {
                 PyErr_NoMemory();
                 return NULL;
@@ -387,7 +385,7 @@ finline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
             decoder_context = &new_linked_list->ctx;
             tls_data_ptr->cur_buffer = new_linked_list;
         } else {
-            DecoderBufferLinkedList *old_buffer = tls_data_ptr->cur_buffer;
+            dec_buf_node_t *old_buffer = tls_data_ptr->cur_buffer;
             assert(old_buffer);
             if (old_buffer->next) {
                 // use next
@@ -404,7 +402,7 @@ finline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
                     return NULL;
                 }
                 // create new
-                DecoderBufferLinkedList *new_linked_list = aligned_malloc(64, sizeof(DecoderBufferLinkedList));
+                dec_buf_node_t *new_linked_list = aligned_malloc(64, sizeof(dec_buf_node_t));
                 if (unlikely(!new_linked_list)) {
                     PyErr_NoMemory();
                     return NULL;
@@ -435,19 +433,19 @@ finline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
         int pyunicode_kind = ascii_head->state.ascii ? 0 : ascii_head->state.kind;
         switch (pyunicode_kind) {
             case STR_KIND_ASCII: {
-                ret = decode_ascii(decoder_context, in_unicode, schema kc_arg);
+                ret = dec_ucs_entry_ascii(decoder_context, in_unicode, schema kc_arg);
                 break;
             }
             case STR_KIND_UCS1: {
-                ret = decode_ucs1(decoder_context, in_unicode, schema kc_arg);
+                ret = dec_ucs_entry_ucs1(decoder_context, in_unicode, schema kc_arg);
                 break;
             }
             case STR_KIND_UCS2: {
-                ret = decode_ucs2(decoder_context, in_unicode, schema kc_arg);
+                ret = dec_ucs_entry_ucs2(decoder_context, in_unicode, schema kc_arg);
                 break;
             }
             case STR_KIND_UCS4: {
-                ret = decode_ucs4(decoder_context, in_unicode, schema kc_arg);
+                ret = dec_ucs_entry_ucs4(decoder_context, in_unicode, schema kc_arg);
                 break;
             }
             default: {
@@ -466,7 +464,7 @@ finline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
             ret = NULL;
             goto done;
         }
-        ret = ssrjson_decode_bytes(decoder_context, buffer, length, schema kc_arg);
+        ret = dec_utf8_entry(decoder_context, buffer, length, schema kc_arg);
         goto done;
     }
     //
@@ -474,7 +472,7 @@ finline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
 #if SSRJSON_GIL_ENABLED || SSRJSON_FREE_THREADING_LOCKFREE
         char *buffer = PyByteArray_AS_STRING(s);
         ssize length = PyByteArray_GET_SIZE(s);
-        ret = ssrjson_decode_bytes(decoder_context, buffer, length, schema kc_arg);
+        ret = dec_utf8_entry(decoder_context, buffer, length, schema kc_arg);
 #else
         // Another thread may resize the bytearray while it is read; copy its storage while holding the
         // object's critical section, which every resize also takes (same as bytearray.copy()).
@@ -487,8 +485,8 @@ finline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
             ret = NULL;
             goto done;
         }
-        ret = ssrjson_decode_bytes(decoder_context, PyBytes_AS_STRING(snapshot), PyBytes_GET_SIZE(snapshot), schema,
-                                   decoder_key_cache_arr);
+        ret = dec_utf8_entry(decoder_context, PyBytes_AS_STRING(snapshot), PyBytes_GET_SIZE(snapshot), schema,
+                             decoder_key_cache_arr);
         Py_DECREF(snapshot);
 #endif
         goto done;
@@ -505,8 +503,8 @@ done:;
     } else
 #endif
     {
-        DecoderBufferLinkedList *used_buffer = tls_data_ptr->cur_buffer;
-        DecoderBufferLinkedList *goback_buffer = used_buffer->prev;
+        dec_buf_node_t *used_buffer = tls_data_ptr->cur_buffer;
+        dec_buf_node_t *goback_buffer = used_buffer->prev;
         if (unlikely(used_buffer->next)) {
             aligned_free(used_buffer->next);
             used_buffer->next = NULL;
@@ -536,7 +534,7 @@ done:;
 PyObject *simd_sym(ssrjson_loads)(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames) {
     PyObject *s;
     PyObject *type = NULL;
-    SchemaNode *schema = NULL;
+    schema_node_t *schema = NULL;
     //
     usize npargs = PyVectorcall_NARGS(nargsf);
     //
@@ -554,7 +552,7 @@ PyObject *simd_sym(ssrjson_loads)(PyObject *self, PyObject *const *args, ssize n
     } else if (!decode_argparse_with_kw(args, npargs, kwnames, &s, &type)) {
         return NULL;
     }
-    if (type && unlikely(ssrjson_schema_resolve(type, &schema) < 0)) return NULL;
+    if (type && unlikely(schema_resolve(type, &schema) < 0)) return NULL;
     PyObject *ret = decode_impl(s, schema);
     Py_XDECREF(schema);
     return ret;

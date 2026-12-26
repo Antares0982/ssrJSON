@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_DECODE_BYTES_H
-#define SSRJSON_DECODE_DECODE_BYTES_H
+#ifndef SSRJSON_DECODE_UTF8_ENTRY_H
+#define SSRJSON_DECODE_UTF8_ENTRY_H
 
 /* loads_bytes precedes root template instantiation. */
 #include "str.h"
@@ -34,7 +34,7 @@
 #include "ssrjson.h"
 
 /** Read single value JSON document. */
-simd_noinline PyObject *loads_root_single_bytes(DecoderBuffers *decoder_context, const u8 *dat, usize len kc_param) {
+simd_noinline PyObject *dec_utf8_root_single(dec_buf_t *decoder_context, const u8 *dat, usize len kc_param) {
 #define return_err(_pos, _type, _msg)                                                             \
     do {                                                                                          \
         if (_type == JsonDecodeError) {                                                           \
@@ -51,7 +51,7 @@ simd_noinline PyObject *loads_root_single_bytes(DecoderBuffers *decoder_context,
     PyObject *ret = NULL;
 
     if (char_is_number(*cur)) {
-        ret = loads_number_u8(&cur, end);
+        ret = dec_read_num_u8(&cur, end);
         if (likely(ret)) goto single_end;
         goto fail_number;
     }
@@ -61,13 +61,13 @@ simd_noinline PyObject *loads_root_single_bytes(DecoderBuffers *decoder_context,
         if (unlikely(!check_and_reserve_bytes_str_buffer(decoder_context, (ssize)len, &write_buffer, &need_dealloc))) {
             goto fail_alloc;
         }
-        ret = loads_bytes_not_key(&cur, write_buffer, end kc_arg);
+        ret = dec_utf8_read_str_val(&cur, write_buffer, end kc_arg);
         free_bytes_str_buffer(write_buffer, need_dealloc);
         if (likely(ret)) goto single_end;
         goto fail_string;
     }
     if (*cur == 't') {
-        if (likely(_read_true_u8(&cur, end))) {
+        if (likely(dec_read_true_u8(&cur, end))) {
             Py_Immortal_IncRef(Py_True);
             ret = Py_True;
             goto single_end;
@@ -75,7 +75,7 @@ simd_noinline PyObject *loads_root_single_bytes(DecoderBuffers *decoder_context,
         goto fail_literal_true;
     }
     if (*cur == 'f') {
-        if (likely(_read_false_u8(&cur, end))) {
+        if (likely(dec_read_false_u8(&cur, end))) {
             Py_Immortal_IncRef(Py_False);
             ret = Py_False;
             goto single_end;
@@ -83,19 +83,19 @@ simd_noinline PyObject *loads_root_single_bytes(DecoderBuffers *decoder_context,
         goto fail_literal_false;
     }
     if (*cur == 'n') {
-        if (likely(_read_null_u8(&cur, end))) {
+        if (likely(dec_read_null_u8(&cur, end))) {
             Py_Immortal_IncRef(Py_None);
             ret = Py_None;
             goto single_end;
         }
-        if (_read_nan_u8(&cur, end)) {
+        if (dec_read_nan_u8(&cur, end)) {
             ret = PyFloat_FromDouble(fabs(Py_NAN));
             if (likely(ret)) goto single_end;
         }
         goto fail_literal_null;
     }
     {
-        ret = loads_inf_or_nan_u8(false, &cur, end);
+        ret = dec_read_inf_nan_u8(false, &cur, end);
         if (likely(ret)) goto single_end;
     }
     goto fail_character;
@@ -130,7 +130,7 @@ fail_cleanup:
 #undef return_err
 }
 
-finline bool _skip_starting_space(char **buffer_addr, ssize *len_addr) {
+finline bool dec_utf8_skip_leading_ws(char **buffer_addr, ssize *len_addr) {
     /* skip empty contents before json document */
     if (unlikely(char_is_space_or_comment(**buffer_addr))) {
         if (likely(char_is_space(**buffer_addr))) {
@@ -148,7 +148,7 @@ finline bool _skip_starting_space(char **buffer_addr, ssize *len_addr) {
 }
 
 /* Preserve alignment and SIMD tail padding. */
-finline void _alloc_aligned_b_buf(DecoderBuffers *decoder_context, ssize len, bool *dynamic, u8 **buffer) {
+finline void dec_utf8_alloc_src_buf(dec_buf_t *decoder_context, ssize len, bool *dynamic, u8 **buffer) {
     if (unlikely(len > (ssize)SSR_SSIZE_MAX - 3 * SSRJSON_MEMCPY_SIMD_SIZE - 4)) {
         PyErr_NoMemory();
         *buffer = NULL;
@@ -168,7 +168,7 @@ finline void _alloc_aligned_b_buf(DecoderBuffers *decoder_context, ssize len, bo
     }
 }
 
-finline bool should_loads_bytes_pretty(const u8 *buffer, ssize len) {
+finline bool dec_utf8_is_pretty(const u8 *buffer, ssize len) {
     if (len > 3) {
         // check if can use pretty read
         u8 second, third;
@@ -183,8 +183,8 @@ finline bool should_loads_bytes_pretty(const u8 *buffer, ssize len) {
     return false;
 }
 
-simd_noinline PyObject *ssrjson_decode_bytes(DecoderBuffers *decoder_context, char *_buffer, ssize len,
-                                             SchemaNode *schema kc_param) {
+simd_noinline PyObject *dec_utf8_entry(dec_buf_t *decoder_context, char *_buffer, ssize len,
+                                       schema_node_t *schema kc_param) {
     if (unlikely(!len)) {
         PyErr_Format(JsonDecodeError, "input data is empty");
         return NULL;
@@ -193,11 +193,11 @@ simd_noinline PyObject *ssrjson_decode_bytes(DecoderBuffers *decoder_context, ch
     assert(_buffer);
     assert(len > 0);
 
-    if (!_skip_starting_space(&_buffer, &len)) { return NULL; }
+    if (!dec_utf8_skip_leading_ws(&_buffer, &len)) { return NULL; }
 
     u8 *_new_buffer;
     bool is_dynamic;
-    _alloc_aligned_b_buf(decoder_context, len, &is_dynamic, &_new_buffer);
+    dec_utf8_alloc_src_buf(decoder_context, len, &is_dynamic, &_new_buffer);
     if (!_new_buffer) {
         PyErr_NoMemory();
         return NULL;
@@ -216,19 +216,19 @@ simd_noinline PyObject *ssrjson_decode_bytes(DecoderBuffers *decoder_context, ch
 
     /* read json document */
     if (schema) {
-        ret = loads_bytes_typed(decoder_context, buffer, len, schema kc_arg);
+        ret = dec_utf8_typed(decoder_context, buffer, len, schema kc_arg);
     } else if (likely(char_is_container(*buffer))) {
-        if (should_loads_bytes_pretty(buffer, len)) {
-            ret = loads_bytes_root_pretty(decoder_context, buffer, len kc_arg);
+        if (dec_utf8_is_pretty(buffer, len)) {
+            ret = dec_utf8_root_pretty(decoder_context, buffer, len kc_arg);
         } else {
-            ret = loads_bytes_root_minify(decoder_context, buffer, len kc_arg);
+            ret = dec_utf8_root_minify(decoder_context, buffer, len kc_arg);
         }
     } else {
-        ret = loads_root_single_bytes(decoder_context, buffer, len kc_arg);
+        ret = dec_utf8_root_single(decoder_context, buffer, len kc_arg);
     }
 
     if (is_dynamic) aligned_free(_new_buffer);
     return ret;
 }
 
-#endif // SSRJSON_DECODE_DECODE_BYTES_H
+#endif // SSRJSON_DECODE_UTF8_ENTRY_H

@@ -47,21 +47,21 @@ finline void unsigned_max4(vec_a *max_vec_addr, vec4_a vec) {
 }
 
 /* Read src. */
-finline void r_fn(_decode_str_loop4_read_src_impl)(const src_t *src, vec4_a *out_vec, anymask_t *out_check_mask_arr4,
-                                                   anymask_t *out_check_mask_total) {
+finline void r_fn(dec_ucs_scan4_read)(const src_t *src, vec4_a *out_vec, anymask_t *out_check_mask_arr4,
+                                      anymask_t *out_check_mask_total) {
     for (int i = 0; i < 4; ++i) { out_vec->x[i] = *(cast(vec_u *, src) + i); }
     for (int i = 0; i < 4; ++i) { out_check_mask_arr4[i] = get_escape_anymask(out_vec->x[i]); }
     *out_check_mask_total = (out_check_mask_arr4[0] | out_check_mask_arr4[1]) |
                             (out_check_mask_arr4[2] | out_check_mask_arr4[3]);
 }
 
-finline void r_fn(_decode_str_loop_read_src_impl)(const src_t *src, vec_a *out_vec, anymask_t *out_check_mask) {
+finline void r_fn(dec_ucs_scan_read)(const src_t *src, vec_a *out_vec, anymask_t *out_check_mask) {
     *out_vec = *cast(vec_u *, src);
     *out_check_mask = get_escape_anymask(*out_vec);
 }
 
-finline void r_fn(_decode_str_trailing_read_src_impl)(const src_t *src, const src_t *src_end, vec_a *out_vec,
-                                                      anymask_t *out_check_mask) {
+finline void r_fn(dec_ucs_scan_tail_read)(const src_t *src, const src_t *src_end, vec_a *out_vec,
+                                          anymask_t *out_check_mask) {
     usize trailing_len = src_end - src;
     assert(trailing_len < READ_BATCH_COUNT);
 #if SSRJSON_SIMD_X64 && CTX_BITS == 512
@@ -84,10 +84,9 @@ finline void r_fn(_decode_str_trailing_read_src_impl)(const src_t *src, const sr
 }
 
 /* String decoder. */
-finline usize r_fn(_decode_str_loop4_decoder_impl)(const src_t **src_addr, const src_t *src_end,
-                                                   anymask_t *check_mask_arr4, anymask_t check_mask_total,
-                                                   int *ret_addr, ct_arg bool inline_escape, vec_a *track_max,
-                                                   vec4_a src_vecs, EscapeInfo *escapeval_addr) {
+finline usize r_fn(dec_ucs_scan4_eval)(const src_t **src_addr, const src_t *src_end, anymask_t *check_mask_arr4,
+                                       anymask_t check_mask_total, int *ret_addr, ct_arg bool inline_escape,
+                                       vec_a *track_max, vec4_a src_vecs, escape_info_t *escapeval_addr) {
     const src_t *src = *src_addr;
     usize done_count;
     if (testz_escape_mask(check_mask_total)) {
@@ -110,9 +109,9 @@ finline usize r_fn(_decode_str_loop4_decoder_impl)(const src_t **src_addr, const
             *ret_addr = DECODE_LOOPSTATE_END;
         } else if (unicode == CH_SLASH) {
             if (ct_if(inline_escape)) {
-                *escapeval_addr = r_fn(do_decode_escape)(src, src_end);
+                *escapeval_addr = r_fn(dec_read_escape)(src, src_end);
             } else {
-                *escapeval_addr = r_fn(do_decode_escape_noinline)(src, src_end);
+                *escapeval_addr = r_fn(dec_read_escape_noinline)(src, src_end);
             }
             bool is_invalid = escapeval_addr->escape_val == DEC_UNICODE_ERR;
             *ret_addr = DECODE_LOOPSTATE_ESCAPE + is_invalid;
@@ -127,9 +126,9 @@ finline usize r_fn(_decode_str_loop4_decoder_impl)(const src_t **src_addr, const
     return done_count;
 }
 
-finline usize r_fn(_decode_str_loop_decoder_impl)(const src_t **src_addr, const src_t *src_end, anymask_t check_mask,
-                                                  int *ret_addr, ct_arg bool inline_escape, vec_a *track_max,
-                                                  vec_a src_vec, EscapeInfo *escapeval_addr) {
+finline usize r_fn(dec_ucs_scan_eval)(const src_t **src_addr, const src_t *src_end, anymask_t check_mask, int *ret_addr,
+                                      ct_arg bool inline_escape, vec_a *track_max, vec_a src_vec,
+                                      escape_info_t *escapeval_addr) {
     usize done_count;
     const src_t *src = *src_addr;
     if (testz_escape_mask(check_mask)) {
@@ -149,9 +148,9 @@ finline usize r_fn(_decode_str_loop_decoder_impl)(const src_t **src_addr, const 
             *ret_addr = DECODE_LOOPSTATE_END;
         } else if (unicode == CH_SLASH) {
             if (ct_if(inline_escape)) {
-                *escapeval_addr = r_fn(do_decode_escape)(src, src_end);
+                *escapeval_addr = r_fn(dec_read_escape)(src, src_end);
             } else {
-                *escapeval_addr = r_fn(do_decode_escape_noinline)(src, src_end);
+                *escapeval_addr = r_fn(dec_read_escape_noinline)(src, src_end);
             }
             bool is_invalid = escapeval_addr->escape_val == DEC_UNICODE_ERR;
             *ret_addr = DECODE_LOOPSTATE_ESCAPE + is_invalid;
@@ -166,9 +165,9 @@ finline usize r_fn(_decode_str_loop_decoder_impl)(const src_t **src_addr, const 
     return done_count;
 }
 
-finline usize r_fn(_decode_str_trailing_decoder_impl)(const src_t **src_addr, const src_t *src_end,
-                                                      anymask_t check_mask, int *ret_addr, ct_arg bool inline_escape,
-                                                      vec_a *track_max, vec_a src_vec, EscapeInfo *escapeval_addr) {
+finline usize r_fn(dec_ucs_scan_tail_eval)(const src_t **src_addr, const src_t *src_end, anymask_t check_mask,
+                                           int *ret_addr, ct_arg bool inline_escape, vec_a *track_max, vec_a src_vec,
+                                           escape_info_t *escapeval_addr) {
 #if SSRJSON_SIMD_X64 && CTX_BITS == 256
 #    define BACK_LOAD 1
 #else
@@ -193,9 +192,9 @@ finline usize r_fn(_decode_str_trailing_decoder_impl)(const src_t **src_addr, co
             *ret_addr = DECODE_LOOPSTATE_END;
         } else if (unicode == CH_SLASH) {
             if (ct_if(inline_escape)) {
-                *escapeval_addr = r_fn(do_decode_escape)(src, src_end);
+                *escapeval_addr = r_fn(dec_read_escape)(src, src_end);
             } else {
-                *escapeval_addr = r_fn(do_decode_escape_noinline)(src, src_end);
+                *escapeval_addr = r_fn(dec_read_escape_noinline)(src, src_end);
             }
             bool is_invalid = escapeval_addr->escape_val == DEC_UNICODE_ERR;
             *ret_addr = DECODE_LOOPSTATE_ESCAPE + is_invalid;

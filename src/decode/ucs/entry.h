@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_DECODE_STR_WRAP_H
-#define SSRJSON_DECODE_DECODE_STR_WRAP_H
+#ifndef SSRJSON_DECODE_UCS_ENTRY_H
+#define SSRJSON_DECODE_UCS_ENTRY_H
 
 #include "root.h"
 
@@ -53,4 +53,4 @@
 
 #undef CTX_BITS
 
-#endif // SSRJSON_DECODE_DECODE_STR_WRAP_H
+#endif // SSRJSON_DECODE_UCS_ENTRY_H

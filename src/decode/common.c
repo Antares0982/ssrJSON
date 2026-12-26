@@ -25,15 +25,14 @@
 #define BIGINT_IMPL 1
 #include "decode/num/bigint.h"
 
-bool _decode_obj_stack_resize(decode_obj_stack_ptr_t *decode_obj_writer_addr,
-                              decode_obj_stack_ptr_t *decode_obj_stack_addr,
-                              decode_obj_stack_ptr_t *decode_obj_stack_end_addr) {
-    decode_obj_stack_ptr_t decode_obj_writer = *decode_obj_writer_addr;
-    decode_obj_stack_ptr_t decode_obj_stack = *decode_obj_stack_addr;
-    decode_obj_stack_ptr_t decode_obj_stack_end = *decode_obj_stack_end_addr;
+bool dec_obj_stack_grow(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr) {
+    dec_obj_ptr_t decode_obj_writer = *decode_obj_writer_addr;
+    dec_obj_ptr_t decode_obj_stack = *decode_obj_stack_addr;
+    dec_obj_ptr_t decode_obj_stack_end = *decode_obj_stack_end_addr;
     if (likely(SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE == decode_obj_stack_end - decode_obj_stack)) {
         void *new_buffer_void = SSRJSON_MALLOC(sizeof(pyobj_ptr_t) * (SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE << 1));
-        decode_obj_stack_ptr_t new_buffer = new_buffer_void;
+        dec_obj_ptr_t new_buffer = new_buffer_void;
         if (unlikely(!new_buffer)) {
             PyErr_NoMemory();
             return false;
@@ -50,7 +49,7 @@ bool _decode_obj_stack_resize(decode_obj_stack_ptr_t *decode_obj_writer_addr,
         }
         usize new_capacity = old_capacity << 1;
         void *new_buffer_void = SSRJSON_REALLOC(decode_obj_stack, sizeof(PyObject *) * new_capacity);
-        decode_obj_stack_ptr_t new_buffer = new_buffer_void;
+        dec_obj_ptr_t new_buffer = new_buffer_void;
         if (unlikely(!new_buffer)) {
             PyErr_NoMemory();
             return false;
@@ -66,7 +65,7 @@ bool _decode_obj_stack_resize(decode_obj_stack_ptr_t *decode_obj_writer_addr,
  * Global Vars
  *============================================================================*/
 #if SSRJSON_GIL_ENABLED
-DecoderBuffers DefaultDecCtx;
+dec_buf_t DefaultDecCtx;
 bool DefaultDecCtxInUse = false;
-decode_cache_t DecKeyCache[SSRJSON_KEY_CACHE_SIZE];
+dec_key_cache_t DecKeyCache[SSRJSON_KEY_CACHE_SIZE];
 #endif

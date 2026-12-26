@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_AVX512FCD_CVT_H
-#define SSRJSON_SIMD_AVX512FCD_CVT_H
+#ifndef SSRJSON_SIMD_AVX512F_CVT_H
+#define SSRJSON_SIMD_AVX512F_CVT_H
 
 #include "simd/detect.h"
 #include "simd/vec.h"
@@ -62,4 +62,4 @@ finline void cvt_to_dst_u16_u8_512(u8 *dst, vec_u16_512_a z) { *(vec_u8_256_u *)
 
 // cvt_to_dst_u32_u8_512: AVX512VL+DQ+BW
 
-#endif // SSRJSON_SIMD_AVX512FCD_CVT_H
+#endif // SSRJSON_SIMD_AVX512F_CVT_H

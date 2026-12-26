@@ -35,21 +35,21 @@
 
 #include "ctx/enter.h"
 
-#define _MinScalarBudget 32
-#define _MaxScalarBudget 256
+#define UTF8_MIN_SCALAR_BUDGET 32
+#define UTF8_MAX_SCALAR_BUDGET 256
 
 #if CTX_W == 1
 #    define cvt_ascii_to_dst cvt_to_dst_u8_u8_128
-#    define _PromoteAbove 0xc3
+#    define UTF8_PROMOTE_ABOVE 0xc3
 #elif CTX_W == 2
 #    define cvt_ascii_to_dst cvt_to_dst_u8_u16_128
-#    define _PromoteAbove 0xef
+#    define UTF8_PROMOTE_ABOVE 0xef
 #else
 #    define cvt_ascii_to_dst cvt_to_dst_u8_u32_128
 #endif
 
-finline int w_fn(decode_bytes_block_scalar)(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end,
-                                            bool *is_ascii_addr, const u8 *limit) {
+finline int w_fn(dec_utf8_block_scalar)(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end, bool *is_ascii_addr,
+                                        const u8 *limit) {
     const u8 *src = *src_addr;
     dst_t *dst = *dst_addr;
     int ret;
@@ -152,14 +152,14 @@ done:;
 }
 
 /* Requires padded source and destination buffers. */
-finline int w_fn(decode_bytes_block)(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end, bool *is_ascii_addr) {
+finline int w_fn(dec_utf8_block)(dst_t **dst_addr, const u8 **src_addr, const u8 *src_end, bool *is_ascii_addr) {
 #if SSRJSON_SCALAR
-    return w_fn(decode_bytes_block_scalar)(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
+    return w_fn(dec_utf8_block_scalar)(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
 #else
     const u8 *src = *src_addr;
     dst_t *dst = *dst_addr;
     /* Adapt scalar budget to mixed input. */
-    usize budget = _MinScalarBudget;
+    usize budget = UTF8_MIN_SCALAR_BUDGET;
 
     while (1) {
         vec_u8_128_a in = *(const vec_u8_128_u *)src;
@@ -174,7 +174,7 @@ finline int w_fn(decode_bytes_block)(dst_t **dst_addr, const u8 **src_addr, cons
         }
 
 #    if CTX_W != 4
-        if (unlikely(utf8_any_byte_above_128(in, _PromoteAbove))) break;
+        if (unlikely(utf8_any_byte_above_128(in, UTF8_PROMOTE_ABOVE))) break;
 #    endif
 #    if CTX_W == 1
         *is_ascii_addr = false;
@@ -183,8 +183,8 @@ finline int w_fn(decode_bytes_block)(dst_t **dst_addr, const u8 **src_addr, cons
         utf8_eocp_t eocp = utf8_end_of_cp_bitmask_128(in, src[16]);
 
         {
-            if ((eocp & _UTF8_EOCP_ALL) == _UTF8_EOCP_SEQ2X8) {
-                const vec_u8_128_a sh = _UTF8_SHUF_SWAP2;
+            if ((eocp & UTF8_EOCP_ALL) == UTF8_EOCP_SEQ2X8) {
+                const vec_u8_128_a sh = UTF8_SHUF_SWAP2;
                 vec_u16_128_a composed = utf8_compose_upto2_128(shuffle_128(in, sh));
                 if (unlikely(utf8_seq2x8_has_error_128(in))) goto invalid_block;
 #    if CTX_W == 1
@@ -196,24 +196,24 @@ finline int w_fn(decode_bytes_block)(dst_t **dst_addr, const u8 **src_addr, cons
 #    endif
                 dst += 8;
                 src += 16;
-                budget = _MinScalarBudget;
+                budget = UTF8_MIN_SCALAR_BUDGET;
                 continue;
             }
 #    if CTX_W == 4
-            if ((eocp & _UTF8_EOCP_ALL) == _UTF8_EOCP_SEQ4X4) {
-                const vec_u8_128_a sh = _UTF8_SHUF_REV4;
+            if ((eocp & UTF8_EOCP_ALL) == UTF8_EOCP_SEQ4X4) {
+                const vec_u8_128_a sh = UTF8_SHUF_REV4;
                 vec_u32_128_a composed = utf8_compose_4_128(shuffle_128(in, sh));
                 if (unlikely(utf8_seq4x4_has_error_128(in, composed))) goto invalid_block;
                 *(vec_u32_128_u *)dst = composed;
                 dst += 4;
                 src += 16;
-                budget = _MinScalarBudget;
+                budget = UTF8_MIN_SCALAR_BUDGET;
                 continue;
             }
 #    endif
 #    if CTX_W != 1
-            if ((eocp & _UTF8_EOCP_LOW12) == _UTF8_EOCP_SEQ3X4) {
-                const vec_u8_128_a sh = _UTF8_SHUF_REV3;
+            if ((eocp & UTF8_EOCP_LOW12) == UTF8_EOCP_SEQ3X4) {
+                const vec_u8_128_a sh = UTF8_SHUF_REV3;
                 vec_u32_128_a composed = utf8_compose_upto3_128(shuffle_128(in, sh));
                 if (unlikely(utf8_seq3x4_has_error_128(in, composed))) goto invalid_block;
 #        if CTX_W == 2
@@ -223,7 +223,7 @@ finline int w_fn(decode_bytes_block)(dst_t **dst_addr, const u8 **src_addr, cons
 #        endif
                 dst += 4;
                 src += 12;
-                budget = _MinScalarBudget;
+                budget = UTF8_MIN_SCALAR_BUDGET;
                 continue;
             }
 #    endif
@@ -246,15 +246,15 @@ finline int w_fn(decode_bytes_block)(dst_t **dst_addr, const u8 **src_addr, cons
 #        endif
                 dst += 6;
                 src += Utf8ToUcsIndex[m12][1];
-                budget = _MinScalarBudget;
+                budget = UTF8_MIN_SCALAR_BUDGET;
                 continue;
             }
 #    endif
         }
 
         {
-            int ret = w_fn(decode_bytes_block_scalar)(&dst, &src, src_end, is_ascii_addr, src + budget);
-            if (budget < _MaxScalarBudget) budget *= 2;
+            int ret = w_fn(dec_utf8_block_scalar)(&dst, &src, src_end, is_ascii_addr, src + budget);
+            if (budget < UTF8_MAX_SCALAR_BUDGET) budget *= 2;
             if (ret != DECODE_LOOPSTATE_CONTINUE) {
                 *src_addr = src;
                 *dst_addr = dst;
@@ -265,7 +265,7 @@ finline int w_fn(decode_bytes_block)(dst_t **dst_addr, const u8 **src_addr, cons
 
     *src_addr = src;
     *dst_addr = dst;
-    return w_fn(decode_bytes_block_scalar)(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
+    return w_fn(dec_utf8_block_scalar)(dst_addr, src_addr, src_end, is_ascii_addr, src_end + 1);
 
 invalid_block:;
     PyErr_SetString(JsonDecodeError, "Invalid UTF-8 encoding in string");
@@ -275,11 +275,11 @@ invalid_block:;
 #endif
 }
 
-#undef _MinScalarBudget
-#undef _MaxScalarBudget
+#undef UTF8_MIN_SCALAR_BUDGET
+#undef UTF8_MAX_SCALAR_BUDGET
 #undef cvt_ascii_to_dst
-#ifdef _PromoteAbove
-#    undef _PromoteAbove
+#ifdef UTF8_PROMOTE_ABOVE
+#    undef UTF8_PROMOTE_ABOVE
 #endif
 
 #include "ctx/leave.h"

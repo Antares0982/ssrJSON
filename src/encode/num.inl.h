@@ -38,11 +38,11 @@
 
 #include "ctx/enter.h"
 
-#define _cvt_up_from_u8_cnt32 w_fn(_cvt_up_from_u8_cnt32)
-#define _cvt_up_from_u8_cnt24 w_fn(_cvt_up_from_u8_cnt24)
-#define _cvt_up_from_u8_cnt16 w_fn(_cvt_up_from_u8_cnt16)
-#define _cvt_up_from_u8_cnt8 w_fn(_cvt_up_from_u8_cnt8)
-#define _cvt_up_from_u8_cnt4 w_fn(_cvt_up_from_u8_cnt4)
+#define enc_cvt_u8_cnt32 w_fn(enc_cvt_u8_cnt32)
+#define enc_cvt_u8_cnt24 w_fn(enc_cvt_u8_cnt24)
+#define enc_cvt_u8_cnt16 w_fn(enc_cvt_u8_cnt16)
+#define enc_cvt_u8_cnt8 w_fn(enc_cvt_u8_cnt8)
+#define enc_cvt_u8_cnt4 w_fn(enc_cvt_u8_cnt4)
 
 extern u8 *xjb64(f64 value, u8 *buffer);
 extern u8 *xjb32(f32 value, u8 *buffer);
@@ -52,45 +52,45 @@ extern u8 *xjb32(f32 value, u8 *buffer);
  * The space (cnt * sizeof(dst_t)) must be reserved before calling this function.
  */
 #if CTX_W > 1 && !SSRJSON_SCALAR
-finline nofail void _cvt_up_from_u8_cnt32(dst_t *writer, const u8 *buffer) {
+finline nofail void enc_cvt_u8_cnt32(dst_t *writer, const u8 *buffer) {
 #    if CTX_W == 2
-    __partial_cvt_32_u8_u16(&writer, &buffer);
+    cvt_part_32_u8_u16(&writer, &buffer);
 #    else // CTX_W == 4
-    __partial_cvt_32_u8_u32(&writer, &buffer);
+    cvt_part_32_u8_u32(&writer, &buffer);
 #    endif
 }
 
-finline nofail void _cvt_up_from_u8_cnt24(dst_t *writer, const u8 *buffer) {
+finline nofail void enc_cvt_u8_cnt24(dst_t *writer, const u8 *buffer) {
 #    if CTX_W == 2
-    __partial_cvt_16_u8_u16(&writer, &buffer);
-    __partial_cvt_8_u8_u16(&writer, &buffer);
+    cvt_part_16_u8_u16(&writer, &buffer);
+    cvt_part_8_u8_u16(&writer, &buffer);
 #    else // CTX_W == 4
-    __partial_cvt_16_u8_u32(&writer, &buffer);
-    __partial_cvt_8_u8_u32(&writer, &buffer);
+    cvt_part_16_u8_u32(&writer, &buffer);
+    cvt_part_8_u8_u32(&writer, &buffer);
 #    endif
 }
 
-finline nofail void _cvt_up_from_u8_cnt16(dst_t *writer, const u8 *buffer) {
+finline nofail void enc_cvt_u8_cnt16(dst_t *writer, const u8 *buffer) {
 #    if CTX_W == 2
-    __partial_cvt_16_u8_u16(&writer, &buffer);
+    cvt_part_16_u8_u16(&writer, &buffer);
 #    else // CTX_W == 4
-    __partial_cvt_16_u8_u32(&writer, &buffer);
+    cvt_part_16_u8_u32(&writer, &buffer);
 #    endif
 }
 
-finline nofail void _cvt_up_from_u8_cnt8(dst_t *writer, const u8 *buffer) {
+finline nofail void enc_cvt_u8_cnt8(dst_t *writer, const u8 *buffer) {
 #    if CTX_W == 2
-    __partial_cvt_8_u8_u16(&writer, &buffer);
+    cvt_part_8_u8_u16(&writer, &buffer);
 #    else // CTX_W == 4
-    __partial_cvt_8_u8_u32(&writer, &buffer);
+    cvt_part_8_u8_u32(&writer, &buffer);
 #    endif
 }
 
-finline nofail void _cvt_up_from_u8_cnt4(dst_t *writer, const u8 *buffer) {
+finline nofail void enc_cvt_u8_cnt4(dst_t *writer, const u8 *buffer) {
 #    if CTX_W == 2
-    __partial_cvt_4_u8_u16(&writer, &buffer);
+    cvt_part_4_u8_u16(&writer, &buffer);
 #    else // CTX_W == 4
-    __partial_cvt_4_u8_u32(&writer, &buffer);
+    cvt_part_4_u8_u32(&writer, &buffer);
 #    endif
 }
 #endif
@@ -99,7 +99,7 @@ finline nofail void _cvt_up_from_u8_cnt4(dst_t *writer, const u8 *buffer) {
  * Write a u64 number to the buffer.
  * The space (32 * sizeof(dst_t)) must be reserved before calling this function.
  */
-finline nofail dst_t *w_fn(u64_to_unicode)(register dst_t *writer, u64 val, int sign) {
+finline nofail dst_t *w_fn(enc_ucs_write_u64)(register dst_t *writer, u64 val, int sign) {
     assume(sign == 0 || sign == 1);
 #if CTX_W == 1
     u8 *buffer = writer;
@@ -109,14 +109,14 @@ finline nofail dst_t *w_fn(u64_to_unicode)(register dst_t *writer, u64 val, int 
     u8 *buffer = _buffer;
 #endif
     *buffer = '-';
-    u8 *buffer_end = write_u64(val, buffer + sign);
+    u8 *buffer_end = enc_write_u64(buffer + sign, val);
 #if CTX_W == 1
     return buffer_end;
 #else
 #    if SSRJSON_SCALAR
     cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
-    _cvt_up_from_u8_cnt32(writer, buffer);
+    enc_cvt_u8_cnt32(writer, buffer);
 #    endif
     return writer + (buffer_end - buffer);
 #endif
@@ -126,7 +126,7 @@ finline nofail dst_t *w_fn(u64_to_unicode)(register dst_t *writer, u64 val, int 
  * Write a u32 number to the buffer.
  * The space (16 * sizeof(dst_t)) must be reserved before calling this function.
  */
-finline nofail dst_t *w_fn(u32_to_unicode)(register dst_t *writer, u32 val, int sign) {
+finline nofail dst_t *w_fn(enc_ucs_write_u32)(register dst_t *writer, u32 val, int sign) {
     assume(sign == 0 || sign == 1);
 #if CTX_W == 1
     u8 *buffer = writer;
@@ -136,14 +136,14 @@ finline nofail dst_t *w_fn(u32_to_unicode)(register dst_t *writer, u32 val, int 
     u8 *buffer = _buffer;
 #endif
     *buffer = '-';
-    u8 *buffer_end = write_u32(val, buffer + sign);
+    u8 *buffer_end = enc_write_u32(buffer + sign, val);
 #if CTX_W == 1
     return buffer_end;
 #else
 #    if SSRJSON_SCALAR
     cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
-    _cvt_up_from_u8_cnt16(writer, buffer);
+    enc_cvt_u8_cnt16(writer, buffer);
 #    endif
     return writer + (buffer_end - buffer);
 #endif
@@ -153,7 +153,7 @@ finline nofail dst_t *w_fn(u32_to_unicode)(register dst_t *writer, u32 val, int 
  * Write a u16 number to the buffer.
  * The space (8 * sizeof(dst_t)) must be reserved before calling this function.
  */
-finline nofail dst_t *w_fn(u16_to_unicode)(register dst_t *writer, u16 val, int sign) {
+finline nofail dst_t *w_fn(enc_ucs_write_u16)(register dst_t *writer, u16 val, int sign) {
     assume(sign == 0 || sign == 1);
 #if CTX_W == 1
     u8 *buffer = writer;
@@ -163,14 +163,14 @@ finline nofail dst_t *w_fn(u16_to_unicode)(register dst_t *writer, u16 val, int 
     u8 *buffer = _buffer;
 #endif
     *buffer = '-';
-    u8 *buffer_end = write_u16(val, buffer + sign);
+    u8 *buffer_end = enc_write_u16(buffer + sign, val);
 #if CTX_W == 1
     return buffer_end;
 #else
 #    if SSRJSON_SCALAR
     cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
-    _cvt_up_from_u8_cnt8(writer, buffer);
+    enc_cvt_u8_cnt8(writer, buffer);
 #    endif
     return writer + (buffer_end - buffer);
 #endif
@@ -180,7 +180,7 @@ finline nofail dst_t *w_fn(u16_to_unicode)(register dst_t *writer, u16 val, int 
  * Write a u8 number to the buffer.
  * The space (4 * sizeof(dst_t)) must be reserved before calling this function.
  */
-finline nofail dst_t *w_fn(u8_to_unicode)(register dst_t *writer, u8 val, int sign) {
+finline nofail dst_t *w_fn(enc_ucs_write_u8)(register dst_t *writer, u8 val, int sign) {
     assume(sign == 0 || sign == 1);
 #if CTX_W == 1
     u8 *buffer = writer;
@@ -190,14 +190,14 @@ finline nofail dst_t *w_fn(u8_to_unicode)(register dst_t *writer, u8 val, int si
     u8 *buffer = _buffer;
 #endif
     *buffer = '-';
-    u8 *buffer_end = write_u8(val, buffer + sign);
+    u8 *buffer_end = enc_write_u8(buffer + sign, val);
 #if CTX_W == 1
     return buffer_end;
 #else
 #    if SSRJSON_SCALAR
     cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
-    _cvt_up_from_u8_cnt4(writer, buffer);
+    enc_cvt_u8_cnt4(writer, buffer);
 #    endif
     return writer + (buffer_end - buffer);
 #endif
@@ -207,7 +207,7 @@ finline nofail dst_t *w_fn(u8_to_unicode)(register dst_t *writer, u8 val, int si
  * Write a f64 number to the buffer.
  * The space (ssrjson_dtoa_write_length * sizeof(dst_t)) must be reserved before calling this function.
  */
-finline nofail dst_t *w_fn(f64_to_unicode)(register dst_t *writer, f64 d) {
+finline nofail dst_t *w_fn(enc_ucs_write_f64)(register dst_t *writer, f64 d) {
 #if CTX_W == 1
     u8 *buffer = writer;
 #else
@@ -223,7 +223,7 @@ finline nofail dst_t *w_fn(f64_to_unicode)(register dst_t *writer, f64 d) {
 #    if SSRJSON_SCALAR
     cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
-    _cvt_up_from_u8_cnt32(writer, buffer);
+    enc_cvt_u8_cnt32(writer, buffer);
 #    endif
     return writer + write_len;
 #endif
@@ -233,7 +233,7 @@ finline nofail dst_t *w_fn(f64_to_unicode)(register dst_t *writer, f64 d) {
  * Write a f32 number to the buffer.
  * The space (ssrjson_ftoa_write_length * sizeof(dst_t)) must be reserved before calling this function.
  */
-finline nofail dst_t *w_fn(f32_to_unicode)(register dst_t *writer, f32 f) {
+finline nofail dst_t *w_fn(enc_ucs_write_f32)(register dst_t *writer, f32 f) {
 #if CTX_W == 1
     u8 *buffer = writer;
 #else
@@ -249,14 +249,14 @@ finline nofail dst_t *w_fn(f32_to_unicode)(register dst_t *writer, f32 f) {
 #    if SSRJSON_SCALAR
     cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
 #    else
-    _cvt_up_from_u8_cnt24(writer, buffer);
+    enc_cvt_u8_cnt24(writer, buffer);
 #    endif
     return writer + write_len;
 #endif
 }
 
 /* Intended for a dtoa that does not support Inf/NaN writing, like zmij (Rust impl) */
-finline nofail dst_t *w_fn(inf_nan_to_unicode)(register dst_t *writer, f64 d) {
+finline nofail dst_t *w_fn(enc_ucs_write_inf_nan)(register dst_t *writer, f64 d) {
     if (isinf(d)) {
         bool sign = d < 0;
         *writer = '-';
@@ -273,8 +273,8 @@ finline nofail dst_t *w_fn(inf_nan_to_unicode)(register dst_t *writer, f64 d) {
 
 #include "ctx/leave.h"
 
-#undef _cvt_up_from_u8_cnt32
-#undef _cvt_up_from_u8_cnt24
-#undef _cvt_up_from_u8_cnt16
-#undef _cvt_up_from_u8_cnt8
-#undef _cvt_up_from_u8_cnt4
+#undef enc_cvt_u8_cnt32
+#undef enc_cvt_u8_cnt24
+#undef enc_cvt_u8_cnt16
+#undef enc_cvt_u8_cnt8
+#undef enc_cvt_u8_cnt4

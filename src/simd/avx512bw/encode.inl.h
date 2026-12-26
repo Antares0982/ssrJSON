@@ -53,7 +53,7 @@
 extern const dst_t ControlEscapeTable[256 * 8];
 extern const ssize ControlJumpTable[256];
 
-finline nofail dst_t *srw_fn(encode_unicode_loop)(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
+finline nofail dst_t *srw_fn(enc_ucs_str_loop)(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
     register usize len = *len_addr;
     register const src_t *src = *src_addr;
     while (len >= READ_BATCH_COUNT) {
@@ -82,7 +82,7 @@ finline nofail dst_t *srw_fn(encode_unicode_loop)(register dst_t *dst, const src
     return dst;
 }
 
-finline nofail dst_t *srw_fn(encode_trailing_copy_with_cvt)(register dst_t *dst, const src_t *src, usize len) {
+finline nofail dst_t *srw_fn(enc_ucs_str_tail)(register dst_t *dst, const src_t *src, usize len) {
     vec_a vec;
     usize maskz = len_to_maskz(len);
     vec = maskz_loadu(maskz, src);
@@ -116,9 +116,9 @@ restart:;
 
 // excess written count = READ_BATCH_COUNT - max_json_bytes_per_unicode
 // 58 >= excess written count >= 10
-finline nofail dst_t *srw_fn(encode_unicode_impl)(dst_t *dst, const src_t *src, usize len) {
-    dst = srw_fn(encode_unicode_loop)(dst, &src, &len);
-    if (len) dst = srw_fn(encode_trailing_copy_with_cvt)(dst, src, len);
+finline nofail dst_t *srw_fn(enc_ucs_str_simd)(dst_t *dst, const src_t *src, usize len) {
+    dst = srw_fn(enc_ucs_str_loop)(dst, &src, &len);
+    if (len) dst = srw_fn(enc_ucs_str_tail)(dst, src, len);
     return dst;
 }
 

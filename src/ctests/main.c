@@ -48,30 +48,30 @@ void check_avx2(void) {
 }
 #endif
 
-#define _RED "\033[31m"
-#define _GREEN "\033[32m"
-#define _YELLOW "\033[33m"
-#define _CLEAR "\033[0m"
+#define ANSI_RED "\033[31m"
+#define ANSI_GREEN "\033[32m"
+#define ANSI_YELLOW "\033[33m"
+#define ANSI_CLEAR "\033[0m"
 
-typedef struct TestCounter {
+typedef struct test_counter {
     int total_count;
     int skipped_count;
     int passed_count;
-} TestCounter;
+} test_counter_t;
 
-bool wrap_run_test(int (*func)(void), const char *name, TestCounter *counter) {
+bool wrap_run_test(int (*func)(void), const char *name, test_counter_t *counter) {
     int ret = func();
     if (ret == INVALID) return true;
     printf("RUNNING TEST: %-50s", name);
     counter->total_count++;
     if (ret == PASSED) {
-        printf(" " _GREEN "PASSED" _CLEAR "\n");
+        printf(" " ANSI_GREEN "PASSED" ANSI_CLEAR "\n");
         counter->passed_count++;
     } else if (ret == SKIPPED) {
-        printf(" " _YELLOW "SKIPPED" _CLEAR "\n");
+        printf(" " ANSI_YELLOW "SKIPPED" ANSI_CLEAR "\n");
         counter->skipped_count++;
     } else {
-        printf(" " _RED "!!!!!FAILED" _CLEAR "\n");
+        printf(" " ANSI_RED "!!!!!FAILED" ANSI_CLEAR "\n");
     }
     return ret;
 }
@@ -102,16 +102,16 @@ bool wrap_run_test(int (*func)(void), const char *name, TestCounter *counter) {
 #    define RUN_VECTOR_TESTS(name) RUN_TESTS(name)
 #endif
 
-bool show_test_counter(TestCounter *counter) {
+bool show_test_counter(test_counter_t *counter) {
     int failed = counter->total_count - (counter->passed_count + counter->skipped_count);
     bool success = !failed;
     printf("==================================================================================\n");
     if (success) {
-        printf(_GREEN "Summary: ALL PASSED, %d tests in total, %d passed, %d skipped." _CLEAR "\n",
+        printf(ANSI_GREEN "Summary: ALL PASSED, %d tests in total, %d passed, %d skipped." ANSI_CLEAR "\n",
                counter->total_count, counter->passed_count, counter->skipped_count);
     } else {
-        printf(_RED "Summary: %d tests in total, %d passed, %d skipped, %d failed." _CLEAR "\n", counter->total_count,
-               counter->passed_count, counter->skipped_count, failed);
+        printf(ANSI_RED "Summary: %d tests in total, %d passed, %d skipped, %d failed." ANSI_CLEAR "\n",
+               counter->total_count, counter->passed_count, counter->skipped_count, failed);
     }
     return success;
 }
@@ -176,7 +176,7 @@ bool run_c_tests(void) {
     bool support_avx512 = SupportAvx512;
     bool support_avx2 = SupportAvx2;
 #endif
-    TestCounter counter;
+    test_counter_t counter;
     ZERO_FILL(counter);
 
     RUN_ONE_TEST(test_string_alloc_failure);

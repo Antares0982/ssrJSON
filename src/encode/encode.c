@@ -65,10 +65,10 @@
 #include "encode/utf8/obj.h"
 
 /* Encodes non-container types. */
-finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool to_bytes_obj, bool is_write_cache,
-                                                ct_arg bool is_compact) {
-    EncodeUnicodeWriter writer;
-    EncodeUBufInfo _u_buf_info;
+finline PyObject *enc_single_unicode(PyObject *unicode, ct_arg bool to_bytes_obj, bool is_write_cache,
+                                     ct_arg bool is_compact) {
+    enc_writer_t writer;
+    enc_buf_t _u_buf_info;
     _u_buf_info.head = PyObject_Malloc(SSRJSON_ENCODE_DST_BUFFER_INIT_SIZE);
     ret_oom(_u_buf_info.head);
     //
@@ -93,7 +93,7 @@ finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool t
     if (ct_if(to_bytes_obj)) {
         const void *src_voidp = get_src_voidp(unicode, is_ascii, is_compact);
         // pass `is_in_obj = true` to avoid unwanted indent check
-        dst_u8(writer) = b_buf_apd_str_i0(
+        dst_u8(writer) = enc_utf8_put_str_i0(
                 dst_u8(writer), src_voidp, len, unicode, is_ascii, is_write_cache, &_u_buf_info, 0, true, is_compact);
         success = !!writer;
         dst_u8(writer)--;
@@ -103,14 +103,14 @@ finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool t
             // pass `is_in_obj = true` to avoid unwanted indent check
             case 1: {
                 const u8 *src = get_src_voidp(unicode, is_ascii, is_compact);
-                dst_u8(writer) = u_buf_apd_str_u8_u8_i0(dst_u8(writer), src, len, &_u_buf_info, 0, true, is_compact);
+                dst_u8(writer) = enc_ucs_put_str_u8_u8_i0(dst_u8(writer), src, len, &_u_buf_info, 0, true, is_compact);
                 success = !!writer;
                 dst_u8(writer)--;
                 break;
             }
             case 2: {
                 const u16 *src = ct_if(is_compact) ? py_ucs2_data(unicode) : py_uni(unicode)->data.any;
-                dst_u16(writer) = u_buf_apd_str_u16_u16_i0(
+                dst_u16(writer) = enc_ucs_put_str_u16_u16_i0(
                         dst_u16(writer), src, len, &_u_buf_info, 0, true, is_compact);
                 success = !!writer;
                 dst_u16(writer)--;
@@ -118,7 +118,7 @@ finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool t
             }
             case 4: {
                 const u32 *src = ct_if(is_compact) ? py_ucs4_data(unicode) : py_uni(unicode)->data.any;
-                dst_u32(writer) = u_buf_apd_str_u32_u32_i0(
+                dst_u32(writer) = enc_ucs_put_str_u32_u32_i0(
                         dst_u32(writer), src, len, &_u_buf_info, 0, true, is_compact);
                 success = !!writer;
                 dst_u32(writer)--;
@@ -139,9 +139,9 @@ finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool t
     assert(written_len >= 2);
     bool resize_success;
     if (ct_if(to_bytes_obj)) {
-        resize_success = resize_to_fit_pybytes(&_u_buf_info, written_len);
+        resize_success = enc_buf_fit_bytes(&_u_buf_info, written_len);
     } else {
-        resize_success = resize_to_fit_pyunicode(&_u_buf_info, written_len, is_ascii ? 0 : unicode_kind);
+        resize_success = enc_buf_fit_ucs(&_u_buf_info, written_len, is_ascii ? 0 : unicode_kind);
     }
     if (unlikely(!resize_success)) {
         // realloc failed when encoding, the original buffer is still valid
@@ -149,33 +149,31 @@ finline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ct_arg bool t
         return NULL;
     }
     if (ct_if(to_bytes_obj)) {
-        init_pybytes(_u_buf_info.head, written_len);
+        py_bytes_init(_u_buf_info.head, written_len);
     } else {
-        init_pyunicode_noinline(_u_buf_info.head, written_len, is_ascii ? 0 : unicode_kind);
+        py_unicode_init_noinline(_u_buf_info.head, written_len, is_ascii ? 0 : unicode_kind);
     }
     return (PyObject *)_u_buf_info.head;
 }
 
-fnoinline PyObject *ssrjson_dumps_single_unicode_to_str(PyObject *unicode) {
-    return _ssrjson_dumps_single_unicode(unicode, false, false, true);
+fnoinline PyObject *enc_ucs_single_str(PyObject *unicode) { return enc_single_unicode(unicode, false, false, true); }
+
+fnoinline PyObject *enc_utf8_single_str(PyObject *unicode, bool is_write_cache) {
+    return enc_single_unicode(unicode, true, is_write_cache, true);
 }
 
-fnoinline PyObject *ssrjson_dumps_single_unicode_to_bytes(PyObject *unicode, bool is_write_cache) {
-    return _ssrjson_dumps_single_unicode(unicode, true, is_write_cache, true);
+fnoinline PyObject *enc_ucs_single_str_noncompact(PyObject *unicode) {
+    return enc_single_unicode(unicode, false, false, false);
 }
 
-fnoinline PyObject *ssrjson_dumps_single_unicode_non_compact_to_str(PyObject *unicode) {
-    return _ssrjson_dumps_single_unicode(unicode, false, false, false);
-}
-
-fnoinline PyObject *ssrjson_dumps_single_unicode_non_compact_to_bytes(PyObject *unicode, bool is_write_cache) {
-    return _ssrjson_dumps_single_unicode(unicode, true, is_write_cache, false);
+fnoinline PyObject *enc_utf8_single_str_noncompact(PyObject *unicode, bool is_write_cache) {
+    return enc_single_unicode(unicode, true, is_write_cache, false);
 }
 
 finline PyObject *create_empty_pybytes(usize size) {
     PyObject *bytes = PyObject_Malloc(PYBYTES_START_OFFSET + size + 1);
     ret_oom(bytes);
-    init_pybytes(bytes, size);
+    py_bytes_init(bytes, size);
     return bytes;
 }
 
@@ -206,7 +204,7 @@ finline PyObject *create_obj_from_literal(const char *literal, ct_arg bool to_by
     return create_obj_from_buffer(cast(const u8 *, literal), strlen(literal), to_bytes_obj);
 }
 
-finline PyObject *_ssrjson_dumps_single_inf_nan(f64 v, ct_arg bool to_bytes_obj) {
+finline PyObject *enc_single_inf_nan(f64 v, ct_arg bool to_bytes_obj) {
     if (isinf(v)) {
         const bool sign = v < 0;
         const usize length = 8 + sign;
@@ -221,11 +219,11 @@ finline PyObject *_ssrjson_dumps_single_inf_nan(f64 v, ct_arg bool to_bytes_obj)
     }
 }
 
-finline PyObject *ssrjson_dumps_single_float_from_f64(f64 v, ct_arg bool to_bytes_obj) {
+finline PyObject *enc_single_f64(f64 v, ct_arg bool to_bytes_obj) {
     u8 buffer[ssrjson_dtoa_allocate_length];
     u8 *buffer_end;
     if (ct_if(!ssrjson_dtoa_handle_inf_nan) && unlikely(isinf(v) || isnan(v))) {
-        return _ssrjson_dumps_single_inf_nan(v, to_bytes_obj);
+        return enc_single_inf_nan(v, to_bytes_obj);
     }
     buffer_end = xjb64(v, buffer);
     const usize string_size = buffer_end - buffer;
@@ -234,11 +232,11 @@ finline PyObject *ssrjson_dumps_single_float_from_f64(f64 v, ct_arg bool to_byte
     return create_obj_from_buffer(buffer, string_size, to_bytes_obj);
 }
 
-finline PyObject *ssrjson_dumps_single_float_from_f32(f32 v, ct_arg bool to_bytes_obj) {
+finline PyObject *enc_single_f32(f32 v, ct_arg bool to_bytes_obj) {
     u8 buffer[ssrjson_ftoa_allocate_length];
     u8 *buffer_end;
     if (ct_if(!ssrjson_ftoa_handle_inf_nan) && unlikely(isinf(v) || isnan(v))) {
-        return _ssrjson_dumps_single_inf_nan(v, to_bytes_obj);
+        return enc_single_inf_nan(v, to_bytes_obj);
     }
     buffer_end = xjb32(v, buffer);
     const usize string_size = buffer_end - buffer;
@@ -247,106 +245,104 @@ finline PyObject *ssrjson_dumps_single_float_from_f32(f32 v, ct_arg bool to_byte
     return create_obj_from_buffer(buffer, string_size, to_bytes_obj);
 }
 
-finline PyObject *ssrjson_dumps_single_float(PyObject *val, ct_arg bool to_bytes_obj) {
-    return ssrjson_dumps_single_float_from_f64(PyFloat_AS_DOUBLE(val), to_bytes_obj);
+finline PyObject *enc_single_pyfloat(PyObject *val, ct_arg bool to_bytes_obj) {
+    return enc_single_f64(PyFloat_AS_DOUBLE(val), to_bytes_obj);
 }
 
-finline PyObject *ssrjson_dumps_single_long_zero(ct_arg bool to_bytes_obj) {
-    return create_obj_from_literal("0", to_bytes_obj);
-}
+finline PyObject *enc_single_zero(ct_arg bool to_bytes_obj) { return create_obj_from_literal("0", to_bytes_obj); }
 
-finline PyObject *ssrjson_dumps_single_long_from_u64_nonzero(u64 v, bool sign, ct_arg bool to_bytes_obj) {
+finline PyObject *enc_single_u64_nz(u64 v, bool sign, ct_arg bool to_bytes_obj) {
     u8 buffer[32];
     *buffer = '-';
-    u8 *buffer_end = write_u64(v, buffer + sign);
+    u8 *buffer_end = enc_write_u64(buffer + sign, v);
     const usize string_size = buffer_end - buffer;
     assert(string_size <= 21);
     buffer[string_size] = 0;
     return create_obj_from_buffer(buffer, string_size, to_bytes_obj);
 }
 
-finline PyObject *ssrjson_dumps_single_long_from_u32_nonzero(u32 v, bool sign, ct_arg bool to_bytes_obj) {
+finline PyObject *enc_single_u32_nz(u32 v, bool sign, ct_arg bool to_bytes_obj) {
     u8 buffer[16];
     *buffer = '-';
-    u8 *buffer_end = write_u32(v, buffer + sign);
+    u8 *buffer_end = enc_write_u32(buffer + sign, v);
     const usize string_size = buffer_end - buffer;
     assert(string_size <= 11);
     buffer[string_size] = 0;
     return create_obj_from_buffer(buffer, string_size, to_bytes_obj);
 }
 
-finline PyObject *ssrjson_dumps_single_long_from_u16_nonzero(u16 v, bool sign, ct_arg bool to_bytes_obj) {
+finline PyObject *enc_single_u16_nz(u16 v, bool sign, ct_arg bool to_bytes_obj) {
     u8 buffer[8];
     *buffer = '-';
-    u8 *buffer_end = write_u16(v, buffer + sign);
+    u8 *buffer_end = enc_write_u16(buffer + sign, v);
     const usize string_size = buffer_end - buffer;
     assert(string_size <= 6);
     buffer[string_size] = 0;
     return create_obj_from_buffer(buffer, string_size, to_bytes_obj);
 }
 
-finline PyObject *ssrjson_dumps_single_long_from_u8_nonzero(u8 v, bool sign, ct_arg bool to_bytes_obj) {
+finline PyObject *enc_single_u8_nz(u8 v, bool sign, ct_arg bool to_bytes_obj) {
     u8 buffer[8];
     *buffer = '-';
-    u8 *buffer_end = write_u8(v, buffer + sign);
+    u8 *buffer_end = enc_write_u8(buffer + sign, v);
     const usize string_size = buffer_end - buffer;
     assert(string_size <= 4);
     buffer[string_size] = 0;
     return create_obj_from_buffer(buffer, string_size, to_bytes_obj);
 }
 
-fnoinline PyObject *ssrjson_dumps_to_str_single_long_from_u64(u64 v, bool sign) {
-    if (v == 0) return ssrjson_dumps_single_long_zero(false);
-    return ssrjson_dumps_single_long_from_u64_nonzero(v, sign, false);
+fnoinline PyObject *enc_ucs_single_u64(u64 v, bool sign) {
+    if (v == 0) return enc_single_zero(false);
+    return enc_single_u64_nz(v, sign, false);
 }
 
-fnoinline PyObject *ssrjson_dumps_to_bytes_single_long_from_u64(u64 v, bool sign) {
-    if (v == 0) return ssrjson_dumps_single_long_zero(true);
-    return ssrjson_dumps_single_long_from_u64_nonzero(v, sign, true);
+fnoinline PyObject *enc_utf8_single_u64(u64 v, bool sign) {
+    if (v == 0) return enc_single_zero(true);
+    return enc_single_u64_nz(v, sign, true);
 }
 
-fnoinline PyObject *ssrjson_dumps_to_str_single_long_from_u32(u32 v, bool sign) {
-    if (v == 0) return ssrjson_dumps_single_long_zero(false);
-    return ssrjson_dumps_single_long_from_u32_nonzero(v, sign, false);
+fnoinline PyObject *enc_ucs_single_u32(u32 v, bool sign) {
+    if (v == 0) return enc_single_zero(false);
+    return enc_single_u32_nz(v, sign, false);
 }
 
-fnoinline PyObject *ssrjson_dumps_to_bytes_single_long_from_u32(u32 v, bool sign) {
-    if (v == 0) return ssrjson_dumps_single_long_zero(true);
-    return ssrjson_dumps_single_long_from_u32_nonzero(v, sign, true);
+fnoinline PyObject *enc_utf8_single_u32(u32 v, bool sign) {
+    if (v == 0) return enc_single_zero(true);
+    return enc_single_u32_nz(v, sign, true);
 }
 
-fnoinline PyObject *ssrjson_dumps_to_str_single_long_from_u16(u16 v, bool sign) {
-    if (v == 0) return ssrjson_dumps_single_long_zero(false);
-    return ssrjson_dumps_single_long_from_u16_nonzero(v, sign, false);
+fnoinline PyObject *enc_ucs_single_u16(u16 v, bool sign) {
+    if (v == 0) return enc_single_zero(false);
+    return enc_single_u16_nz(v, sign, false);
 }
 
-fnoinline PyObject *ssrjson_dumps_to_bytes_single_long_from_u16(u16 v, bool sign) {
-    if (v == 0) return ssrjson_dumps_single_long_zero(true);
-    return ssrjson_dumps_single_long_from_u16_nonzero(v, sign, true);
+fnoinline PyObject *enc_utf8_single_u16(u16 v, bool sign) {
+    if (v == 0) return enc_single_zero(true);
+    return enc_single_u16_nz(v, sign, true);
 }
 
-fnoinline PyObject *ssrjson_dumps_to_str_single_long_from_u8(u8 v, bool sign) {
-    if (v == 0) return ssrjson_dumps_single_long_zero(false);
-    return ssrjson_dumps_single_long_from_u8_nonzero(v, sign, false);
+fnoinline PyObject *enc_ucs_single_u8(u8 v, bool sign) {
+    if (v == 0) return enc_single_zero(false);
+    return enc_single_u8_nz(v, sign, false);
 }
 
-fnoinline PyObject *ssrjson_dumps_to_bytes_single_long_from_u8(u8 v, bool sign) {
-    if (v == 0) return ssrjson_dumps_single_long_zero(true);
-    return ssrjson_dumps_single_long_from_u8_nonzero(v, sign, true);
+fnoinline PyObject *enc_utf8_single_u8(u8 v, bool sign) {
+    if (v == 0) return enc_single_zero(true);
+    return enc_single_u8_nz(v, sign, true);
 }
 
-finline PyObject *ssrjson_dumps_single_long(PyObject *val, ct_arg bool to_bytes_obj) {
+finline PyObject *enc_single_pylong(PyObject *val, ct_arg bool to_bytes_obj) {
     u64 v;
     int sign;
 
     ret_if(!pylong_to_clong(val, &v, &sign));
 
-    if (ct_if(sign == -1)) return ssrjson_dumps_single_long_zero(to_bytes_obj);
-    return ssrjson_dumps_single_long_from_u64_nonzero(v, sign, to_bytes_obj);
+    if (ct_if(sign == -1)) return enc_single_zero(to_bytes_obj);
+    return enc_single_u64_nz(v, sign, to_bytes_obj);
 }
 
-finline PyObject *ssrjson_dumps_single_constant(EncodePyTypes py_type, PyObject *obj, ct_arg bool to_bytes_obj) {
-    if (py_type == T_Bool) {
+finline PyObject *enc_single_const(enc_py_type_t py_type, PyObject *obj, ct_arg bool to_bytes_obj) {
+    if (py_type == ENC_TYPE_BOOL) {
         const bool is_false = (obj == Py_False);
         return create_obj_from_literal(is_false ? "false" : "true", to_bytes_obj);
     }
@@ -358,8 +354,8 @@ finline void invalid_arg_warning(void) {
     InvalidArgWarned = 1;
 }
 
-finline PyObject *ssrjson_dumps_single_ndarray(PyObject *obj, int indent_int, ct_arg bool to_bytes_obj) {
-    EncodeUBufInfo _u_buf_info;
+finline PyObject *enc_single_nda(PyObject *obj, int indent_int, ct_arg bool to_bytes_obj) {
+    enc_buf_t _u_buf_info;
     usize write_offset;
     if (ct_if(to_bytes_obj)) {
         write_offset = PYBYTES_START_OFFSET;
@@ -374,13 +370,13 @@ finline PyObject *ssrjson_dumps_single_ndarray(PyObject *obj, int indent_int, ct
     u8 *new_writer;
     switch (indent_int) {
         case 0:
-            new_writer = u8_buffer_append_ndarray_i0(writer, &_u_buf_info, 0, obj, true);
+            new_writer = enc_nda_put_i0(writer, &_u_buf_info, 0, obj, true);
             break;
         case 2:
-            new_writer = u8_buffer_append_ndarray_i2(writer, &_u_buf_info, 0, obj, true);
+            new_writer = enc_nda_put_i2(writer, &_u_buf_info, 0, obj, true);
             break;
         case 4:
-            new_writer = u8_buffer_append_ndarray_i4(writer, &_u_buf_info, 0, obj, true);
+            new_writer = enc_nda_put_i4(writer, &_u_buf_info, 0, obj, true);
             break;
         default:
             unreachable();
@@ -395,18 +391,18 @@ finline PyObject *ssrjson_dumps_single_ndarray(PyObject *obj, int indent_int, ct
 
     bool resize_success;
     if (ct_if(to_bytes_obj)) {
-        resize_success = resize_to_fit_pybytes(&_u_buf_info, written_len);
+        resize_success = enc_buf_fit_bytes(&_u_buf_info, written_len);
     } else {
-        resize_success = resize_to_fit_pyunicode(&_u_buf_info, written_len, 0);
+        resize_success = enc_buf_fit_ucs(&_u_buf_info, written_len, 0);
     }
     if (unlikely(!resize_success)) {
         PyObject_Free(_u_buf_info.head);
         return NULL;
     }
     if (ct_if(to_bytes_obj)) {
-        init_pybytes(_u_buf_info.head, written_len);
+        py_bytes_init(_u_buf_info.head, written_len);
     } else {
-        init_pyunicode_noinline(_u_buf_info.head, written_len, 0);
+        py_unicode_init_noinline(_u_buf_info.head, written_len, 0);
     }
     return (PyObject *)_u_buf_info.head;
 }
@@ -460,7 +456,7 @@ finline bool encode_argparse_with_kw(PyObject *const *args, usize npargs, PyObje
         }
         // unknown argument
         if (!nonstrict_argparse) {
-            handle_unexpected_kw(func_name, kwname);
+            py_err_unexpected_kw(func_name, kwname);
             return false;
         }
         if (!invalid_arg_checked) {
@@ -518,69 +514,69 @@ PyObject *simd_sym(ssrjson_dumps)(PyObject *self, PyObject *const *args, ssize n
 
     assert(obj);
 
-    EncodePyTypes obj_type = ssrjson_type_check(obj);
+    enc_py_type_t obj_type = enc_type_check(obj);
 
     switch (obj_type) {
-        case T_List:
-        case T_Dict:
-        case T_Tuple: {
+        case ENC_TYPE_LIST:
+        case ENC_TYPE_DICT:
+        case ENC_TYPE_TUPLE: {
             goto dumps_container;
         }
-        case T_Unicode: {
+        case ENC_TYPE_UNICODE: {
             goto dumps_unicode;
         }
-        case T_Long: {
+        case ENC_TYPE_LONG: {
             goto dumps_long;
         }
-        case T_Bool:
-        case T_None: {
+        case ENC_TYPE_BOOL:
+        case ENC_TYPE_NONE: {
             goto dumps_constant;
         }
-        case T_Float: {
+        case ENC_TYPE_FLOAT: {
             goto dumps_float;
         }
-        case T_UnicodeNonCompact: {
-            return ssrjson_dumps_single_unicode_non_compact_to_str(obj);
+        case ENC_TYPE_UNICODE_NONCOMPACT: {
+            return enc_ucs_single_str_noncompact(obj);
         }
-        case T_NumpyArray:
-            return ssrjson_dumps_single_ndarray(obj, indent_int, false);
-        case T_NumpyFloat16:
-            return ssrjson_dumps_single_float_from_f32(f16_to_f32(pyobj_scalar_value(u16, obj)), false);
-        case T_NumpyFloat32:
-            return ssrjson_dumps_single_float_from_f32(pyobj_scalar_value(f32, obj), false);
-        case T_NumpyInt8: {
+        case ENC_TYPE_NP_ARRAY:
+            return enc_single_nda(obj, indent_int, false);
+        case ENC_TYPE_NP_F16:
+            return enc_single_f32(f16_to_f32(pyobj_scalar_value(u16, obj)), false);
+        case ENC_TYPE_NP_F32:
+            return enc_single_f32(pyobj_scalar_value(f32, obj), false);
+        case ENC_TYPE_NP_I8: {
             i16 v = (i16)pyobj_scalar_value(i8, obj);
             bool sign = v < 0;
-            return ssrjson_dumps_to_str_single_long_from_u8(sign ? (u8)(-v) : (u8)v, sign);
+            return enc_ucs_single_u8(sign ? (u8)(-v) : (u8)v, sign);
         }
-        case T_NumpyInt16: {
+        case ENC_TYPE_NP_I16: {
             i32 v = (i32)pyobj_scalar_value(i16, obj);
             bool sign = v < 0;
-            return ssrjson_dumps_to_str_single_long_from_u16(sign ? (u16)(-v) : (u16)v, sign);
+            return enc_ucs_single_u16(sign ? (u16)(-v) : (u16)v, sign);
         }
-        case T_NumpyInt32: {
+        case ENC_TYPE_NP_I32: {
             i64 v = (i64)pyobj_scalar_value(i32, obj);
             bool sign = v < 0;
-            return ssrjson_dumps_to_str_single_long_from_u32(sign ? (u32)(-v) : (u32)v, sign);
+            return enc_ucs_single_u32(sign ? (u32)(-v) : (u32)v, sign);
         }
-        case T_NumpyInt64: {
+        case ENC_TYPE_NP_I64: {
             i64 v = pyobj_scalar_value(i64, obj);
             bool sign = v < 0;
-            return ssrjson_dumps_to_str_single_long_from_u64(sign ? -(u64)v : (u64)v, sign);
+            return enc_ucs_single_u64(sign ? -(u64)v : (u64)v, sign);
         }
-        case T_NumpyUint8:
-            return ssrjson_dumps_to_str_single_long_from_u8(pyobj_scalar_value(u8, obj), 0);
-        case T_NumpyUint16:
-            return ssrjson_dumps_to_str_single_long_from_u16(pyobj_scalar_value(u16, obj), 0);
-        case T_NumpyUint32:
-            return ssrjson_dumps_to_str_single_long_from_u32(pyobj_scalar_value(u32, obj), 0);
-        case T_NumpyUint64:
-            return ssrjson_dumps_to_str_single_long_from_u64(pyobj_scalar_value(u64, obj), 0);
-        case T_NumpyBool: {
+        case ENC_TYPE_NP_U8:
+            return enc_ucs_single_u8(pyobj_scalar_value(u8, obj), 0);
+        case ENC_TYPE_NP_U16:
+            return enc_ucs_single_u16(pyobj_scalar_value(u16, obj), 0);
+        case ENC_TYPE_NP_U32:
+            return enc_ucs_single_u32(pyobj_scalar_value(u32, obj), 0);
+        case ENC_TYPE_NP_U64:
+            return enc_ucs_single_u64(pyobj_scalar_value(u64, obj), 0);
+        case ENC_TYPE_NP_BOOL: {
             // Convert numpy bool to Python bool
             bool is_true = pyobj_scalar_value(u8, obj);
             obj = is_true ? Py_True : Py_False;
-            obj_type = T_Bool;
+            obj_type = ENC_TYPE_BOOL;
             goto dumps_constant;
         }
         default: {
@@ -593,15 +589,15 @@ dumps_container:;
 
     switch (indent_int) {
         case 0: {
-            ret = ssrjson_dumps_obj_ascii_i0(obj);
+            ret = enc_ucs_obj_ascii_i0(obj);
             break;
         }
         case 2: {
-            ret = ssrjson_dumps_obj_ascii_i2(obj);
+            ret = enc_ucs_obj_ascii_i2(obj);
             break;
         }
         case 4: {
-            ret = ssrjson_dumps_obj_ascii_i4(obj);
+            ret = enc_ucs_obj_ascii_i4(obj);
             break;
         }
         default: {
@@ -618,13 +614,13 @@ dumps_container:;
     return ret;
 
 dumps_unicode:;
-    return ssrjson_dumps_single_unicode_to_str(obj);
+    return enc_ucs_single_str(obj);
 dumps_long:;
-    return ssrjson_dumps_single_long(obj, false);
+    return enc_single_pylong(obj, false);
 dumps_constant:;
-    return ssrjson_dumps_single_constant(obj_type, obj, false);
+    return enc_single_const(obj_type, obj, false);
 dumps_float:;
-    return ssrjson_dumps_single_float(obj, false);
+    return enc_single_pyfloat(obj, false);
 }
 
 finline bool encode_to_bytes_argparse_with_kw(PyObject *const *args, usize npargs, PyObject *kwnames,
@@ -686,7 +682,7 @@ finline bool encode_to_bytes_argparse_with_kw(PyObject *const *args, usize nparg
             }
         }
         // unknown argument
-        handle_unexpected_kw(func_name, kwname);
+        py_err_unexpected_kw(func_name, kwname);
         return false;
     }
     //
@@ -740,69 +736,69 @@ PyObject *simd_sym(ssrjson_dumps_to_bytes)(PyObject *self, PyObject *const *args
 
     assert(obj);
 
-    EncodePyTypes obj_type = ssrjson_type_check(obj);
+    enc_py_type_t obj_type = enc_type_check(obj);
 
     switch (obj_type) {
-        case T_List:
-        case T_Dict:
-        case T_Tuple: {
+        case ENC_TYPE_LIST:
+        case ENC_TYPE_DICT:
+        case ENC_TYPE_TUPLE: {
             goto dumps_container;
         }
-        case T_Unicode: {
+        case ENC_TYPE_UNICODE: {
             goto dumps_unicode;
         }
-        case T_Long: {
+        case ENC_TYPE_LONG: {
             goto dumps_long;
         }
-        case T_Bool:
-        case T_None: {
+        case ENC_TYPE_BOOL:
+        case ENC_TYPE_NONE: {
             goto dumps_constant;
         }
-        case T_Float: {
+        case ENC_TYPE_FLOAT: {
             goto dumps_float;
         }
-        case T_UnicodeNonCompact: {
-            return ssrjson_dumps_single_unicode_non_compact_to_bytes(obj, is_write_cache);
+        case ENC_TYPE_UNICODE_NONCOMPACT: {
+            return enc_utf8_single_str_noncompact(obj, is_write_cache);
         }
-        case T_NumpyArray:
-            return ssrjson_dumps_single_ndarray(obj, indent_int, true);
-        case T_NumpyFloat16:
-            return ssrjson_dumps_single_float_from_f32(f16_to_f32(pyobj_scalar_value(u16, obj)), true);
-        case T_NumpyFloat32:
-            return ssrjson_dumps_single_float_from_f32(pyobj_scalar_value(f32, obj), true);
-        case T_NumpyInt8: {
+        case ENC_TYPE_NP_ARRAY:
+            return enc_single_nda(obj, indent_int, true);
+        case ENC_TYPE_NP_F16:
+            return enc_single_f32(f16_to_f32(pyobj_scalar_value(u16, obj)), true);
+        case ENC_TYPE_NP_F32:
+            return enc_single_f32(pyobj_scalar_value(f32, obj), true);
+        case ENC_TYPE_NP_I8: {
             i16 v = (i16)pyobj_scalar_value(i8, obj);
             bool sign = v < 0;
-            return ssrjson_dumps_to_bytes_single_long_from_u8(sign ? (u8)(-v) : (u8)v, sign);
+            return enc_utf8_single_u8(sign ? (u8)(-v) : (u8)v, sign);
         }
-        case T_NumpyInt16: {
+        case ENC_TYPE_NP_I16: {
             i32 v = (i32)pyobj_scalar_value(i16, obj);
             bool sign = v < 0;
-            return ssrjson_dumps_to_bytes_single_long_from_u16(sign ? (u16)(-v) : (u16)v, sign);
+            return enc_utf8_single_u16(sign ? (u16)(-v) : (u16)v, sign);
         }
-        case T_NumpyInt32: {
+        case ENC_TYPE_NP_I32: {
             i64 v = (i64)pyobj_scalar_value(i32, obj);
             bool sign = v < 0;
-            return ssrjson_dumps_to_bytes_single_long_from_u32(sign ? (u32)(-v) : (u32)v, sign);
+            return enc_utf8_single_u32(sign ? (u32)(-v) : (u32)v, sign);
         }
-        case T_NumpyInt64: {
+        case ENC_TYPE_NP_I64: {
             i64 v = pyobj_scalar_value(i64, obj);
             bool sign = v < 0;
-            return ssrjson_dumps_to_bytes_single_long_from_u64(sign ? -(u64)v : (u64)v, sign);
+            return enc_utf8_single_u64(sign ? -(u64)v : (u64)v, sign);
         }
-        case T_NumpyUint8:
-            return ssrjson_dumps_to_bytes_single_long_from_u8(pyobj_scalar_value(u8, obj), 0);
-        case T_NumpyUint16:
-            return ssrjson_dumps_to_bytes_single_long_from_u16(pyobj_scalar_value(u16, obj), 0);
-        case T_NumpyUint32:
-            return ssrjson_dumps_to_bytes_single_long_from_u32(pyobj_scalar_value(u32, obj), 0);
-        case T_NumpyUint64:
-            return ssrjson_dumps_to_bytes_single_long_from_u64(pyobj_scalar_value(u64, obj), 0);
-        case T_NumpyBool: {
+        case ENC_TYPE_NP_U8:
+            return enc_utf8_single_u8(pyobj_scalar_value(u8, obj), 0);
+        case ENC_TYPE_NP_U16:
+            return enc_utf8_single_u16(pyobj_scalar_value(u16, obj), 0);
+        case ENC_TYPE_NP_U32:
+            return enc_utf8_single_u32(pyobj_scalar_value(u32, obj), 0);
+        case ENC_TYPE_NP_U64:
+            return enc_utf8_single_u64(pyobj_scalar_value(u64, obj), 0);
+        case ENC_TYPE_NP_BOOL: {
             // Convert numpy bool to Python bool
             bool is_true = pyobj_scalar_value(u8, obj);
             obj = is_true ? Py_True : Py_False;
-            obj_type = T_Bool;
+            obj_type = ENC_TYPE_BOOL;
             goto dumps_constant;
         }
         default: {
@@ -815,15 +811,15 @@ dumps_container:;
 
     switch (indent_int) {
         case 0: {
-            ret = ssrjson_dumps_to_bytes_obj_i0(obj, is_write_cache);
+            ret = enc_utf8_obj_i0(obj, is_write_cache);
             break;
         }
         case 2: {
-            ret = ssrjson_dumps_to_bytes_obj_i2(obj, is_write_cache);
+            ret = enc_utf8_obj_i2(obj, is_write_cache);
             break;
         }
         case 4: {
-            ret = ssrjson_dumps_to_bytes_obj_i4(obj, is_write_cache);
+            ret = enc_utf8_obj_i4(obj, is_write_cache);
             break;
         }
         default: {
@@ -842,11 +838,11 @@ dumps_container:;
     return ret;
 
 dumps_unicode:;
-    return ssrjson_dumps_single_unicode_to_bytes(obj, is_write_cache);
+    return enc_utf8_single_str(obj, is_write_cache);
 dumps_long:;
-    return ssrjson_dumps_single_long(obj, true);
+    return enc_single_pylong(obj, true);
 dumps_constant:;
-    return ssrjson_dumps_single_constant(obj_type, obj, true);
+    return enc_single_const(obj_type, obj, true);
 dumps_float:;
-    return ssrjson_dumps_single_float(obj, true);
+    return enc_single_pyfloat(obj, true);
 }

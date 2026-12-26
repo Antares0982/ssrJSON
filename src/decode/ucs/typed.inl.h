@@ -36,7 +36,7 @@
 #include "ctx/enter.h"
 #include "ctx/simd_enter.h"
 
-finline bool u_fn(check_and_reserve_str_buffer)(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
+finline bool u_fn(check_and_reserve_str_buffer)(dec_buf_t *decoder_context, ssize len, src_t **buffer_head_addr,
                                                 bool *need_dealloc);
 
 #define TYPED_SKIP_STR u_fn(typed_skip_str)
@@ -64,7 +64,7 @@ finline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
             return true;
         }
         if (likely(c == CH_SLASH)) {
-            EscapeInfo escape = r_fn(do_decode_escape)(p, end);
+            escape_info_t escape = r_fn(dec_read_escape)(p, end);
             if (unlikely(escape.escape_val == DEC_UNICODE_ERR)) break;
             p += escape.escape_size;
             continue;
@@ -76,7 +76,7 @@ finline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
     return false;
 }
 
-#define TYPED_IMPL u_fn(loads_typed)
+#define TYPED_IMPL u_fn(dec_ucs_typed)
 #define TD_RESERVE_BUFFER(_len, _head_addr, _dealloc_addr) \
     u_fn(check_and_reserve_str_buffer)(decoder_context, (_len), (_head_addr), (_dealloc_addr))
 #define TD_FREE_BUFFER(_head, _dealloc)                                 \
@@ -86,11 +86,11 @@ finline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
 #define TD_FN(_f) r_fn(_f)
 #define TD_SKIP_SPACES() sr_fn(fast_skip_spaces)(&cur, end)
 #define TD_IS_SPACE(_ptr) (*(_ptr) <= U8MAX && char_is_space(*(_ptr)))
-#define TD_READ_KEY() (cur++, u_fn(decode_str)(&cur, end, string_buffer_head, true kc_arg))
+#define TD_READ_KEY() (cur++, u_fn(dec_ucs_read_str)(&cur, end, string_buffer_head, true kc_arg))
 #if CTX_U == 0
-#    define TD_READ_STR() (cur++, decode_str_ascii_not_key(&cur, end, string_buffer_head kc_arg))
+#    define TD_READ_STR() (cur++, dec_ucs_read_str_ascii_val(&cur, end, string_buffer_head kc_arg))
 #else
-#    define TD_READ_STR() (cur++, u_fn(decode_str)(&cur, end, string_buffer_head, false kc_arg))
+#    define TD_READ_STR() (cur++, u_fn(dec_ucs_read_str)(&cur, end, string_buffer_head, false kc_arg))
 #endif
 #define TD_SKIP_STR() TYPED_SKIP_STR(&cur, end)
 

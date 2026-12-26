@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_STR_DECODE_STR_COPY_H
-#define SSRJSON_DECODE_STR_DECODE_STR_COPY_H
+#ifndef SSRJSON_DECODE_UCS_STR_COPY_H
+#define SSRJSON_DECODE_UCS_STR_COPY_H
 
 #include "str_loop.h"
 
@@ -65,4 +65,4 @@
 
 #undef CTX_BITS
 
-#endif // SSRJSON_DECODE_STR_DECODE_STR_COPY_H
+#endif // SSRJSON_DECODE_UCS_STR_COPY_H

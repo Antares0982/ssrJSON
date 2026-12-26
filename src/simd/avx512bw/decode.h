@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_AVX512VLDQBW_DECODE_H
-#define SSRJSON_SIMD_AVX512VLDQBW_DECODE_H
+#ifndef SSRJSON_SIMD_AVX512BW_DECODE_H
+#define SSRJSON_SIMD_AVX512BW_DECODE_H
 #include "checker.h"
 #include "common.h"
 #include "simd/sse2/decode.h"
@@ -42,4 +42,4 @@
 
 #undef CTX_BITS
 
-#endif // SSRJSON_SIMD_AVX512VLDQBW_DECODE_H
+#endif // SSRJSON_SIMD_AVX512BW_DECODE_H

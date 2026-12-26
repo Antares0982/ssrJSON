@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_AVX512VLDQBW_COMMON_H
-#define SSRJSON_SIMD_AVX512VLDQBW_COMMON_H
+#ifndef SSRJSON_SIMD_AVX512BW_COMMON_H
+#define SSRJSON_SIMD_AVX512BW_COMMON_H
 #if !defined(__AVX512VL__) || !__AVX512VL__ || !defined(__AVX512DQ__) || !__AVX512DQ__ || !defined(__AVX512BW__) || \
         !__AVX512BW__
 #    error "AVX512VL, AVX512DQ and AVX512BW is required for this file"
@@ -94,4 +94,4 @@ finline vec_u8_128_a cvt_u32_to_u8_512(vec_u32_512_a z) {
     return (x1 | x2) | (x3 | x4);
 }
 
-#endif // SSRJSON_SIMD_AVX512VLDQBW_COMMON_H
+#endif // SSRJSON_SIMD_AVX512BW_COMMON_H

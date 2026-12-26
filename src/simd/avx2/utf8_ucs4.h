@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_SIMD_AVX2_ENCODE_BYTES_UCS4_H
-#define SSRJSON_SIMD_AVX2_ENCODE_BYTES_UCS4_H
+#ifndef SSRJSON_SIMD_AVX2_UTF8_UCS4_H
+#define SSRJSON_SIMD_AVX2_UTF8_UCS4_H
 
 #include "simd/detect.h"
 #include "simd/vec.h"
@@ -38,7 +38,7 @@
 #include "ctx/enter.h"
 #include "ctx/simd_enter.h"
 
-finline vec_u8_128_a __ucs4_encode_2bytes_utf8_avx2_impl(vec_a y) {
+finline vec_u8_128_a simd_ucs4_utf8_2b_avx2_impl(vec_a y) {
     /* abcdefgh|12300000|00000000|00000000 -> gh123[mmm]|abcdef[mm] */
     /* x = abcdefgh|12300000 */
     vec_u16_128_a x = cvt_u32_to_u16_256(y);
@@ -54,21 +54,21 @@ finline vec_u8_128_a __ucs4_encode_2bytes_utf8_avx2_impl(vec_a y) {
     return x3;
 }
 
-#define __reserve_ucs4_encode_2bytes_utf8_avx2 (16)
+#define UTF8_RSV_UCS4_2B_AVX2 (16)
 
 finline void ucs4_encode_2bytes_utf8_avx2(u8 *writer, vec_a y) {
-    *(vec_u8_128_u *)writer = __ucs4_encode_2bytes_utf8_avx2_impl(y);
+    *(vec_u8_128_u *)writer = simd_ucs4_utf8_2b_avx2_impl(y);
 }
 
-#define __reserve_ucs4_encode_2bytes_utf8_avx2_trailing (16)
+#define UTF8_RSV_UCS4_2B_AVX2_TAIL (16)
 
 finline void ucs4_encode_2bytes_utf8_avx2_trailing(u8 *writer, vec_a y, usize len) {
-    vec_u8_128_a x = __ucs4_encode_2bytes_utf8_avx2_impl(y);
+    vec_u8_128_a x = simd_ucs4_utf8_2b_avx2_impl(y);
     x = runtime_byte_rshift_128(x, 16 - len * 2);
     *cast(vec_u8_128_u *, writer) = x;
 }
 
-finline void __ucs4_encode_3bytes_utf8_avx2_impl(vec_a y, vec_u8_128_a *out_x1, vec_u8_128_a *out_x2) {
+finline void simd_ucs4_utf8_3b_avx2_impl(vec_a y, vec_u8_128_a *out_x1, vec_u8_128_a *out_x2) {
     /* abcdefgh|12345678|00000000|00000000 -> 5678[mmmm]|gh1234[mm]|abcdef[mm] */
     vec_u8_256_a t1 = {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0x80, 0x80, 4, 0x80, 0x80, 8, 0x80, 0x80, 12,
                        //
@@ -106,19 +106,19 @@ finline void __ucs4_encode_3bytes_utf8_avx2_impl(vec_a y, vec_u8_128_a *out_x1, 
     *out_x2 = x4;
 }
 
-#define __reserve_ucs4_encode_3bytes_utf8_avx2 (24)
+#define UTF8_RSV_UCS4_3B_AVX2 (24)
 
 finline void ucs4_encode_3bytes_utf8_avx2(u8 *writer, vec_u32_256_a y) {
     vec_u8_128_a x1, x2;
-    __ucs4_encode_3bytes_utf8_avx2_impl(y, &x1, &x2);
+    simd_ucs4_utf8_3b_avx2_impl(y, &x1, &x2);
     *(vec_u8_128_u *)(writer + 0) = x1;
     // optimized to vpshufd + vmovq
     memcpy(writer + 16, &x2, 8);
 }
 
-#define __reserve_ucs4_encode_3bytes_utf8_avx2_trailing (24)
+#define UTF8_RSV_UCS4_3B_AVX2_TAIL (24)
 
-finline void ucs4_encode_3bytes_utf8_avx2_trailing(const u32 *src, const u32 *src_end, u8 *dst) {
+finline void ucs4_encode_3bytes_utf8_avx2_trailing(u8 *dst, const u32 *src, const u32 *src_end) {
     const usize half = 32 / 2 / sizeof(u32);
     const u32 *t1 = src_end - half;
     const bool t1_before_src = t1 < src;
@@ -134,14 +134,14 @@ finline void ucs4_encode_3bytes_utf8_avx2_trailing(const u32 *src, const u32 *sr
     s2 = runtime_byte_rshift_128(s2, shl2 * 4);
     vec_a y = _mm256_set_m128i(s2, s1);
     vec_u8_128_a x1, x2;
-    __ucs4_encode_3bytes_utf8_avx2_impl(y, &x1, &x2);
+    simd_ucs4_utf8_3b_avx2_impl(y, &x1, &x2);
     *(vec_u8_128_u *)(dst + 0) = x1;
     // optimized to vpshufd + vmovq
     memcpy(dst + 16, &x2, 8);
 }
 
-#define __readbefore_bytes_write_ucs4_trailing_256 (32)
-#define __excess_bytes_write_ucs4_trailing_256 (24 - max_json_bytes_per_unicode)
+#define UTF8_READBEFORE_UCS4_TAIL_256 (32)
+#define UTF8_EXCESS_UCS4_TAIL_256 (24 - max_json_bytes_per_unicode)
 
 /* 
  * Encode UCS4 trailing to UTF-8.
@@ -151,7 +151,7 @@ finline void ucs4_encode_3bytes_utf8_avx2_trailing(const u32 *src, const u32 *sr
  *   vector in 3-bytes range
  * 4-bytes case is considered as *unlikely*.
  */
-finline u8 *bytes_write_ucs4_trailing_256(u8 *writer, const u32 *src, usize len) {
+finline u8 *enc_utf8_write_ucs4_tail_256(u8 *writer, const u32 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     vec_a *checker_masks = (vec_a *)&CheckerMasks;
 
@@ -210,7 +210,7 @@ ascii:;
                                   signed_cmpgt(vec, broadcast(0x7f));
         vec_a m = high_mask(m_not_ascii, len);
         // excess bytes written: 8 - max_json_bytes_per_unicode = 2
-        rw_fn(avx2_trailing_cvt)(src, src_end, writer);
+        rw_fn(avx2_tail_cvt)(writer, src, src_end);
         if (likely(testz(m))) {
             writer += len;
             goto finished;
@@ -271,7 +271,7 @@ _3bytes:;
                                    signed_cmpgt(vec, broadcast(0xffff));
         vec_a m = high_mask(m_not_3bytes, len);
         // excess bytes written: 24 - max_json_bytes_per_unicode = 18
-        ucs4_encode_3bytes_utf8_avx2_trailing(src, src_end, writer);
+        ucs4_encode_3bytes_utf8_avx2_trailing(writer, src, src_end);
         if (likely(testz(m))) {
             writer += len * 3;
             goto finished;
@@ -300,10 +300,10 @@ finished:;
     return writer;
 }
 
-#define __readbefore_bytes_write_ucs4_raw_utf8_trailing_256 (32)
-#define __excess_bytes_write_ucs4_raw_utf8_trailing_256 (24 - max_utf8_bytes_per_ucs4)
+#define UTF8_READBEFORE_UCS4_RAW_TAIL_256 (32)
+#define UTF8_EXCESS_UCS4_RAW_TAIL_256 (24 - max_utf8_bytes_per_ucs4)
 
-finline u8 *bytes_write_ucs4_raw_utf8_trailing_256(u8 *writer, const u32 *src, usize len) {
+finline u8 *enc_utf8_write_ucs4_raw_tail_256(u8 *writer, const u32 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     const u32 *const src_end = src + len;
     const u32 *const last_batch_start = src_end - READ_BATCH_COUNT;
@@ -345,7 +345,7 @@ ascii:;
         const vec_a m_not_ascii = signed_cmpgt(broadcast(0), vec) | signed_cmpgt(vec, broadcast(0x7f));
         vec_a m = high_mask(m_not_ascii, len);
         // excess bytes written: 8 - max_utf8_bytes_per_ucs4 = 4
-        rw_fn(avx2_trailing_cvt)(src, src_end, writer);
+        rw_fn(avx2_tail_cvt)(writer, src, src_end);
         if (likely(testz(m))) {
             writer += len;
             goto finished;
@@ -397,7 +397,7 @@ _3bytes:;
                                    signed_cmpgt(vec, broadcast(0xffff));
         vec_a m = high_mask(m_not_3bytes, len);
         // excess bytes written: 24 - max_utf8_bytes_per_ucs4 = 20
-        ucs4_encode_3bytes_utf8_avx2_trailing(src, src_end, writer);
+        ucs4_encode_3bytes_utf8_avx2_trailing(writer, src, src_end);
         if (likely(testz(m))) {
             writer += len * 3;
             goto finished;
@@ -427,4 +427,4 @@ finished:;
 #undef CTX_W
 #undef CTX_R
 
-#endif // SSRJSON_SIMD_AVX2_ENCODE_BYTES_UCS4_H
+#endif // SSRJSON_SIMD_AVX2_UTF8_UCS4_H

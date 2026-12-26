@@ -20,8 +20,8 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_DECODE_STR_CACHE_KEY_H
-#define SSRJSON_DECODE_STR_CACHE_KEY_H
+#ifndef SSRJSON_DECODE_UCS_KEY_CACHE_H
+#define SSRJSON_DECODE_UCS_KEY_CACHE_H
 #include "simd/cvt_long.h"
 
 finline void get_cache_key_hash_and_size_ucs1(const void **hash_string_ptr_addr, usize *hash_string_u8size_addr,
@@ -57,7 +57,7 @@ finline void get_cache_key_hash_and_size_ucs2(const void **hash_string_ptr_addr,
             temp_dst -= more;
             temp_src -= more;
             usize cnt = temp_count / 16;
-            for (usize i = 0; i < cnt; ++i) { __partial_cvt_16_u16_u8(&temp_dst, &temp_src); }
+            for (usize i = 0; i < cnt; ++i) { cvt_part_16_u16_u8(&temp_dst, &temp_src); }
         }
 #endif
         *hash_string_ptr_addr = temp_buffer;
@@ -96,7 +96,7 @@ finline void get_cache_key_hash_and_size_ucs4(const void **hash_string_ptr_addr,
             temp_dst -= more;
             temp_src -= more;
             usize cnt = temp_count / 8;
-            for (usize i = 0; i < cnt; ++i) { __partial_cvt_8_u32_u16(&temp_dst, &temp_src); }
+            for (usize i = 0; i < cnt; ++i) { cvt_part_8_u32_u16(&temp_dst, &temp_src); }
         } else {
             assert(tpsize == 1);
             assert(count <= 64);
@@ -110,7 +110,7 @@ finline void get_cache_key_hash_and_size_ucs4(const void **hash_string_ptr_addr,
             temp_dst -= more;
             temp_src -= more;
             usize cnt = temp_count / 8;
-            for (usize i = 0; i < cnt; ++i) { __partial_cvt_8_u32_u8(&temp_dst, &temp_src); }
+            for (usize i = 0; i < cnt; ++i) { cvt_part_8_u32_u8(&temp_dst, &temp_src); }
         }
 #endif
         *hash_string_ptr_addr = temp_buffer;
@@ -122,4 +122,4 @@ finline void get_cache_key_hash_and_size_ucs4(const void **hash_string_ptr_addr,
     }
 }
 
-#endif // SSRJSON_DECODE_STR_CACHE_KEY_H
+#endif // SSRJSON_DECODE_UCS_KEY_CACHE_H
