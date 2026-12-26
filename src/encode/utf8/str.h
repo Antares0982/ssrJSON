@@ -30,7 +30,7 @@
 #    include "simd/impl.h"
 #endif
 #include "shared.h"
-#include "simd/union_vector.h"
+#include "simd/vec.h"
 //
 #include "simd/compile_feature_check.h"
 /* write to u8, COMPILE_WRITE_UCS_LEVEL is always 1.*/
@@ -118,19 +118,19 @@ force_inline u8 *ssrjson_nofail b_buf_apd_ascii_str(u8 *writer, const u8 *src, u
 #    include "simd/scalar/utf8.h"
 #else
 /* UCS1 src. */
-force_inline void check_ascii_in_ucs1_and_get_done_count(vector_a vec, bool *out_checked, usize *out_done_count) {
-    vector_a *checker_masks = (vector_a *)&_CheckerMasks;
+force_inline void check_ascii_in_ucs1_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
 
-    vector_a t1 = checker_masks[0];
-    vector_a t2 = checker_masks[1];
-    vector_a t3 = checker_masks[2];
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u64 m;
 
     m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec);
 #    else
     // see CHECK_ESCAPE_LT512_USE_SIGNED_SATURATED_MINUS
-    vector_a m;
+    vec_a m;
     m = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec);
 #    endif
     bool checked = testz_escape_mask(m);
@@ -138,15 +138,14 @@ force_inline void check_ascii_in_ucs1_and_get_done_count(vector_a vec, bool *out
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline void check_ascii_in_ucs1_raw_utf8_and_get_done_count(vector_a vec, bool *out_checked,
-                                                                  usize *out_done_count) {
-    vector_a t = broadcast(0);
+force_inline void check_ascii_in_ucs1_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t = broadcast(0);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u64 m;
 
     m = signed_cmpgt_bitmask(t, vec);
 #    else
-    vector_a m;
+    vec_a m;
     m = signed_cmpgt(t, vec);
 #    endif
     bool checked = testz_escape_mask(m);
@@ -161,10 +160,10 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs1_encode_loop(u8 *dst, const u8 **sr
     usize len = *len_addr;
 
     // read
-    vector_a vec = *(const vector_u *)src;
+    vec_a vec = *(const vec_u *)src;
 
     // write
-    *(vector_u *)dst = vec;
+    *(vec_u *)dst = vec;
 
     // check
     usize done_count;
@@ -192,10 +191,10 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs1_encode_loop_raw_utf8(u8 *dst, cons
     usize len = *len_addr;
 
     // read
-    vector_a vec = *(const vector_u *)src;
+    vec_a vec = *(const vec_u *)src;
 
     // write
-    *(vector_u *)dst = vec;
+    *(vec_u *)dst = vec;
 
     // check
     usize done_count;
@@ -328,21 +327,21 @@ force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_wrapped(u8 *writer, co
 #    define COMPILE_WRITE_UCS_LEVEL 1
 #    include "compile_context/srw_in.inl.h"
 
-force_inline void check_ascii_in_ucs2_and_get_done_count(vector_a vec, bool *out_checked, usize *out_done_count) {
-    vector_a *checker_masks = (vector_a *)&_CheckerMasks;
+force_inline void check_ascii_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
 
-    vector_a t1 = checker_masks[0];
-    vector_a t2 = checker_masks[1];
-    vector_a t3 = checker_masks[2];
-    vector_a t4 = broadcast(0x7f);
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
+    vec_a t4 = broadcast(0x7f);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u32 m;
     m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
 #    elif SSRJSON_SIMD_X64
-    vector_a m;
+    vec_a m;
     m = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec) | signed_cmpgt(vec, t4);
 #    elif SSRJSON_SIMD_NEON
-    vector_a m;
+    vec_a m;
     m = (vec == t1) | (vec == t2) | (vec < t3) | (vec > t4);
 #    endif
     bool checked = testz_escape_mask(m);
@@ -350,18 +349,17 @@ force_inline void check_ascii_in_ucs2_and_get_done_count(vector_a vec, bool *out
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline void check_ascii_in_ucs2_raw_utf8_and_get_done_count(vector_a vec, bool *out_checked,
-                                                                  usize *out_done_count) {
-    vector_a t3 = broadcast(0);
-    vector_a t4 = broadcast(0x7f);
+force_inline void check_ascii_in_ucs2_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t3 = broadcast(0);
+    vec_a t4 = broadcast(0x7f);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u32 m;
     m = signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
 #    elif SSRJSON_SIMD_X64
-    vector_a m;
+    vec_a m;
     m = signed_cmpgt(t3, vec) | signed_cmpgt(vec, t4);
 #    elif SSRJSON_SIMD_NEON
-    vector_a m;
+    vec_a m;
     m = (vec < t3) | (vec > t4);
 #    endif
     bool checked = testz_escape_mask(m);
@@ -375,10 +373,10 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs2_encode_loop(u8 *dst, const u16 **s
     const u16 *src = *src_addr;
     usize len = *len_addr;
 
-    vector_a vec;
+    vec_a vec;
 
     // read
-    vec = *(const vector_u *)src;
+    vec = *(const vec_u *)src;
 
     // write
     cvt_to_dst(dst, vec);
@@ -408,10 +406,10 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs2_encode_loop_raw_utf8(u8 *dst, cons
     const u16 *src = *src_addr;
     usize len = *len_addr;
 
-    vector_a vec;
+    vec_a vec;
 
     // read
-    vec = *(const vector_u *)src;
+    vec = *(const vec_u *)src;
 
     // write
     cvt_to_dst(dst, vec);
@@ -435,17 +433,17 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs2_encode_loop_raw_utf8(u8 *dst, cons
     return dst;
 }
 
-force_inline void check_2bytes_in_ucs2_and_get_done_count(vector_a vec, bool *out_checked, usize *out_done_count) {
-    vector_a t1 = broadcast(0x80);
-    vector_a t2 = broadcast(0x7ff);
+force_inline void check_2bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t1 = broadcast(0x80);
+    vec_a t2 = broadcast(0x7ff);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u32 m;
     m = unsigned_cmpgt_bitmask(t1, vec) | unsigned_cmpgt_bitmask(vec, t2);
 #    elif SSRJSON_SIMD_X64
-    vector_a m;
+    vec_a m;
     m = signed_cmpgt(t1, vec) | signed_cmpgt(vec, t2);
 #    else
-    vector_a m;
+    vec_a m;
     m = (vec < t1) | (vec > t2);
 #    endif
     bool checked = testz_escape_mask(m);
@@ -459,10 +457,10 @@ force_inline ssrjson_nofail u8 *_2bytes_in_ucs2_encode_loop(u8 *dst, const u16 *
     const u16 *src = *src_addr;
     usize len = *len_addr;
 
-    vector_a vec;
+    vec_a vec;
 
     // read
-    vec = *(const vector_u *)src;
+    vec = *(const vec_u *)src;
 
     // write
 #    if SSRJSON_SIMD_X64
@@ -496,10 +494,10 @@ force_inline ssrjson_nofail u8 *_2bytes_in_ucs2_encode_loop(u8 *dst, const u16 *
     return dst;
 }
 
-force_inline void check_3bytes_in_ucs2_and_get_done_count(vector_a vec, bool *out_checked, usize *out_done_count) {
-    vector_a t1 = broadcast(0x800);
-    vector_a t2 = broadcast(0xd7ff);
-    vector_a t3 = broadcast(0xe000);
+force_inline void check_3bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t1 = broadcast(0x800);
+    vec_a t2 = broadcast(0xd7ff);
+    vec_a t3 = broadcast(0xe000);
 
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u32 m;
@@ -507,11 +505,11 @@ force_inline void check_3bytes_in_ucs2_and_get_done_count(vector_a vec, bool *ou
     m = unsigned_cmplt_bitmask(vec, t1) | (unsigned_cmpgt_bitmask(vec, t2) & unsigned_cmplt_bitmask(vec, t3));
 #    elif SSRJSON_SIMD_X64
     // see CHECK_ESCAPE_LT512_USE_SIGNED_SATURATED_MINUS
-    vector_a m;
+    vec_a m;
     // use 2 signed_cmpgt to do unsigned range check
     m = unsigned_saturate_minus(t1, vec) | (signed_cmpgt(vec, t2) & signed_cmpgt(t3, vec));
 #    elif SSRJSON_SIMD_NEON
-    vector_a m;
+    vec_a m;
     m = (vec < t1) | ((vec > t2) & (vec < t3));
 #    endif
     bool checked = testz_escape_mask(m);
@@ -528,10 +526,10 @@ force_inline ssrjson_nofail u8 *_3bytes_in_ucs2_encode_loop(u8 *dst, const u16 *
     const u16 *src = *src_addr;
     usize len = *len_addr;
 
-    vector_a vec;
+    vec_a vec;
 
     // read
-    vec = *(const vector_u *)src;
+    vec = *(const vec_u *)src;
 
     // write
 #    if SSRJSON_SIMD_X64
@@ -718,21 +716,21 @@ force_inline u8 *bytes_write_ucs2_raw_utf8_wrapped(u8 *writer, const u16 *src, u
 #    define COMPILE_WRITE_UCS_LEVEL 1
 #    include "compile_context/srw_in.inl.h"
 
-force_inline void check_ascii_in_ucs4_and_get_done_count(vector_a vec, bool *out_checked, usize *out_done_count) {
-    vector_a *checker_masks = (vector_a *)&_CheckerMasks;
+force_inline void check_ascii_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
 
-    vector_a t1 = checker_masks[0];
-    vector_a t2 = checker_masks[1];
-    vector_a t3 = checker_masks[2];
-    vector_a t4 = broadcast(0x7f);
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
+    vec_a t4 = broadcast(0x7f);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u32 m;
     m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
 #    elif SSRJSON_SIMD_X64
-    vector_a m;
+    vec_a m;
     m = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec) | signed_cmpgt(vec, t4);
 #    elif SSRJSON_SIMD_NEON
-    vector_a m;
+    vec_a m;
     m = (vec == t1) | (vec == t2) | (vec < t3) | (vec > t4);
 #    endif
     bool checked = testz_escape_mask(m);
@@ -740,18 +738,17 @@ force_inline void check_ascii_in_ucs4_and_get_done_count(vector_a vec, bool *out
     if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
 }
 
-force_inline void check_ascii_in_ucs4_raw_utf8_and_get_done_count(vector_a vec, bool *out_checked,
-                                                                  usize *out_done_count) {
-    vector_a t3 = broadcast(0);
-    vector_a t4 = broadcast(0x7f);
+force_inline void check_ascii_in_ucs4_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t3 = broadcast(0);
+    vec_a t4 = broadcast(0x7f);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u32 m;
     m = signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
 #    elif SSRJSON_SIMD_X64
-    vector_a m;
+    vec_a m;
     m = signed_cmpgt(t3, vec) | signed_cmpgt(vec, t4);
 #    elif SSRJSON_SIMD_NEON
-    vector_a m;
+    vec_a m;
     m = (vec < t3) | (vec > t4);
 #    endif
     bool checked = testz_escape_mask(m);
@@ -765,10 +762,10 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs4_encode_loop(u8 *dst, const u32 **s
     const u32 *src = *src_addr;
     usize len = *len_addr;
 
-    vector_a vec;
+    vec_a vec;
 
     // read
-    vec = *(const vector_u *)src;
+    vec = *(const vec_u *)src;
 
     // write
     cvt_to_dst(dst, vec);
@@ -798,10 +795,10 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs4_encode_loop_raw_utf8(u8 *dst, cons
     const u32 *src = *src_addr;
     usize len = *len_addr;
 
-    vector_a vec;
+    vec_a vec;
 
     // read
-    vec = *(const vector_u *)src;
+    vec = *(const vec_u *)src;
 
     // write
     cvt_to_dst(dst, vec);
@@ -825,17 +822,17 @@ force_inline ssrjson_nofail u8 *ascii_in_ucs4_encode_loop_raw_utf8(u8 *dst, cons
     return dst;
 }
 
-force_inline void check_2bytes_in_ucs4_and_get_done_count(vector_a vec, bool *out_checked, usize *out_done_count) {
-    vector_a t1 = broadcast(0x80);
-    vector_a t2 = broadcast(0x7ff);
+force_inline void check_2bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t1 = broadcast(0x80);
+    vec_a t2 = broadcast(0x7ff);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u32 m;
     m = unsigned_cmpgt_bitmask(t1, vec) | unsigned_cmpgt_bitmask(vec, t2);
 #    elif SSRJSON_SIMD_X64
-    vector_a m;
+    vec_a m;
     m = signed_cmpgt(t1, vec) | signed_cmpgt(vec, t2);
 #    elif SSRJSON_SIMD_NEON
-    vector_a m;
+    vec_a m;
     m = (vec < t1) | (vec > t2);
 #    endif
     bool checked = testz_escape_mask(m);
@@ -849,10 +846,10 @@ force_inline ssrjson_nofail u8 *_2bytes_in_ucs4_encode_loop(u8 *dst, const u32 *
     const u32 *src = *src_addr;
     usize len = *len_addr;
 
-    vector_a vec;
+    vec_a vec;
 
     // read
-    vec = *(const vector_u *)src;
+    vec = *(const vec_u *)src;
 
     // write
 #    if SSRJSON_SIMD_X64
@@ -886,21 +883,21 @@ force_inline ssrjson_nofail u8 *_2bytes_in_ucs4_encode_loop(u8 *dst, const u32 *
     return dst;
 }
 
-force_inline void check_3bytes_in_ucs4_and_get_done_count(vector_a vec, bool *out_checked, usize *out_done_count) {
-    vector_a t1 = broadcast(0x800);
-    vector_a t2 = broadcast(0xd7ff);
-    vector_a t3 = broadcast(0xe000);
-    vector_a t4 = broadcast(0xffff);
+force_inline void check_3bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t1 = broadcast(0x800);
+    vec_a t2 = broadcast(0xd7ff);
+    vec_a t3 = broadcast(0xe000);
+    vec_a t4 = broadcast(0xffff);
 
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     u32 m;
     m = unsigned_cmpgt_bitmask(t1, vec) | (unsigned_cmpgt_bitmask(vec, t2) & unsigned_cmpgt_bitmask(t3, vec)) |
         unsigned_cmpgt_bitmask(vec, t4);
 #    elif SSRJSON_SIMD_X64
-    vector_a m;
+    vec_a m;
     m = signed_cmpgt(t1, vec) | (signed_cmpgt(vec, t2) & signed_cmpgt(t3, vec)) | signed_cmpgt(vec, t4);
 #    elif SSRJSON_SIMD_NEON
-    vector_a m;
+    vec_a m;
     m = (vec < t1) | ((vec > t2) & (vec < t3)) | (vec > t4);
 #    endif
     bool checked = testz_escape_mask(m);
@@ -914,10 +911,10 @@ force_inline ssrjson_nofail u8 *_3bytes_in_ucs4_encode_loop(u8 *dst, const u32 *
     const u32 *src = *src_addr;
     usize len = *len_addr;
 
-    vector_a vec;
+    vec_a vec;
 
     // read
-    vec = *(const vector_u *)src;
+    vec = *(const vec_u *)src;
 
     // write
 #    if SSRJSON_SIMD_X64

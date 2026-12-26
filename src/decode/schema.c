@@ -56,7 +56,7 @@ static void helper_unlock(void) { PyMutex_Unlock(&HelperMutex); }
 /* typing.get_type_hints copies class dicts with dict(vars(cls)), which fails when publish() adds to one meanwhile.
  * No lock may be held around either: annotations and metaclass setters may import a module whose importer is
  * waiting in loads(type=...). So publishes are only counted, and a copy that overlapped one is retried. */
-static Py_ssize_t PublishActive;
+static ssize PublishActive;
 static u64 PublishCount;
 
 static void publish_begin(void) { __atomic_fetch_add(&PublishActive, 1, __ATOMIC_SEQ_CST); }
@@ -109,10 +109,10 @@ static PyObject *HelperFields = NULL;
 
 static int schema_traverse(PyObject *op, visitproc visit, void *arg) {
     SchemaNode *self = (SchemaNode *)op;
-    for (Py_ssize_t i = 0; i < Py_SIZE(self); i++) { Py_VISIT(self->children[i]); }
+    for (ssize i = 0; i < Py_SIZE(self); i++) { Py_VISIT(self->children[i]); }
     Py_VISIT(self->cls);
     for (int i = 0; i < SCHEMA_WRAPPER_KINDS; i++) { Py_VISIT(self->wrappers[i]); }
-    for (Py_ssize_t i = 0; i < self->nfields; i++) {
+    for (ssize i = 0; i < self->nfields; i++) {
         SchemaField *field = &self->fields[i];
         Py_VISIT(field->name);
         Py_VISIT(field->node);
@@ -124,10 +124,10 @@ static int schema_traverse(PyObject *op, visitproc visit, void *arg) {
 
 static int schema_clear(PyObject *op) {
     SchemaNode *self = (SchemaNode *)op;
-    for (Py_ssize_t i = 0; i < Py_SIZE(self); i++) { Py_CLEAR(self->children[i]); }
+    for (ssize i = 0; i < Py_SIZE(self); i++) { Py_CLEAR(self->children[i]); }
     Py_CLEAR(self->cls);
     for (int i = 0; i < SCHEMA_WRAPPER_KINDS; i++) { Py_CLEAR(self->wrappers[i]); }
-    for (Py_ssize_t i = 0; i < self->nfields; i++) {
+    for (ssize i = 0; i < self->nfields; i++) {
         SchemaField *field = &self->fields[i];
         Py_CLEAR(field->node);
         Py_CLEAR(field->default_value);
@@ -141,7 +141,7 @@ static void schema_dealloc(PyObject *op) {
     PyObject_GC_UnTrack(op);
     schema_clear(op);
     // the lookup table borrows the names
-    for (Py_ssize_t i = 0; i < self->nfields; i++) { Py_CLEAR(self->fields[i].name); }
+    for (ssize i = 0; i < self->nfields; i++) { Py_CLEAR(self->fields[i].name); }
     SSRJSON_FREE(self->fields);
     SSRJSON_FREE(self->table);
     PyObject_GC_Del(op);
@@ -164,7 +164,7 @@ static SchemaNode *install_node(SchemaNode **slot, SchemaNode *node) {
     return expected;
 }
 
-static SchemaNode *schema_node_new(SchemaKind kind, Py_ssize_t nchildren) {
+static SchemaNode *schema_node_new(SchemaKind kind, ssize nchildren) {
     SchemaNode *node = PyObject_GC_NewVar(SchemaNode, &SchemaNode_Type, nchildren);
     if (!node) return NULL;
     node->kind = kind;
@@ -333,10 +333,10 @@ static int check_layout(PyTypeObject *cls) {
 }
 
 /* Offset of the writable object slot that stores `name`, or 0 when the field goes through setattr. */
-static Py_ssize_t find_slot_offset(PyTypeObject *cls, PyObject *name) {
+static ssize find_slot_offset(PyTypeObject *cls, PyObject *name) {
     PyObject *mro = cls->tp_mro;
     if (!mro || !PyTuple_Check(mro)) return 0;
-    for (Py_ssize_t i = 0; i < PyTuple_GET_SIZE(mro); i++) {
+    for (ssize i = 0; i < PyTuple_GET_SIZE(mro); i++) {
         PyObject *base = PyTuple_GET_ITEM(mro, i);
         PyObject *dict = PyType_Check(base) ? ((PyTypeObject *)base)->tp_dict : NULL;
         if (!dict) continue;
@@ -347,7 +347,7 @@ static Py_ssize_t find_slot_offset(PyTypeObject *cls, PyObject *name) {
             return 0;
         }
         if (r == 0) continue;
-        Py_ssize_t offset = 0;
+        ssize offset = 0;
         if (Py_IS_TYPE(descr, &PyMemberDescr_Type) && PyType_IsSubtype(cls, PyDescr_TYPE(descr))) {
             PyMemberDef *member = ((PyMemberDescrObject *)descr)->d_member;
             if (member->type == Py_T_OBJECT_EX && !(member->flags & Py_READONLY)) offset = member->offset;
@@ -359,8 +359,8 @@ static Py_ssize_t find_slot_offset(PyTypeObject *cls, PyObject *name) {
 }
 
 static int build_field_table(SchemaNode *node) {
-    Py_ssize_t ninput = 0;
-    for (Py_ssize_t i = 0; i < node->nfields; i++) ninput += node->fields[i].init;
+    ssize ninput = 0;
+    for (ssize i = 0; i < node->nfields; i++) ninput += node->fields[i].init;
     usize cap = 1;
     while (cap < ssrjson_cast(usize, ninput) * 2 + 1) cap <<= 1;
     node->table = ssrjson_calloc(cap, sizeof(SchemaFieldSlot));
@@ -369,7 +369,7 @@ static int build_field_table(SchemaNode *node) {
         return -1;
     }
     node->table_mask = cap - 1;
-    for (Py_ssize_t i = 0; i < node->nfields; i++) {
+    for (ssize i = 0; i < node->nfields; i++) {
         SchemaField *field = &node->fields[i];
         if (!field->init) continue;
         u64 hash = schema_str_hash(field->name);
@@ -423,7 +423,7 @@ static SchemaNode *compile_dataclass(PyObject **pending, PyTypeObject *cls) {
         goto fail;
     }
     PyObject *fields = PyTuple_GET_ITEM(desc, 0);
-    Py_ssize_t nfields = PyTuple_GET_SIZE(fields);
+    ssize nfields = PyTuple_GET_SIZE(fields);
     if (nfields) {
         node->fields = ssrjson_calloc((usize)nfields, sizeof(SchemaField));
         if (!node->fields) {
@@ -432,7 +432,7 @@ static SchemaNode *compile_dataclass(PyObject **pending, PyTypeObject *cls) {
         }
         node->nfields = nfields;
     }
-    for (Py_ssize_t i = 0; i < nfields; i++) {
+    for (ssize i = 0; i < nfields; i++) {
         PyObject *item = PyTuple_GET_ITEM(fields, i);
         if (!PyTuple_Check(item) || PyTuple_GET_SIZE(item) != 5 || !PyUnicode_CheckExact(PyTuple_GET_ITEM(item, 0))) {
             PyErr_SetString(PyExc_SystemError, "invalid dataclass field description");
@@ -459,8 +459,8 @@ static SchemaNode *compile_dataclass(PyObject **pending, PyTypeObject *cls) {
         field->slot_offset = find_slot_offset(cls, field->name);
     }
     // the guess is compared with the raw key, so it skips fields without input or without an ASCII name
-    Py_ssize_t guess = nfields;
-    for (Py_ssize_t i = nfields - 1; i >= 0; i--) {
+    ssize guess = nfields;
+    for (ssize i = nfields - 1; i >= 0; i--) {
         node->fields[i].next_guess = guess;
         if (node->fields[i].init && node->fields[i].ascii_name) guess = i;
     }
@@ -489,7 +489,7 @@ static SchemaNode *compile_container(PyObject **pending, PyObject *tp, PyObject 
     if (r < 0) return NULL;
     if (r == 0) return compile_type(pending, origin);
     SchemaNode *node = NULL;
-    Py_ssize_t nargs = PyTuple_Check(args) ? PyTuple_GET_SIZE(args) : -1;
+    ssize nargs = PyTuple_Check(args) ? PyTuple_GET_SIZE(args) : -1;
     if (origin == (PyObject *)&PyList_Type && nargs == 1) {
         SchemaNode *child = compile_type(pending, PyTuple_GET_ITEM(args, 0));
         if (child) node = schema_node_with_child(SCHEMA_LIST, child);
@@ -505,7 +505,7 @@ static SchemaNode *compile_container(PyObject **pending, PyObject *tp, PyObject 
         if (child) node = schema_node_with_child(SCHEMA_TUPLE, child);
     } else if (origin == (PyObject *)&PyTuple_Type && nargs >= 0) {
         node = schema_node_new(SCHEMA_FIXED_TUPLE, nargs);
-        for (Py_ssize_t i = 0; node && i < nargs; i++) {
+        for (ssize i = 0; node && i < nargs; i++) {
             PyObject *arg = PyTuple_GET_ITEM(args, i);
             node->children[i] = arg == Py_Ellipsis ? unsupported(tp) : compile_type(pending, arg);
             if (!node->children[i]) Py_CLEAR(node);
@@ -610,7 +610,7 @@ static int publish(PyObject *pending) {
     if (!published) return -1;
     int ret = 0;
     publish_begin();
-    Py_ssize_t pos = 0;
+    ssize pos = 0;
     PyObject *cls, *node;
     while (PyDict_Next(pending, &pos, &cls, &node)) {
         SchemaNode *existing;
@@ -636,7 +636,7 @@ fail:;
     PyObject *type, *value, *tb;
     PyErr_Fetch(&type, &value, &tb);
 #endif
-    for (Py_ssize_t i = 0; i < PyList_GET_SIZE(published); i++) {
+    for (ssize i = 0; i < PyList_GET_SIZE(published); i++) {
         if (PyType_Type.tp_setattro(PyList_GET_ITEM(published, i), StrSchemaAttr, NULL) < 0) PyErr_Clear();
     }
 #if PY_MINOR_VERSION >= 12
@@ -672,18 +672,18 @@ int ssrjson_schema_resolve(PyObject *tp, SchemaNode **out) {
  * Decoding support
  *============================================================================*/
 
-PyObject *ssrjson_schema_build_dataclass(SchemaNode *node, PyObject **slots, Py_ssize_t *missing) {
+PyObject *ssrjson_schema_build_dataclass(SchemaNode *node, PyObject **slots, ssize *missing) {
     SchemaField *fields = node->fields;
-    Py_ssize_t nfields = node->nfields;
+    ssize nfields = node->nfields;
     PyObject *obj = NULL;
     *missing = -1;
-    for (Py_ssize_t i = 0; i < nfields; i++) {
+    for (ssize i = 0; i < nfields; i++) {
         if (!slots[i] && fields[i].init && !fields[i].default_value && !fields[i].default_factory) {
             *missing = i;
             goto fail;
         }
     }
-    for (Py_ssize_t i = 0; i < nfields; i++) {
+    for (ssize i = 0; i < nfields; i++) {
         if (slots[i]) continue;
         if (fields[i].default_factory) {
             slots[i] = PyObject_CallNoArgs(fields[i].default_factory);
@@ -696,7 +696,7 @@ PyObject *ssrjson_schema_build_dataclass(SchemaNode *node, PyObject **slots, Py_
     obj = cls->tp_alloc(cls, 0);
     if (!obj) goto fail;
     // declaration order, so instance dicts share keys with ones built by __init__
-    for (Py_ssize_t i = 0; i < nfields; i++) {
+    for (ssize i = 0; i < nfields; i++) {
         PyObject *value = slots[i];
         if (!value) continue;
         slots[i] = NULL;
@@ -717,13 +717,13 @@ PyObject *ssrjson_schema_build_dataclass(SchemaNode *node, PyObject **slots, Py_
     return obj;
 fail:
     Py_XDECREF(obj);
-    for (Py_ssize_t i = 0; i < nfields; i++) { Py_CLEAR(slots[i]); }
+    for (ssize i = 0; i < nfields; i++) { Py_CLEAR(slots[i]); }
     return NULL;
 }
 
-static PyObject *format_path(const TypedFrame *frames, Py_ssize_t depth, PyObject *const *stack) {
+static PyObject *format_path(const TypedFrame *frames, ssize depth, PyObject *const *stack) {
     PyObject *path = PyUnicode_FromString("$");
-    for (Py_ssize_t i = 0; path && i < depth; i++) {
+    for (ssize i = 0; path && i < depth; i++) {
         const TypedFrame *frame = &frames[i];
         PyObject *part;
         switch (frame->node->kind) {
@@ -744,7 +744,7 @@ static PyObject *format_path(const TypedFrame *frames, Py_ssize_t depth, PyObjec
     return path;
 }
 
-void ssrjson_typed_error(const TypedFrame *frames, Py_ssize_t depth, PyObject *const *stack, usize pos, const char *fmt,
+void ssrjson_typed_error(const TypedFrame *frames, ssize depth, PyObject *const *stack, usize pos, const char *fmt,
                          ...) {
     va_list vargs;
     va_start(vargs, fmt);
@@ -753,7 +753,7 @@ void ssrjson_typed_error(const TypedFrame *frames, Py_ssize_t depth, PyObject *c
     if (!msg) return;
     PyObject *path = format_path(frames, depth, stack);
     if (path) {
-        PyErr_Format(JSONDecodeError, "%U at %U, at position %zu", msg, path, (size_t)pos);
+        PyErr_Format(JSONDecodeError, "%U at %U, at position %zu", msg, path, (usize)pos);
         Py_DECREF(path);
     }
     Py_DECREF(msg);
@@ -767,7 +767,7 @@ static PyObject *helper_module_name(PyObject *module) {
     PyObject *name = PyModule_GetNameObject(module);
     if (!name) return NULL;
     // "ssrjson.ssrjson" inside the package, plain "ssrjson" when the extension sits on sys.path itself
-    Py_ssize_t dot = PyUnicode_FindChar(name, '.', 0, PyUnicode_GET_LENGTH(name), -1);
+    ssize dot = PyUnicode_FindChar(name, '.', 0, PyUnicode_GET_LENGTH(name), -1);
     PyObject *ret;
     if (dot == -2) {
         ret = NULL;

@@ -301,7 +301,7 @@ force_inline int get_cpuid_max(void) {
  *============================================================================*/
 
 /* Macros used for loop unrolling and other purpose. */
-#define count_of(x) ((sizeof(x) / sizeof(0 [x])) / ((size_t)(!(sizeof(x) % sizeof(0 [x])))))
+#define count_of(x) ((sizeof(x) / sizeof(0 [x])) / ((usize)(!(sizeof(x) % sizeof(0 [x])))))
 
 #define repeat_call_16(x) {x x x x x x x x x x x x x x x x}
 
@@ -423,7 +423,7 @@ __extension__ typedef unsigned __int128 u128;
 /*==============================================================================
  * KHash
  *============================================================================*/
-force_inline void *ssrjson_calloc(size_t num, size_t size) {
+force_inline void *ssrjson_calloc(usize num, usize size) {
     void *ret = SSRJSON_MALLOC(num * size);
     if (unlikely(!ret)) { return NULL; }
     memset(ret, 0, num * size);

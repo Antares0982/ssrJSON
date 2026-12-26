@@ -62,29 +62,29 @@
 
 force_inline u64 len_to_maskz(usize len) { return _LenToMaskZTable[len]; }
 
-force_inline vector_a_u32_512 cvt_u16_to_u32_512(vector_a_u16_256 y) { return _mm512_cvtepu16_epi32(y); }
+force_inline vec_u32_512_a cvt_u16_to_u32_512(vec_u16_256_a y) { return _mm512_cvtepu16_epi32(y); }
 
-force_inline vector_a_u32_512 cvt_u8_to_u32_512(vector_a_u8_128 x) { return _mm512_cvtepu8_epi32(x); }
+force_inline vec_u32_512_a cvt_u8_to_u32_512(vec_u8_128_a x) { return _mm512_cvtepu8_epi32(x); }
 
-force_inline vector_a_u16_256 cvt_u32_to_u16_512(vector_a_u32_512 z) {
-    vector_a_u32_128 x1 = extract_128_from_512(z, 0);
-    vector_a_u32_128 x2 = extract_128_from_512(z, 1);
-    vector_a_u32_128 x3 = extract_128_from_512(z, 2);
-    vector_a_u32_128 x4 = extract_128_from_512(z, 3);
-    vector_a_u32_256 y1 = _mm256_set_m128i(x3, x1);
-    vector_a_u32_256 y2 = _mm256_set_m128i(x4, x2);
+force_inline vec_u16_256_a cvt_u32_to_u16_512(vec_u32_512_a z) {
+    vec_u32_128_a x1 = extract_128_from_512(z, 0);
+    vec_u32_128_a x2 = extract_128_from_512(z, 1);
+    vec_u32_128_a x3 = extract_128_from_512(z, 2);
+    vec_u32_128_a x4 = extract_128_from_512(z, 3);
+    vec_u32_256_a y1 = _mm256_set_m128i(x3, x1);
+    vec_u32_256_a y2 = _mm256_set_m128i(x4, x2);
     return _mm256_packus_epi32(y1, y2);
 }
 
-force_inline vector_a_u8_256 cvt_u16_to_u8_512(vector_a_u16_512 z) {
-    vector_a_u32_128 x1 = extract_128_from_512(z, 0);
-    vector_a_u32_128 x2 = extract_128_from_512(z, 1);
-    vector_a_u32_128 x3 = extract_128_from_512(z, 2);
-    vector_a_u32_128 x4 = extract_128_from_512(z, 3);
+force_inline vec_u8_256_a cvt_u16_to_u8_512(vec_u16_512_a z) {
+    vec_u32_128_a x1 = extract_128_from_512(z, 0);
+    vec_u32_128_a x2 = extract_128_from_512(z, 1);
+    vec_u32_128_a x3 = extract_128_from_512(z, 2);
+    vec_u32_128_a x4 = extract_128_from_512(z, 3);
     /* y1 = A|C */
-    vector_a_u32_256 y1 = _mm256_set_m128i(x3, x1);
+    vec_u32_256_a y1 = _mm256_set_m128i(x3, x1);
     /* y2 = B|D */
-    vector_a_u32_256 y2 = _mm256_set_m128i(x4, x2);
+    vec_u32_256_a y2 = _mm256_set_m128i(x4, x2);
     return _mm256_packus_epi16(y1, y2);
 }
 

@@ -38,13 +38,13 @@
 #include "compile_context/srw_in.inl.h"
 
 extern const dst_t ControlEscapeTable[256 * 8];
-extern const Py_ssize_t _ControlJump[256];
+extern const ssize _ControlJump[256];
 
 force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
     register usize len = *len_addr;
     register const src_t *src = *src_addr;
     while (len >= READ_BATCH_COUNT) {
-        vector_a x = *(vector_u *)src;
+        vec_a x = *(vec_u *)src;
         avx512_bitmask_t escape_mask = get_escape_bitmask(x);
         cvt_to_dst(dst, x);
         if (likely(!escape_mask)) {
@@ -70,7 +70,7 @@ force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, cons
 }
 
 force_inline ssrjson_nofail dst_t *encode_trailing_copy_with_cvt(register dst_t *dst, const src_t *src, usize len) {
-    vector_a vec;
+    vec_a vec;
     usize maskz = len_to_maskz(len);
     vec = maskz_loadu(maskz, src);
     avx512_bitmask_t bitmask = get_escape_bitmask(vec);

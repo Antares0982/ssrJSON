@@ -71,17 +71,17 @@ force_inline EncodeCtnWithIndex *get_encode_obj_stack_buffer(void) { return _Enc
  * Below f16 utilities are derived from NumPy (https://github.com/numpy/numpy).
  * See: https://github.com/numpy/numpy/blob/main/LICENSE.txt
  */
-force_inline double f16_to_f64(u16 h) {
+force_inline f64 f16_to_f64(u16 h) {
 #if defined(__AVX512FP16__)
     /* x86 AVX-512 FP16: hardware f16 -> f64 */
-    double ret;
+    f64 ret;
     _mm_store_sd(&ret, _mm_cvtph_pd(_mm_castsi128_ph(_mm_cvtsi32_si128(h))));
     return ret;
 #elif defined(__ARM_FP16_FORMAT_IEEE)
     /* ARM: use native __fp16 type */
     __fp16 f16;
     memcpy(&f16, &h, 2);
-    return ssrjson_cast(double, f16);
+    return ssrjson_cast(f64, f16);
 #else
     /* Software bit manipulation: f16 -> f64 directly (no intermediate f32) */
     u16 h_exp = (h & 0x7c00u);
@@ -93,7 +93,7 @@ force_inline double f16_to_f64(u16 h) {
             u16 h_sig = (h & 0x03ffu);
             if (h_sig == 0) {
                 /* 0.0 */
-                double result;
+                f64 result;
                 memcpy(&result, &d_sgn, 8);
                 return result;
             }
@@ -106,21 +106,21 @@ force_inline double f16_to_f64(u16 h) {
             u64 d_exp = ssrjson_cast(u64, 1023 - 15 - h_exp) << 52;
             u64 d_sig = ssrjson_cast(u64, h_sig & 0x03ffu) << 42;
             u64 bits = d_sgn + d_exp + d_sig;
-            double result;
+            f64 result;
             memcpy(&result, &bits, 8);
             return result;
         }
         case 0x7c00u: {
             /* exponent all-one: Inf or NaN */
             u64 bits = d_sgn + 0x7ff0000000000000ULL + (ssrjson_cast(u64, h & 0x03ffu) << 42);
-            double result;
+            f64 result;
             memcpy(&result, &bits, 8);
             return result;
         }
         default: {
             /* normalized: bias adjust + shift in one step */
             u64 bits = d_sgn + (ssrjson_cast(u64, (h & 0x7fffu) + 0xfc000u) << 42);
-            double result;
+            f64 result;
             memcpy(&result, &bits, 8);
             return result;
         }
@@ -128,17 +128,17 @@ force_inline double f16_to_f64(u16 h) {
 #endif
 }
 
-force_inline float f16_to_f32(u16 h) {
+force_inline f32 f16_to_f32(u16 h) {
 #if defined(__AVX512FP16__)
     /* x86 AVX-512 FP16: hardware f16 -> f32 */
-    float ret;
+    f32 ret;
     _mm_store_ss(&ret, _mm_cvtph_ps(_mm_cvtsi32_si128(bits_)));
     return ret;
 #elif defined(__ARM_FP16_FORMAT_IEEE)
     /* ARM: use native __fp16 type */
     __fp16 f16;
     memcpy(&f16, &h, 2);
-    return ssrjson_cast(float, f16);
+    return ssrjson_cast(f32, f16);
 #else
     /* Software bit manipulation: f16 -> f32 */
     u16 h_exp = (h & 0x7c00u);
@@ -148,7 +148,7 @@ force_inline float f16_to_f32(u16 h) {
             u16 h_sig = (h & 0x03ffu);
             // Signed zero
             if (h_sig == 0) {
-                float result;
+                f32 result;
                 memcpy(&result, &f_sgn, 4);
                 return result;
             }
@@ -161,7 +161,7 @@ force_inline float f16_to_f32(u16 h) {
             u32 f_exp = (ssrjson_cast(u32, 127 - 15 - h_exp)) << 23;
             u32 f_sig = (ssrjson_cast(u32, h_sig & 0x03ffu)) << 13;
             u32 f = f_sgn + f_exp + f_sig;
-            float result;
+            f32 result;
             memcpy(&result, &f, 4);
             return result;
         }
@@ -169,7 +169,7 @@ force_inline float f16_to_f32(u16 h) {
         {
             // All-ones exponent and a copy of the significand
             u32 f = f_sgn + 0x7f800000u + ((ssrjson_cast(u32, h & 0x03ffu)) << 13);
-            float result;
+            f32 result;
             memcpy(&result, &f, 4);
             return result;
         }
@@ -177,7 +177,7 @@ force_inline float f16_to_f32(u16 h) {
         {
             // Just need to adjust the exponent and shift
             u32 f = f_sgn + (((ssrjson_cast(u32, h & 0x7fffu) + 0x1c000u)) << 13);
-            float result;
+            f32 result;
             memcpy(&result, &f, 4);
             return result;
         }
@@ -185,18 +185,18 @@ force_inline float f16_to_f32(u16 h) {
 #endif
 }
 
-force_inline Py_ssize_t get_indent_char_count(Py_ssize_t cur_nested_depth, Py_ssize_t indent_level) {
+force_inline ssize get_indent_char_count(ssize cur_nested_depth, ssize indent_level) {
     return indent_level ? (indent_level * cur_nested_depth + 1) : 0;
 }
 
 #define ENCODE_STRING_PADDING_MAX (4 * SSRJSON_ENCODE_MAX_RECURSION + 128)
-static_assert(ENCODE_STRING_PADDING_MAX < PY_SSIZE_T_MAX / 4, "String padding bound");
+static_assert(ENCODE_STRING_PADDING_MAX < SSR_SSIZE_MAX / 4, "String padding bound");
 #define ENCODE_STRING_LEN_MAX_EXACT(_unit_size_) \
-    ((PY_SSIZE_T_MAX / (_unit_size_) - ENCODE_STRING_PADDING_MAX) / max_json_bytes_per_unicode)
+    ((SSR_SSIZE_MAX / (_unit_size_) - ENCODE_STRING_PADDING_MAX) / max_json_bytes_per_unicode)
 #if SSRJSON_IS_AARCH64 && defined(SSRJSON_64BIT)
 /* Large padding falls back to exact bounds. */
 #    define ENCODE_STRING_LEN_MAX(_unit_size_) \
-        ssrjson_min(PY_SSIZE_T_MAX / 8 / (_unit_size_), ENCODE_STRING_LEN_MAX_EXACT(_unit_size_))
+        ssrjson_min(SSR_SSIZE_MAX / 8 / (_unit_size_), ENCODE_STRING_LEN_MAX_EXACT(_unit_size_))
 #else
 #    define ENCODE_STRING_LEN_MAX(_unit_size_) ENCODE_STRING_LEN_MAX_EXACT(_unit_size_)
 #endif
@@ -207,13 +207,12 @@ force_inline EncodeContainerType get_encode_ctn_type(ssrjson_compiletime bool is
     return EncodeContainerType_List << unlikely(is_tuple);
 }
 
-force_inline void extract_index_and_type(EncodeCtnWithIndex *ctn_with_index, Py_ssize_t *index,
-                                         EncodeContainerType *type) {
-    *index = ssrjson_cast(Py_ssize_t, ctn_with_index->index_and_type >> 2);
+force_inline void extract_index_and_type(EncodeCtnWithIndex *ctn_with_index, ssize *index, EncodeContainerType *type) {
+    *index = ssrjson_cast(ssize, ctn_with_index->index_and_type >> 2);
     *type = ctn_with_index->index_and_type & 0x3;
 }
 
-force_inline void set_index_and_type(EncodeCtnWithIndex *ctn_with_index, Py_ssize_t index, EncodeContainerType type) {
+force_inline void set_index_and_type(EncodeCtnWithIndex *ctn_with_index, ssize index, EncodeContainerType type) {
     usize _index = ssrjson_cast(usize, index);
     // not expect index so large that it will overflow after left shift
     assert((_index & ~(ssrjson_cast(usize, -1) >> 2)) == 0);
@@ -327,13 +326,13 @@ force_inline bool pylong_to_clong(PyObject *obj, u64 *value_out, int *sign_out) 
 #if !SSRJSON_SCALAR && PY_MINOR_VERSION <= 16 && SSRJSON_GIL_ENABLED
 /* CPython 3.11-3.16 GIL layout. */
 struct _dictkeysobject {
-    Py_ssize_t dk_refcnt;
-    uint8_t dk_log2_size;
-    uint8_t dk_log2_index_bytes;
-    uint8_t dk_kind;
-    uint32_t dk_version;
-    Py_ssize_t dk_usable;
-    Py_ssize_t dk_nentries;
+    ssize dk_refcnt;
+    u8 dk_log2_size;
+    u8 dk_log2_index_bytes;
+    u8 dk_kind;
+    u32 dk_version;
+    ssize dk_usable;
+    ssize dk_nentries;
     char dk_indices[];
 };
 
@@ -342,19 +341,19 @@ typedef struct {
     PyObject *me_value;
 } DictUnicodeEntry;
 
-static_assert(offsetof(PyDictKeysObject, dk_indices) == 3 * sizeof(Py_ssize_t) + 8, "dict keys layout");
+static_assert(offsetof(PyDictKeysObject, dk_indices) == 3 * sizeof(ssize) + 8, "dict keys layout");
 static_assert(sizeof(DictUnicodeEntry) == 2 * sizeof(PyObject *), "dict entry layout");
 #endif
 
-force_inline int pydict_next(PyObject *op, Py_ssize_t *ppos, PyObject **pkey, PyObject **pvalue) {
+force_inline int pydict_next(PyObject *op, ssize *ppos, PyObject **pkey, PyObject **pvalue) {
 #if !SSRJSON_SCALAR && PY_MINOR_VERSION <= 16 && SSRJSON_GIL_ENABLED
     assert(PyDict_Check(op) && *ppos >= 0);
     PyDictObject *dict = (PyDictObject *)op;
     PyDictKeysObject *keys = dict->ma_keys;
     if (likely(!dict->ma_values && keys->dk_kind == 1)) {
-        Py_ssize_t pos = *ppos;
-        Py_ssize_t end = keys->dk_nentries;
-        DictUnicodeEntry *entries = (DictUnicodeEntry *)(keys->dk_indices + ((size_t)1 << keys->dk_log2_index_bytes));
+        ssize pos = *ppos;
+        ssize end = keys->dk_nentries;
+        DictUnicodeEntry *entries = (DictUnicodeEntry *)(keys->dk_indices + ((usize)1 << keys->dk_log2_index_bytes));
         while (pos < end) {
             PyObject *value = entries[pos].me_value;
             if (value) {
@@ -417,7 +416,7 @@ force_inline EncodePyTypes ssrjson_fast_str_check(PyObject *s) {
 force_inline void init_pybytes(PyObject *in_new_bytes, usize final_len) {
     PyBytesObject *new_bytes = ssrjson_pybytes_cast(in_new_bytes);
     PyObject_Init(in_new_bytes, &PyBytes_Type);
-    new_bytes->ob_base.ob_size = (Py_ssize_t)final_len;
+    new_bytes->ob_base.ob_size = (ssize)final_len;
     // Deprecated since 3.11 but bytes_hash() still caches the hash here; garbage would be returned as the hash.
     new_bytes->ob_shash = -1;
     new_bytes->ob_sval[final_len] = 0;
@@ -449,26 +448,26 @@ force_inline bool check_unicode_writer_valid(void *writer, EncodeUBufInfo *u_buf
  *     len: Count of valid unicode points in the buffer.
  *     ucs_type: The unicode type of the buffer (0 stands for ascii).
  */
-bool resize_to_fit_pyunicode(EncodeUBufInfo *u_buf_info, Py_ssize_t len, int ucs_type);
+bool resize_to_fit_pyunicode(EncodeUBufInfo *u_buf_info, ssize len, int ucs_type);
 
 /** Digit table from 00 to 99. */
 extern ssrjson_align(8) const u8 EncodeDigitTable[200];
 
 force_inline void byte_copy_2(void *dst, const void *src) { memcpy(dst, src, 2); }
 
-force_inline Py_ssize_t get_u_buf_final_len_ascii(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
+force_inline ssize get_u_buf_final_len_ascii(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
     return WRITER_AS_U8(writer) - (u8 *)GET_VEC_ASCII_START(u_buf_info);
 }
 
-force_inline Py_ssize_t get_u_buf_final_len_ucs1(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
+force_inline ssize get_u_buf_final_len_ucs1(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
     return WRITER_AS_U8(writer) - (u8 *)GET_VEC_COMPACT_START(u_buf_info);
 }
 
-force_inline Py_ssize_t get_u_buf_final_len_ucs2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
+force_inline ssize get_u_buf_final_len_ucs2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
     return WRITER_AS_U16(writer) - (u16 *)GET_VEC_COMPACT_START(u_buf_info);
 }
 
-force_inline Py_ssize_t get_u_buf_final_len_ucs4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
+force_inline ssize get_u_buf_final_len_ucs4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info) {
     return WRITER_AS_U32(writer) - (u32 *)GET_VEC_COMPACT_START(u_buf_info);
 }
 
@@ -852,8 +851,8 @@ force_inline void encode_unlock_ctn(khash_t(ptr_set) * pyobj_set, PyObject *ctn)
 /* For a nested list: an empty one is written without locking (it was empty when its size was read);
  * a non-empty one is locked, then its size is read again. On success *size_out is the size to iterate,
  * and the list is locked iff it is non-zero. */
-force_inline bool encode_lock_nested_list(khash_t(ptr_set) * pyobj_set, PyObject *list, Py_ssize_t *size_out) {
-    Py_ssize_t size = PyList_GET_SIZE(list);
+force_inline bool encode_lock_nested_list(khash_t(ptr_set) * pyobj_set, PyObject *list, ssize *size_out) {
+    ssize size = PyList_GET_SIZE(list);
     if (likely(size != 0)) {
         if (unlikely(!encode_lock_ctn(pyobj_set, list))) return false;
         size = PyList_GET_SIZE(list);

@@ -65,8 +65,8 @@ internal_simd_noinline PyObject *READ_ROOT_IMPL(DecoderBuffers *decoder_context,
     if (!init_decode_ctn_stack_info(decoder_context, &ctn_start, &ctn, &ctn_end) ||
         !init_decode_obj_stack_info(decoder_context, &decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end))
         goto failed_cleanup;
-    if (unlikely(!check_and_reserve_bytes_str_buffer(
-                decoder_context, (Py_ssize_t)len, &string_buffer_head, &need_dealloc))) {
+    if (unlikely(
+                !check_and_reserve_bytes_str_buffer(decoder_context, (ssize)len, &string_buffer_head, &need_dealloc))) {
         goto fail_alloc;
     }
     //

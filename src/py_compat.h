@@ -44,7 +44,7 @@ extern int _PyUnicode_CheckConsistency(PyObject *op, int check_content);
 #if PY_MINOR_VERSION >= 13
 // these are hidden in Python 3.13
 #    if PY_MINOR_VERSION == 13
-extern Py_hash_t _Py_HashBytes(const void *, Py_ssize_t);
+extern Py_hash_t _Py_HashBytes(const void *, ssize);
 #    endif // PY_MINOR_VERSION == 13
 extern int _PyDict_SetItem_KnownHash_LockHeld(PyObject *mp, PyObject *key, PyObject *item, Py_hash_t hash);
 #    define _PyDict_SetItem_KnownHash _PyDict_SetItem_KnownHash_LockHeld
@@ -58,7 +58,7 @@ extern PyTypeObject *PyNone_Type;
 #endif
 
 // Initialize a PyUnicode object with the given size and kind.
-force_inline void init_pyunicode(void *head, Py_ssize_t size, int kind) {
+force_inline void init_pyunicode(void *head, ssize size, int kind) {
     u8 *const u8head = ssrjson_cast(u8 *, head);
     PyCompactUnicodeObject *unicode = ssrjson_pycompactunicode_cast(head);
     PyASCIIObject *ascii = ssrjson_pyascii_cast(head);
@@ -130,7 +130,7 @@ force_inline PyObject *create_empty_unicode(usize size, int kind) {
     /* PyObject_Malloc enforces the signed allocation limit. */
 #if SSRJSON_IS_AARCH64 && defined(SSRJSON_64BIT)
     /* Use high bits for AArch64 bounds. */
-    if (unlikely(size > PY_SSIZE_T_MAX / 8)) {
+    if (unlikely(size > SSR_SSIZE_MAX / 8)) {
 #else
     if (unlikely(size >= SIZE_MAX / 8)) {
 #endif
@@ -144,7 +144,7 @@ force_inline PyObject *create_empty_unicode(usize size, int kind) {
 }
 
 // Calculate the hash for a PyUnicodeObject based on the given unicode string and its real length.
-force_inline void make_hash(PyASCIIObject *ascii, const void *unicode_str, size_t real_len) {
+force_inline void make_hash(PyASCIIObject *ascii, const void *unicode_str, usize real_len) {
 #if PY_MINOR_VERSION >= 14
     ascii->hash = Py_HashBuffer(unicode_str, real_len);
 #else
@@ -152,7 +152,7 @@ force_inline void make_hash(PyASCIIObject *ascii, const void *unicode_str, size_
 #endif
 }
 
-force_noinline void init_pyunicode_noinline(void *head, Py_ssize_t size, int kind);
+force_noinline void init_pyunicode_noinline(void *head, ssize size, int kind);
 
 /* These allocate the UTF-8 cache of str objects, which CPython frees with
  * PyObject_Free before 3.13 and with PyMem_Free since; the domains must match. */
@@ -197,7 +197,7 @@ force_inline void get_utf8_cache(PyObject *unicode, const u8 **utf8_cache_out, u
 
 force_inline void set_cache(PyObject *str, const u8 **utf8_cache_addr, usize utf8_length) {
 #if !SSRJSON_GIL_ENABLED
-    ssrjson_pycompactunicode_cast(str)->utf8_length = (Py_ssize_t)utf8_length;
+    ssrjson_pycompactunicode_cast(str)->utf8_length = (ssize)utf8_length;
     u8 *expected = NULL;
     if (!atomic_compare_exchange_strong_explicit((_Atomic(u8 *) *)&ssrjson_pycompactunicode_cast(str)->utf8, &expected,
                                                  (u8 *)(*utf8_cache_addr), memory_order_release,
@@ -208,7 +208,7 @@ force_inline void set_cache(PyObject *str, const u8 **utf8_cache_addr, usize utf
     }
 #else
     ssrjson_pycompactunicode_cast(str)->utf8 = (void *)*utf8_cache_addr;
-    ssrjson_pycompactunicode_cast(str)->utf8_length = (Py_ssize_t)utf8_length;
+    ssrjson_pycompactunicode_cast(str)->utf8_length = (ssize)utf8_length;
 #endif
 }
 

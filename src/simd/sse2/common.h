@@ -43,13 +43,13 @@
 
 #define get_bitmask_from_u8_128(_x_) ((u16)_mm_movemask_epi8(_x_))
 
-force_inline vector_a_u8_128 broadcast_u8_128(u8 v) { return _mm_set1_epi8((i8)v); }
+force_inline vec_u8_128_a broadcast_u8_128(u8 v) { return _mm_set1_epi8((i8)v); }
 
-force_inline vector_a_u16_128 broadcast_u16_128(u16 v) { return _mm_set1_epi16((i16)v); }
+force_inline vec_u16_128_a broadcast_u16_128(u16 v) { return _mm_set1_epi16((i16)v); }
 
-force_inline vector_a_u32_128 broadcast_u32_128(u32 v) { return _mm_set1_epi32((i32)v); }
+force_inline vec_u32_128_a broadcast_u32_128(u32 v) { return _mm_set1_epi32((i32)v); }
 
-force_inline SIMD_128 broadcast_u64_128(i64 v) {
+force_inline __m128i broadcast_u64_128(i64 v) {
 #if defined(_MSC_VER) && !defined(_M_IX86)
     return _mm_set1_epi64x(v);
 #else
@@ -57,22 +57,22 @@ force_inline SIMD_128 broadcast_u64_128(i64 v) {
 #endif
 }
 
-force_inline vector_a_u16_128 cvt_u8_to_u16_128(vector_a_u8_128 a) {
+force_inline vec_u16_128_a cvt_u8_to_u16_128(vec_u8_128_a a) {
 #if __SSE4_1__
     return _mm_cvtepu8_epi16(a);
 #elif __SSSE3__
-    vector_a_u8_128 m = {0, 0x80, 1, 0x80, 2, 0x80, 3, 0x80, 4, 0x80, 5, 0x80, 6, 0x80, 7, 0x80};
+    vec_u8_128_a m = {0, 0x80, 1, 0x80, 2, 0x80, 3, 0x80, 4, 0x80, 5, 0x80, 6, 0x80, 7, 0x80};
     return _mm_shuffle_epi8(a, m);
 #else
     return _mm_unpacklo_epi8(a, setzero_128()); // ~2 cycles ..
 #endif
 }
 
-force_inline vector_a_u32_128 cvt_u8_to_u32_128(vector_a_u8_128 a) {
+force_inline vec_u32_128_a cvt_u8_to_u32_128(vec_u8_128_a a) {
 #if __SSE4_1__
     return _mm_cvtepu8_epi32(a);
 #elif __SSSE3__
-    vector_a_u8_128 m = {0, 0x80, 0x80, 0x80, 1, 0x80, 0x80, 0x80, 2, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80};
+    vec_u8_128_a m = {0, 0x80, 0x80, 0x80, 1, 0x80, 0x80, 0x80, 2, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80};
     return _mm_shuffle_epi8(a, m);
 #else
     a = _mm_unpacklo_epi8(a, a);                         // a0, a0, a1, a1, a2, a2, a3, a3, ....
@@ -80,52 +80,52 @@ force_inline vector_a_u32_128 cvt_u8_to_u32_128(vector_a_u8_128 a) {
 #endif
 }
 
-force_inline vector_a_u32_128 cvt_u16_to_u32_128(vector_a_u16_128 a) {
+force_inline vec_u32_128_a cvt_u16_to_u32_128(vec_u16_128_a a) {
 #if defined(__SSE4_1__)
     return _mm_cvtepu16_epi32(a);
 #elif defined(__SSSE3__)
-    vector_a_u8_128 shuffler = {0, 1, 0x80, 0x80, 2, 3, 0x80, 0x80, 4, 5, 0x80, 0x80, 6, 7, 0x80, 0x80};
+    vec_u8_128_a shuffler = {0, 1, 0x80, 0x80, 2, 3, 0x80, 0x80, 4, 5, 0x80, 0x80, 6, 7, 0x80, 0x80};
     return _mm_shuffle_epi8(a, shuffler);
 #else
     return _mm_unpacklo_epi16(a, setzero_128());
 #endif
 }
 
-force_inline vector_a_u16_64 cvt_u32_to_u16_128(vector_a_u32_128 x) {
+force_inline vec_u16_64_a cvt_u32_to_u16_128(vec_u32_128_a x) {
 #if __SSE4_1__
-    return (vector_a_u16_64)extract_low_u64_from_128(_mm_packus_epi32(x, x));
+    return (vec_u16_64_a)extract_low_u64_from_128(_mm_packus_epi32(x, x));
 #else
     // in this case we don't have the convenient `_mm_packus_epi32`
     /* x =  aa00bb00|cc00dd00 */
     /* x1 = 00cc00dd|00000000 */
-    vector_a_u8_128 x1 = byte_rshift_128(x, 6);
+    vec_u8_128_a x1 = byte_rshift_128(x, 6);
     /* x2 = bb00cc00|dd000000 */
-    vector_a_u8_128 x2 = byte_rshift_128(x, 4);
+    vec_u8_128_a x2 = byte_rshift_128(x, 4);
     /* x3 = 00dd0000|00000000 */
-    vector_a_u8_128 x3 = byte_rshift_128(x, 10);
+    vec_u8_128_a x3 = byte_rshift_128(x, 10);
     /* x4 = aaccbbdd|cc00dd00 */
-    vector_a_u8_128 x4 = x | x1;
+    vec_u8_128_a x4 = x | x1;
     /* x5 = bbddcc00|dd000000 */
-    vector_a_u8_128 x5 = x2 | x3;
+    vec_u8_128_a x5 = x2 | x3;
     /* x6 = aabbccdd|???????? */
-    vector_a_u8_128 x6 = _mm_unpacklo_epi16(x4, x5);
-    return (vector_a_u16_64)extract_low_u64_from_128(x6);
+    vec_u8_128_a x6 = _mm_unpacklo_epi16(x4, x5);
+    return (vec_u16_64_a)extract_low_u64_from_128(x6);
 #endif
 }
 
-force_inline vector_a_u8_64 cvt_u16_to_u8_128(vector_a_u16_128 x) {
-    return (vector_a_u8_64)extract_low_u64_from_128(_mm_packus_epi16(x, x));
+force_inline vec_u8_64_a cvt_u16_to_u8_128(vec_u16_128_a x) {
+    return (vec_u8_64_a)extract_low_u64_from_128(_mm_packus_epi16(x, x));
 }
 
-force_inline vector_a_u8_32 cvt_u32_to_u8_128(vector_a_u32_128 x) {
+force_inline vec_u8_32_a cvt_u32_to_u8_128(vec_u32_128_a x) {
 #if __SSSE3__
-    vector_a_u8_128 t1 = {0, 4, 8, 12, 0, 4, 8, 12, 0, 4, 8, 12, 0, 4, 8, 12};
-    return (vector_a_u8_32)extract_low_u32_from_128(_mm_shuffle_epi8(x, t1));
+    vec_u8_128_a t1 = {0, 4, 8, 12, 0, 4, 8, 12, 0, 4, 8, 12, 0, 4, 8, 12};
+    return (vec_u8_32_a)extract_low_u32_from_128(_mm_shuffle_epi8(x, t1));
 #else
     // first using signed pack to u16. The values in `x` are below 256, so signed pack is equivalent to unsigned pack.
-    SIMD_128 x1 = _mm_packs_epi32(x, x);
+    __m128i x1 = _mm_packs_epi32(x, x);
     // then use unsigned pack to u8
-    return (vector_a_u8_32)extract_low_u32_from_128(_mm_packus_epi16(x1, x1));
+    return (vec_u8_32_a)extract_low_u32_from_128(_mm_packus_epi16(x1, x1));
 #endif
 }
 
@@ -141,7 +141,7 @@ force_inline vector_a_u8_32 cvt_u32_to_u8_128(vector_a_u32_128 x) {
 #define unsigned_saturate_minus_u8_128 _mm_subs_epu8
 #define unsigned_saturate_minus_u16_128 _mm_subs_epu16
 
-force_inline bool testz_128(SIMD_128 a) {
+force_inline bool testz_128(__m128i a) {
 #if defined(__SSE4_1__)
     return (bool)_mm_testz_si128(a, a);
 #else
@@ -149,7 +149,7 @@ force_inline bool testz_128(SIMD_128 a) {
 #endif
 }
 
-force_inline bool testz2_128(SIMD_128 a, SIMD_128 b) {
+force_inline bool testz2_128(__m128i a, __m128i b) {
 #if defined(__SSE4_1__)
     return (bool)_mm_testz_si128(a, b);
 #else
@@ -161,9 +161,9 @@ force_inline bool testz2_128(SIMD_128 a, SIMD_128 b) {
  * Right shift 128 bits for the case imm8 cannot be determined at compile time.
  Shifted bits should be multiple of 8; imm8 is the number of "bytes" to shift.
  */
-force_inline SIMD_128 runtime_byte_rshift_128(SIMD_128 x, int imm8) {
+force_inline __m128i runtime_byte_rshift_128(__m128i x, int imm8) {
 #if __SSSE3__
-    return _mm_shuffle_epi8(x, *(SIMD_128 *)byte_rshift_mask_table(imm8));
+    return _mm_shuffle_epi8(x, *(__m128i *)byte_rshift_mask_table(imm8));
 #else
     switch (imm8) {
         case 1: {

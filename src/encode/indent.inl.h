@@ -27,7 +27,7 @@
 
 #include "compile_context/iw_in.inl.h"
 
-force_inline ssrjson_nofail dst_t *write_unicode_indent(dst_t *writer, Py_ssize_t _cur_nested_depth) {
+force_inline ssrjson_nofail dst_t *write_unicode_indent(dst_t *writer, ssize _cur_nested_depth) {
 #if COMPILE_INDENT_LEVEL > 0
     // Write one nesting level per store. Writing one space at a time lets PGO builds vectorize
     // the loop for u32 into masked scatters, which are slow.
@@ -52,9 +52,9 @@ force_inline ssrjson_nofail dst_t *write_unicode_indent(dst_t *writer, Py_ssize_
 // forward declaration
 force_inline dst_t *u_buf_reserve(dst_t *writer, EncodeUBufInfo *u_buf_info, usize size);
 
-force_inline dst_t *unicode_indent_writer(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth,
+force_inline dst_t *unicode_indent_writer(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
                                           ssrjson_compiletime bool is_in_obj,
-                                          ssrjson_compiletime Py_ssize_t additional_reserve_count) {
+                                          ssrjson_compiletime ssize additional_reserve_count) {
     // `is_in_obj` and `additional_reserve_count` must be known at compile time.
     if (ssrjson_consteval(!is_in_obj && COMPILE_INDENT_LEVEL != 0)) {
         writer = u_buf_reserve(

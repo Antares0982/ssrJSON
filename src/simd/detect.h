@@ -77,9 +77,6 @@
 #            define SIMD_FEATURE_NAME sse2
 #        endif
 #    endif
-
-#    define SIMD_128 __m128i
-#    define SIMD_256 __m256i
 #elif SSRJSON_SIMD_NEON
 #    define SIMD_FEATURE_NAME neon
 #    define USING_AVX512 0

@@ -1109,7 +1109,7 @@ const u8 ControlEscapeTable_u8[256 * 8] = CONTROL_TABLE_DEF;
 const u16 ControlEscapeTable_u16[256 * 8] = CONTROL_TABLE_DEF;
 const u32 ControlEscapeTable_u32[256 * 8] = CONTROL_TABLE_DEF;
 
-const Py_ssize_t _ControlJump[256] = {
+const ssize _ControlJump[256] = {
         6, 6, 6, 6, 6, 6, 6, 6, 2, 2, 2, 6, 2, 2, 6, 6, // 0-15
         6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, // 16-31
         1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, // 32-47

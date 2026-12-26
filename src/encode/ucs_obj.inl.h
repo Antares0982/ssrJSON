@@ -120,7 +120,7 @@ force_inline ssrjson_nofail EncodeUnicodeWriter prepare_unicode_write(PyObject *
 
 #if COMPILE_UCS_LEVEL < 4
 force_inline EncodeUnicodeWriter u_buf_apd_key_distribute2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                           Py_ssize_t cur_nested_depth, usize len, unsigned int pykind,
+                                                           ssize cur_nested_depth, usize len, unsigned int pykind,
                                                            const void *src_voidp, ssrjson_compiletime bool is_compact) {
 #    if COMPILE_UCS_LEVEL == 2
     if (pykind == 1) {
@@ -139,7 +139,7 @@ force_inline EncodeUnicodeWriter u_buf_apd_key_distribute2(EncodeUnicodeWriter w
 #endif
 
 force_inline EncodeUnicodeWriter u_buf_apd_key_distribute4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                           Py_ssize_t cur_nested_depth, usize len, unsigned int pykind,
+                                                           ssize cur_nested_depth, usize len, unsigned int pykind,
                                                            const void *src_voidp, ssrjson_compiletime bool is_compact) {
 #if COMPILE_READ_UCS_LEVEL == 4
     if (pykind == 1) {
@@ -161,8 +161,7 @@ force_inline EncodeUnicodeWriter u_buf_apd_key_distribute4(EncodeUnicodeWriter w
 
 force_inline EncodeUnicodeWriter u_buf_apd_key_wrapped(PyObject *key, EncodeUnicodeWriter writer,
                                                        EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info,
-                                                       Py_ssize_t cur_nested_depth,
-                                                       ssrjson_compiletime bool is_compact) {
+                                                       ssize cur_nested_depth, ssrjson_compiletime bool is_compact) {
     usize len;
     unsigned int pykind, write_kind;
     const void *src_voidp;
@@ -196,7 +195,7 @@ force_inline EncodeUnicodeWriter u_buf_apd_key_wrapped(PyObject *key, EncodeUnic
 
 #if COMPILE_UCS_LEVEL < 4
 force_inline EncodeUnicodeWriter u_buf_apd_str_distribute2(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                           Py_ssize_t cur_nested_depth, usize len, unsigned int pykind,
+                                                           ssize cur_nested_depth, usize len, unsigned int pykind,
                                                            bool is_in_obj, const void *src_voidp,
                                                            ssrjson_compiletime bool is_compact) {
 #    if COMPILE_UCS_LEVEL == 2
@@ -218,7 +217,7 @@ force_inline EncodeUnicodeWriter u_buf_apd_str_distribute2(EncodeUnicodeWriter w
 #endif
 
 force_inline EncodeUnicodeWriter u_buf_apd_str_distribute4(EncodeUnicodeWriter writer, EncodeUBufInfo *u_buf_info,
-                                                           Py_ssize_t cur_nested_depth, usize len, unsigned int pykind,
+                                                           ssize cur_nested_depth, usize len, unsigned int pykind,
                                                            bool is_in_obj, const void *src_voidp,
                                                            ssrjson_compiletime bool is_compact) {
 #if COMPILE_UCS_LEVEL == 4
@@ -244,7 +243,7 @@ force_inline EncodeUnicodeWriter u_buf_apd_str_distribute4(EncodeUnicodeWriter w
 
 force_inline EncodeUnicodeWriter u_buf_apd_str_wrapped(EncodeUnicodeWriter writer, PyObject *val,
                                                        EncodeUBufInfo *u_buf_info, EncodeUnicodeInfo *unicode_info,
-                                                       Py_ssize_t cur_nested_depth, ssrjson_compiletime bool is_in_obj,
+                                                       ssize cur_nested_depth, ssrjson_compiletime bool is_in_obj,
                                                        ssrjson_compiletime bool is_compact) {
     usize len;
     unsigned int kind, write_kind;
@@ -283,8 +282,8 @@ force_inline EncodeUnicodeWriter u_buf_apd_str_wrapped(EncodeUnicodeWriter write
 static force_noinline EncodeUnicodeWriter encode_noncompact_val(EncodeUnicodeWriter writer,
                                                                 EncodeValJumpFlag *jump_flag_out,
                                                                 EncodeUBufInfo *u_buf_info, PyObject *val,
-                                                                EncodeUnicodeInfo *unicode_info,
-                                                                Py_ssize_t cur_nested_depth, bool is_in_obj) {
+                                                                EncodeUnicodeInfo *unicode_info, ssize cur_nested_depth,
+                                                                bool is_in_obj) {
     writer = u_buf_apd_str_wrapped(writer, val, u_buf_info, unicode_info, cur_nested_depth, is_in_obj, false);
     if (unlikely(!writer)) {
         *jump_flag_out = JumpFlag_Fail;
@@ -317,7 +316,7 @@ static force_noinline EncodeUnicodeWriter encode_noncompact_val(EncodeUnicodeWri
 static force_noinline EncodeUnicodeWriter encode_ndarray_val(EncodeUnicodeWriter writer,
                                                              EncodeValJumpFlag *jump_flag_out,
                                                              EncodeUBufInfo *u_buf_info, PyObject *val,
-                                                             Py_ssize_t cur_nested_depth, bool is_in_obj) {
+                                                             ssize cur_nested_depth, bool is_in_obj) {
 #if COMPILE_WRITE_UCS_LEVEL > 1
     const usize original_u8_offset = ssrjson_cast(u8 *, writer) - ssrjson_cast(u8 *, u_buf_info->head);
 #endif
@@ -331,7 +330,7 @@ static force_noinline EncodeUnicodeWriter encode_ndarray_val(EncodeUnicodeWriter
         PyErr_NoMemory();
         goto fail;
     }
-    if (unlikely(target_u8_size > PY_SSIZE_T_MAX)) {
+    if (unlikely(target_u8_size > SSR_SSIZE_MAX)) {
         PyErr_NoMemory();
         goto fail;
     }
@@ -356,19 +355,18 @@ fail:;
     return NULL;
 }
 
-force_inline dst_t *u_buf_apd_bool(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth,
-                                   bool is_in_obj, bool is_false) {
+force_inline dst_t *u_buf_apd_bool(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj,
+                                   bool is_false) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, _WriteBoolCopyCnt);
     return write_unicode_bool(writer, is_false);
 }
 
-force_inline dst_t *u_buf_apd_null(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth,
-                                   bool is_in_obj) {
+force_inline dst_t *u_buf_apd_null(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 8);
     return write_unicode_null(writer);
 }
 
-force_inline dst_t *u_buf_apd_float(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth, double v,
+force_inline dst_t *u_buf_apd_float(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, f64 v,
                                     bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, ssrjson_dtoa_allocate_length);
     if (!ssrjson_dtoa_handle_inf_nan && unlikely(isinf(v) || isnan(v))) {
@@ -380,7 +378,7 @@ force_inline dst_t *u_buf_apd_float(dst_t *writer, EncodeUBufInfo *u_buf_info, P
     return writer;
 }
 
-force_inline dst_t *u_buf_apd_f32(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth, float v,
+force_inline dst_t *u_buf_apd_f32(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth, f32 v,
                                   bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, ssrjson_ftoa_allocate_length);
     if (!ssrjson_ftoa_handle_inf_nan && unlikely(isinf(v) || isnan(v))) {
@@ -392,31 +390,31 @@ force_inline dst_t *u_buf_apd_f32(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_
     return writer;
 }
 
-force_inline dst_t *u_buf_apd_empty_arr(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth,
+force_inline dst_t *u_buf_apd_empty_arr(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
                                         bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 4);
     return write_unicode_empty_arr(writer);
 }
 
-force_inline dst_t *u_buf_apd_arr_begin(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth,
+force_inline dst_t *u_buf_apd_arr_begin(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
                                         bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 1);
     return write_unicode_arr_begin(writer);
 }
 
-force_inline dst_t *u_buf_apd_empty_obj(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth,
+force_inline dst_t *u_buf_apd_empty_obj(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
                                         bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 4);
     return write_unicode_empty_obj(writer);
 }
 
-force_inline dst_t *u_buf_apd_obj_begin(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth,
+force_inline dst_t *u_buf_apd_obj_begin(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
                                         bool is_in_obj) {
     write_indent_return_if_fail(writer, u_buf_info, cur_nested_depth, is_in_obj, 1);
     return write_unicode_obj_begin(writer);
 }
 
-force_inline dst_t *u_buf_apd_obj_end(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth) {
+force_inline dst_t *u_buf_apd_obj_end(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth) {
     // remove last comma
     writer--;
     // this is not a *value*, the indent is always needed. i.e. `is_in_obj` should always pass false
@@ -424,7 +422,7 @@ force_inline dst_t *u_buf_apd_obj_end(dst_t *writer, EncodeUBufInfo *u_buf_info,
     return write_unicode_obj_end(writer);
 }
 
-force_inline dst_t *u_buf_apd_arr_end(dst_t *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth) {
+force_inline dst_t *u_buf_apd_arr_end(dst_t *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth) {
     // remove last comma
     writer--;
     // this is not a *value*, the indent is always needed. i.e. `is_in_obj` should always pass false
@@ -434,8 +432,8 @@ force_inline dst_t *u_buf_apd_arr_end(dst_t *writer, EncodeUBufInfo *u_buf_info,
 
 force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, EncodeValJumpFlag *jump_flag_out,
                                                     EncodeUBufInfo *u_buf_info, PyObject *val, PyObject **cur_obj_addr,
-                                                    Py_ssize_t *cur_pos_addr, Py_ssize_t *cur_nested_depth_addr,
-                                                    Py_ssize_t *cur_list_size_addr, EncodeCtnWithIndex *ctn_stack,
+                                                    ssize *cur_pos_addr, ssize *cur_nested_depth_addr,
+                                                    ssize *cur_list_size_addr, EncodeCtnWithIndex *ctn_stack,
                                                     EncodeUnicodeInfo *unicode_info_addr,
 #if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
                                                     khash_t(ptr_set) * pyobj_set,
@@ -536,14 +534,14 @@ force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, 
             break;
         }
         case T_Float: {
-            double v = PyFloat_AS_DOUBLE(val);
+            f64 v = PyFloat_AS_DOUBLE(val);
             _CAST_WRITER(writer) = u_buf_apd_float(
                     _CAST_WRITER(writer), u_buf_info, *cur_nested_depth_addr, v, is_in_obj);
             return_jump_fail_if_unlikely(!writer);
             break;
         }
         case T_List: {
-            Py_ssize_t this_list_size;
+            ssize this_list_size;
 #if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
             return_jump_fail_if_unlikely(!encode_lock_nested_list(pyobj_set, val, &this_list_size));
 #else
@@ -596,7 +594,7 @@ force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, 
             break;
         }
         case T_Tuple: {
-            Py_ssize_t this_list_size = PyTuple_GET_SIZE(val);
+            ssize this_list_size = PyTuple_GET_SIZE(val);
             if (unlikely(this_list_size == 0)) {
                 _CAST_WRITER(writer) = u_buf_apd_empty_arr(
                         _CAST_WRITER(writer), u_buf_info, *cur_nested_depth_addr, is_in_obj);
@@ -626,9 +624,9 @@ force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, 
         }
 
             {
-                float v;
+                f32 v;
                 case T_NumpyFloat32: {
-                    v = pyobj_scalar_value(float, val);
+                    v = pyobj_scalar_value(f32, val);
                 t_f32:;
                     _CAST_WRITER(writer) = u_buf_apd_f32(
                             _CAST_WRITER(writer), u_buf_info, *cur_nested_depth_addr, v, is_in_obj);
@@ -743,18 +741,18 @@ force_inline EncodeUnicodeWriter encode_process_val(EncodeUnicodeWriter writer, 
 
 #define dumps_next(_u_) ssrjson_concat3(_ssrjson_dumps_obj, _u_, __INDENT_NAME)
 #if SSRJSON_GIL_ENABLED || SSRJSON_FREE_THREADING_LOCKFREE
-#    define _DUMPS_PASS_ARGSDECL                                                                         \
-        EncodeUnicodeWriter writer, PyObject *key, PyObject *val, PyObject *cur_obj, Py_ssize_t cur_pos, \
-                Py_ssize_t cur_nested_depth, Py_ssize_t cur_list_size, EncodeCtnWithIndex *ctn_stack,    \
-                EncodeUnicodeInfo unicode_info, bool cur_is_tuple, EncodeUBufInfo _u_buf_info,           \
+#    define _DUMPS_PASS_ARGSDECL                                                                    \
+        EncodeUnicodeWriter writer, PyObject *key, PyObject *val, PyObject *cur_obj, ssize cur_pos, \
+                ssize cur_nested_depth, ssize cur_list_size, EncodeCtnWithIndex *ctn_stack,         \
+                EncodeUnicodeInfo unicode_info, bool cur_is_tuple, EncodeUBufInfo _u_buf_info,      \
                 EncodeCallFlag encode_call_flag
 #    define _DUMPS_PASS_ARGS \
         writer, key, val, cur_obj, cur_pos, cur_nested_depth, cur_list_size, ctn_stack, unicode_info, cur_is_tuple
 #else
-#    define _DUMPS_PASS_ARGSDECL                                                                         \
-        EncodeUnicodeWriter writer, PyObject *key, PyObject *val, PyObject *cur_obj, Py_ssize_t cur_pos, \
-                Py_ssize_t cur_nested_depth, Py_ssize_t cur_list_size, EncodeCtnWithIndex *ctn_stack,    \
-                EncodeUnicodeInfo unicode_info, bool cur_is_tuple, khash_t(ptr_set) * pyobj_set,         \
+#    define _DUMPS_PASS_ARGSDECL                                                                    \
+        EncodeUnicodeWriter writer, PyObject *key, PyObject *val, PyObject *cur_obj, ssize cur_pos, \
+                ssize cur_nested_depth, ssize cur_list_size, EncodeCtnWithIndex *ctn_stack,         \
+                EncodeUnicodeInfo unicode_info, bool cur_is_tuple, khash_t(ptr_set) * pyobj_set,    \
                 PyObject *toplevel_locked_obj, EncodeUBufInfo _u_buf_info, EncodeCallFlag encode_call_flag
 #    define _DUMPS_PASS_ARGS                                                                                        \
         writer, key, val, cur_obj, cur_pos, cur_nested_depth, cur_list_size, ctn_stack, unicode_info, cur_is_tuple, \
@@ -783,9 +781,9 @@ internal_simd_noinline PyObject *ssrjson_dumps_obj(
     EncodeUBufInfo _u_buf_info;
     PyObject *key, *val;
     PyObject *cur_obj = in_obj;
-    Py_ssize_t cur_pos = 0;
-    Py_ssize_t cur_nested_depth = 0;
-    Py_ssize_t cur_list_size;
+    ssize cur_pos = 0;
+    ssize cur_nested_depth = 0;
+    ssize cur_list_size;
     // alias thread local buffer
     EncodeCtnWithIndex *ctn_stack;
     EncodeUnicodeInfo unicode_info;
@@ -1114,7 +1112,7 @@ success:;
     ascii_elevate1(&_u_buf_info, &unicode_info);
 #endif
     assert(unicode_info.cur_ucs_type == COMPILE_UCS_LEVEL);
-    Py_ssize_t final_len = get_u_buf_final_len(writer, &_u_buf_info);
+    ssize final_len = get_u_buf_final_len(writer, &_u_buf_info);
     goto_fail_if_unlikely(!resize_to_fit_pyunicode(&_u_buf_info, final_len, COMPILE_UCS_LEVEL));
     init_pyunicode_noinline(_u_buf_info.head, final_len, COMPILE_UCS_LEVEL);
 #if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE

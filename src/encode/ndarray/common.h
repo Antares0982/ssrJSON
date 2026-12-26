@@ -52,22 +52,22 @@ typedef enum {
 } NDATypes;
 
 typedef struct {
-    int two;             /* contains the integer 2 -- simple sanity check */
-    int nd;              /* number of dimensions */
-    char typekind;       /* kind in array --- character code of typestr */
-    int itemsize;        /* size of each element */
-    int flags;           /* flags indicating how the data should be interpreted */
-                         /*   must set ARR_HAS_DESCR bit to validate descr */
-    Py_ssize_t *shape;   /* A length-nd array of shape information */
-    Py_ssize_t *strides; /* A length-nd array of stride information */
-    void *data;          /* A pointer to the first element of the array */
-    PyObject *descr;     /* NULL or data-description (same as descr key
+    int two;         /* contains the integer 2 -- simple sanity check */
+    int nd;          /* number of dimensions */
+    char typekind;   /* kind in array --- character code of typestr */
+    int itemsize;    /* size of each element */
+    int flags;       /* flags indicating how the data should be interpreted */
+                     /*   must set ARR_HAS_DESCR bit to validate descr */
+    ssize *shape;    /* A length-nd array of shape information */
+    ssize *strides;  /* A length-nd array of stride information */
+    void *data;      /* A pointer to the first element of the array */
+    PyObject *descr; /* NULL or data-description (same as descr key
                                 of __array_interface__) -- must set ARR_HAS_DESCR
                                 flag or this will be ignored. */
 } PyArrayInterface;
 
-extern u8 *xjb64(double value, u8 *buffer);
-extern u8 *xjb32(float value, u8 *buffer);
+extern u8 *xjb64(f64 value, u8 *buffer);
+extern u8 *xjb32(f32 value, u8 *buffer);
 
 /*==============================================================================
  * Element writers (ssrjson_nofail, buffer already reserved)
@@ -172,19 +172,19 @@ force_inline ssrjson_nofail u8 *ndarray_write_u64_elem(u8 *writer, u64 v) {
 }
 
 force_inline ssrjson_nofail u8 *ndarray_write_f16_elem(u8 *writer, u16 raw) {
-    float v = f16_to_f32(raw);
+    f32 v = f16_to_f32(raw);
     writer = xjb32(v, writer);
     *writer++ = ',';
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_f32_elem(u8 *writer, float v) {
+force_inline ssrjson_nofail u8 *ndarray_write_f32_elem(u8 *writer, f32 v) {
     writer = xjb32(v, writer);
     *writer++ = ',';
     return writer;
 }
 
-force_inline ssrjson_nofail u8 *ndarray_write_f64_elem(u8 *writer, double v) {
+force_inline ssrjson_nofail u8 *ndarray_write_f64_elem(u8 *writer, f64 v) {
     writer = xjb64(v, writer);
     *writer++ = ',';
     return writer;
@@ -207,8 +207,8 @@ force_inline usize get_elem_write_size(NDATypes ndatype) { return _NdaElemWriteS
 
 typedef struct {
     const char *data_ptr;
-    Py_intptr_t remaining;
-    Py_intptr_t stride;
+    ssize remaining;
+    ssize stride;
 } NdarrayFrame;
 
 force_inline NDATypes to_ndatype(char typekind, int itemsize) {

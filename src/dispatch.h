@@ -84,10 +84,10 @@ const char *_update_simd_features(void);
 PyObject *ssrjson_get_current_features(PyObject *self, PyObject *args);
 
 #if BUILD_MULTI_LIB
-#    define MAKE_FORWARD_PYFASTFUNCTION_IMPL(_func_name_)                                                    \
-        PyObject *_func_name_(PyObject *self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames) { \
-            assert(ssrjson_concat2(_func_name_, interface));                                                 \
-            return ssrjson_concat2(_func_name_, interface)(self, args, nargsf, kwnames);                     \
+#    define MAKE_FORWARD_PYFASTFUNCTION_IMPL(_func_name_)                                               \
+        PyObject *_func_name_(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames) { \
+            assert(ssrjson_concat2(_func_name_, interface));                                            \
+            return ssrjson_concat2(_func_name_, interface)(self, args, nargsf, kwnames);                \
         }
 
 #    define SET_INTERFACE(_func_name_, _feature_name_) \
@@ -104,17 +104,17 @@ PyObject *ssrjson_get_current_features(PyObject *self, PyObject *args);
         SET_INTERFACE(long_cvt_noinline_u32_u8, _feature_name_);  \
         SET_INTERFACE(long_cvt_noinline_u16_u8, _feature_name_);
 #    if SSRJSON_IS_X64
-#        define DECLARE_MULTILIB_PYFASTFUNCTION(_func_name_)                                       \
-            PyObject *ssrjson_concat2(_func_name_, avx512)(                                        \
-                    PyObject * self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames); \
-            PyObject *ssrjson_concat2(_func_name_, avx2)(                                          \
-                    PyObject * self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames); \
-            PyObject *ssrjson_concat2(_func_name_, scalar)(                                        \
-                    PyObject * self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames); \
-            PyObject *ssrjson_concat2(_func_name_, sse4_2)(                                        \
-                    PyObject * self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames); \
-            typedef PyObject *(*ssrjson_concat2(_func_name_, t))(                                  \
-                    PyObject * self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames); \
+#        define DECLARE_MULTILIB_PYFASTFUNCTION(_func_name_)                                  \
+            PyObject *ssrjson_concat2(_func_name_, avx512)(                                   \
+                    PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
+            PyObject *ssrjson_concat2(_func_name_, avx2)(                                     \
+                    PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
+            PyObject *ssrjson_concat2(_func_name_, scalar)(                                   \
+                    PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
+            PyObject *ssrjson_concat2(_func_name_, sse4_2)(                                   \
+                    PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
+            typedef PyObject *(*ssrjson_concat2(_func_name_, t))(                             \
+                    PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
             extern ssrjson_concat2(_func_name_, t) ssrjson_concat2(_func_name_, interface);
 #        define DECLARE_MULTILIB_ANYFUNCTION(_func_name_, _ret_type_, ...)                        \
             SSRJSON_EXPORTED_SYMBOL _ret_type_ ssrjson_concat2(_func_name_, avx512)(__VA_ARGS__); \
@@ -125,11 +125,11 @@ PyObject *ssrjson_get_current_features(PyObject *self, PyObject *args);
             extern ssrjson_concat2(_func_name_, t) ssrjson_concat2(_func_name_, interface);
 
 #    elif SSRJSON_IS_AARCH64
-#        define DECLARE_MULTILIB_PYFASTFUNCTION(_func_name_)                                       \
-            PyObject *ssrjson_concat2(_func_name_, neon)(                                          \
-                    PyObject * self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames); \
-            typedef PyObject *(*ssrjson_concat2(_func_name_, t))(                                  \
-                    PyObject * self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames); \
+#        define DECLARE_MULTILIB_PYFASTFUNCTION(_func_name_)                                  \
+            PyObject *ssrjson_concat2(_func_name_, neon)(                                     \
+                    PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
+            typedef PyObject *(*ssrjson_concat2(_func_name_, t))(                             \
+                    PyObject * self, PyObject *const *args, ssize nargsf, PyObject *kwnames); \
             extern ssrjson_concat2(_func_name_, t) ssrjson_concat2(_func_name_, interface);
 #        define DECLARE_MULTILIB_ANYFUNCTION(_func_name_, _ret_type_, ...)                      \
             SSRJSON_EXPORTED_SYMBOL _ret_type_ ssrjson_concat2(_func_name_, neon)(__VA_ARGS__); \

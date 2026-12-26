@@ -33,13 +33,13 @@
 extern decode_cache_t _DecodeKeyCache[SSRJSON_KEY_CACHE_SIZE];
 #endif
 
-PyObject *ssrjson_Dumps(PyObject *self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames);
-PyObject *ssrjson_DumpsToBytes(PyObject *self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames);
-PyObject *ssrjson_Decode(PyObject *self, PyObject *const *args, Py_ssize_t nargsf, PyObject *kwnames);
+PyObject *ssrjson_Dumps(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames);
+PyObject *ssrjson_DumpsToBytes(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames);
+PyObject *ssrjson_Decode(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames);
 PyObject *ssrjson_suppress_api_warning(PyObject *self, PyObject *args);
 PyObject *ssrjson_strict_argparse(PyObject *self, PyObject *arg);
 PyObject *ssrjson_write_utf8_cache(PyObject *self, PyObject *arg);
-PyObject *ssrjson_setup_numpy_types(PyObject *self, PyObject *const *args, Py_ssize_t nargs);
+PyObject *ssrjson_setup_numpy_types(PyObject *self, PyObject *const *args, ssize nargs);
 
 PyObject *JSONDecodeError = NULL;
 PyObject *JSONEncodeError = NULL;
@@ -58,7 +58,7 @@ typedef struct {
 } ssrjson_module_state;
 
 // Module objects that share the process-wide state below (re-import after removal from sys.modules creates another).
-static Py_ssize_t _ModuleInstanceCount = 0;
+static ssize _ModuleInstanceCount = 0;
 static bool _TLSInitialized = false;
 
 static struct PyModuleDef_Slot ssrjson_slots[] = {
@@ -90,7 +90,7 @@ static void module_free(void *m) {
     if (--_ModuleInstanceCount > 0) return;
 
 #if SSRJSON_GIL_ENABLED
-    for (size_t i = 0; i < SSRJSON_KEY_CACHE_SIZE; i++) {
+    for (usize i = 0; i < SSRJSON_KEY_CACHE_SIZE; i++) {
         Py_XDECREF(_DecodeKeyCache[i].key);
         _DecodeKeyCache[i].key = NULL;
     }
@@ -397,7 +397,7 @@ fail:
     return NULL;
 }
 
-PyObject *ssrjson_setup_numpy_types(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+PyObject *ssrjson_setup_numpy_types(PyObject *self, PyObject *const *args, ssize nargs) {
     if (nargs == 0) {
         PyObject *mod = PyImport_ImportModule("numpy");
         if (unlikely(!mod)) { return NULL; }

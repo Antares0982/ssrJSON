@@ -26,7 +26,6 @@
 #include "common.h"
 #include "simd/detect.h"
 #include "simd/mask_table.h"
-#include "simd/union_vector.h"
 #include "simd/vec.h"
 
 #define COMPILE_READ_UCS_LEVEL 1

@@ -55,12 +55,11 @@
  *   - leaf depth (nd-1): write all elements inline, set remaining = 0
  *   - remaining == 0: close bracket, pop frame
  */
-static ssrjson_nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array,
-                                               Py_ssize_t base_nested_depth) {
+static ssrjson_nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterface *array, ssize base_nested_depth) {
     NdarrayFrame stack[MAX_NDARRAY_DIMENSION];
     int nd = array->nd;
-    Py_ssize_t *shape = array->shape;
-    Py_ssize_t *strides = array->strides;
+    ssize *shape = array->shape;
+    ssize *strides = array->strides;
     int depth = 0;
 
     stack[0].data_ptr = (const char *)array->data;
@@ -88,10 +87,10 @@ static ssrjson_nofail u8 *_ndarray_traverse_fn(u8 *writer, const PyArrayInterfac
         if (depth == nd - 1) {
             /* leaf dimension: write all elements */
             const char *p = stack[depth].data_ptr;
-            Py_intptr_t stride = stack[depth].stride;
-            Py_intptr_t n = stack[depth].remaining;
-            Py_ssize_t elem_indent = base_nested_depth + depth + 1;
-            for (Py_intptr_t i = 0; i < n; i++) {
+            ssize stride = stack[depth].stride;
+            ssize n = stack[depth].remaining;
+            ssize elem_indent = base_nested_depth + depth + 1;
+            for (ssize i = 0; i < n; i++) {
                 writer = ndarray_write_indent(writer, elem_indent);
                 writer = NDARRAY_WRITE_ELEM(writer, *(const NDARRAY_ELEM_T *)(p + i * stride));
             }

@@ -24,7 +24,6 @@
 #define SSRJSON_SIMD_AVX2_CHECKER_H
 
 #include "simd/detect.h"
-#include "simd/union_vector.h"
 #include "simd/vec.h"
 
 #define COMPILE_READ_UCS_LEVEL 1

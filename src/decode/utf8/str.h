@@ -52,7 +52,7 @@
 #include "compile_context/sr_in.inl.h"
 
 #if !SSRJSON_SCALAR
-force_inline anymask_t get_bytes_stop_anymask(vector_a x) {
+force_inline anymask_t get_bytes_stop_anymask(vec_a x) {
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 512
     return get_escape_bitmask(x) | unsigned_cmpge_bitmask(x, broadcast(0x80));
 #    elif SSRJSON_SIMD_X64
@@ -65,7 +65,7 @@ force_inline anymask_t get_bytes_stop_anymask(vector_a x) {
 
 /* Stop at the first special byte. */
 force_inline bool decode_bytes_scan_loop(const u8 **src_addr) {
-    vector_a vec = *ssrjson_cast(vector_u *, *src_addr);
+    vec_a vec = *ssrjson_cast(vec_u *, *src_addr);
     anymask_t check_mask = get_bytes_stop_anymask(vec);
     if (likely(testz_escape_mask(check_mask))) {
         *src_addr += READ_BATCH_COUNT;
@@ -77,9 +77,9 @@ force_inline bool decode_bytes_scan_loop(const u8 **src_addr) {
 
 force_inline bool decode_bytes_scan_loop4(const u8 **src_addr) {
     const u8 *src = *src_addr;
-    unionvector_a_x4 vec;
+    vec4_a vec;
     anymask_t check_mask[4];
-    for (int i = 0; i < 4; ++i) { vec.x[i] = *(ssrjson_cast(vector_u *, src) + i); }
+    for (int i = 0; i < 4; ++i) { vec.x[i] = *(ssrjson_cast(vec_u *, src) + i); }
     for (int i = 0; i < 4; ++i) { check_mask[i] = get_bytes_stop_anymask(vec.x[i]); }
     anymask_t check_mask_total = (check_mask[0] | check_mask[1]) | (check_mask[2] | check_mask[3]);
     if (likely(testz_escape_mask(check_mask_total))) {

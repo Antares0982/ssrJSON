@@ -76,21 +76,21 @@
 //     return (u16)_mm512_movepi32_mask(z);
 // }
 
-force_inline vector_a_u16_512 cvt_u8_to_u16_512(vector_a_u8_256 y) { return _mm512_cvtepu8_epi16(y); }
+force_inline vec_u16_512_a cvt_u8_to_u16_512(vec_u8_256_a y) { return _mm512_cvtepu8_epi16(y); }
 
-force_inline vector_a_u8_128 cvt_u32_to_u8_512(vector_a_u32_512 z) {
-    vector_a_u8_512 shuffler = {0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
-                                //
-                                0x80, 0x80, 0x80, 0x80, 0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
-                                //
-                                0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80,
-                                //
-                                0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 4, 8, 12};
-    vector_a_u8_512 shuffled = shuffle_512(z, shuffler);
-    vector_a_u8_128 x1 = extract_128_from_512(shuffled, 0);
-    vector_a_u8_128 x2 = extract_128_from_512(shuffled, 1);
-    vector_a_u8_128 x3 = extract_128_from_512(shuffled, 2);
-    vector_a_u8_128 x4 = extract_128_from_512(shuffled, 3);
+force_inline vec_u8_128_a cvt_u32_to_u8_512(vec_u32_512_a z) {
+    vec_u8_512_a shuffler = {0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
+                             //
+                             0x80, 0x80, 0x80, 0x80, 0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
+                             //
+                             0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80,
+                             //
+                             0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 4, 8, 12};
+    vec_u8_512_a shuffled = shuffle_512(z, shuffler);
+    vec_u8_128_a x1 = extract_128_from_512(shuffled, 0);
+    vec_u8_128_a x2 = extract_128_from_512(shuffled, 1);
+    vec_u8_128_a x3 = extract_128_from_512(shuffled, 2);
+    vec_u8_128_a x4 = extract_128_from_512(shuffled, 3);
     return (x1 | x2) | (x3 | x4);
 }
 

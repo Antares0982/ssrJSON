@@ -47,22 +47,22 @@
 force_inline ssrjson_nofail u8 *bytes_write_ucs1_trailing_128(u8 *writer, const u8 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     // constants
-    vector_a *checker_masks = (vector_a *)&_CheckerMasks;
+    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
 
-    vector_a t1 = checker_masks[0];
-    vector_a t2 = checker_masks[1];
-    vector_a t3 = checker_masks[2];
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
     const u8 *src_end = src + len;
     const u8 *last_batch_start = src_end - READ_BATCH_COUNT;
-    const vector_a vec = *(const vector_u *)last_batch_start;
-    const vector_a m0 = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec);
+    const vec_a vec = *(const vec_u *)last_batch_start;
+    const vec_a m0 = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec);
 restart:;
-    vector_a x, m;
+    vec_a x, m;
     int shift;
     shift = ssrjson_cast(int, READ_BATCH_COUNT - len);
     x = runtime_byte_rshift_128(vec, shift);
     m = runtime_byte_rshift_128(m0, shift);
-    *(vector_u *)writer = x;
+    *(vec_u *)writer = x;
     if (likely(testz(m))) {
         writer += len;
     } else {
@@ -87,15 +87,15 @@ force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_trailing_128(u8 *write
     // constants
     const u8 *src_end = src + len;
     const u8 *last_batch_start = src_end - READ_BATCH_COUNT;
-    const vector_a vec = *(const vector_u *)last_batch_start;
-    const vector_a m0 = signed_cmpgt(broadcast(0), vec);
+    const vec_a vec = *(const vec_u *)last_batch_start;
+    const vec_a m0 = signed_cmpgt(broadcast(0), vec);
 restart:;
-    vector_a x, m;
+    vec_a x, m;
     int shift;
     shift = ssrjson_cast(int, READ_BATCH_COUNT - len);
     x = runtime_byte_rshift_128(vec, shift);
     m = runtime_byte_rshift_128(m0, shift);
-    *(vector_u *)writer = x;
+    *(vec_u *)writer = x;
     if (likely(testz(m))) {
         writer += len;
     } else {

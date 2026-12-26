@@ -154,6 +154,11 @@ typedef uint32_t u32;
 typedef int64_t i64;
 typedef uint64_t u64;
 typedef size_t usize;
+typedef Py_ssize_t ssize;
+typedef uintptr_t uptr;
+
+#define SSR_SSIZE_MAX PY_SSIZE_T_MAX
+#define SSR_SSIZE_MIN PY_SSIZE_T_MIN
 
 typedef PyObject *pyobj_ptr_t;
 

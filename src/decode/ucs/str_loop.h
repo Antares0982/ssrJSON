@@ -25,7 +25,7 @@
 
 #include "decode/shared.h"
 #include "simd/impl.h"
-#include "simd/union_vector.h"
+#include "simd/vec.h"
 #include "tools.h"
 //
 #include "simd/compile_feature_check.h"

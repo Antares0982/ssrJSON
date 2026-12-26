@@ -38,52 +38,51 @@
 
 #define __reserve_ucs2_encode_3bytes_utf8_neon (24)
 
-force_inline void ucs2_encode_3bytes_utf8_neon(u8 *writer, vector_a x) {
-    static const vector_a_u8_128 t1 = {
+force_inline void ucs2_encode_3bytes_utf8_neon(u8 *writer, vec_a x) {
+    static const vec_u8_128_a t1 = {
             0x80, 0x80, 0, 0x80, 0x80, 4, 0x80, 0x80, 8, 0x80, 0x80, 12, 0x80, 0x80, 0x80, 0x80};
-    static const vector_a_u8_128 t2 = {
+    static const vec_u8_128_a t2 = {
             0x80, 0, 0x80, 0x80, 4, 0x80, 0x80, 8, 0x80, 0x80, 12, 0x80, 0x80, 0x80, 0x80, 0x80};
-    static const vector_a_u8_128 t3 = {
+    static const vec_u8_128_a t3 = {
             0, 0x80, 0x80, 4, 0x80, 0x80, 8, 0x80, 0x80, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80};
-    static const vector_a_u8_128 m1 = {
+    static const vec_u8_128_a m1 = {
             0xff, 0x3f, 0x3f, 0xff, 0x3f, 0x3f, 0xff, 0x3f, 0x3f, 0xff, 0x3f, 0x3f, 0xff, 0xff, 0xff, 0xff};
-    static const vector_a_u8_128 m2 = {
-            0xe0, 0x80, 0x80, 0xe0, 0x80, 0x80, 0xe0, 0x80, 0x80, 0xe0, 0x80, 0x80, 0, 0, 0, 0};
+    static const vec_u8_128_a m2 = {0xe0, 0x80, 0x80, 0xe0, 0x80, 0x80, 0xe0, 0x80, 0x80, 0xe0, 0x80, 0x80, 0, 0, 0, 0};
     uint16x4_t low = vget_low_u16(x);
     uint16x4_t high = vget_high_u16(x);
-    vector_a_u32_128 x1 = vmovl_u16(low);
-    vector_a_u32_128 x2 = vmovl_u16(high);
-    vector_a_u32_128 x3 = rshift_u32_128(x1, 6);
-    vector_a_u32_128 x4 = rshift_u32_128(x1, 12);
-    vector_a_u32_128 x5 = rshift_u32_128(x2, 6);
-    vector_a_u32_128 x6 = rshift_u32_128(x2, 12);
-    vector_a_u8_128 x7 = shuffle_128(x1, t1);
-    vector_a_u8_128 x8 = shuffle_128(x3, t2);
-    vector_a_u8_128 x9 = shuffle_128(x4, t3);
-    vector_a_u8_128 x10 = shuffle_128(x2, t1);
-    vector_a_u8_128 x11 = shuffle_128(x5, t2);
-    vector_a_u8_128 x12 = shuffle_128(x6, t3);
-    vector_a_u8_128 x13 = ((x7 | x8 | x9) & m1) | m2;
-    vector_a_u8_128 x14 = ((x10 | x11 | x12) & m1) | m2;
+    vec_u32_128_a x1 = vmovl_u16(low);
+    vec_u32_128_a x2 = vmovl_u16(high);
+    vec_u32_128_a x3 = rshift_u32_128(x1, 6);
+    vec_u32_128_a x4 = rshift_u32_128(x1, 12);
+    vec_u32_128_a x5 = rshift_u32_128(x2, 6);
+    vec_u32_128_a x6 = rshift_u32_128(x2, 12);
+    vec_u8_128_a x7 = shuffle_128(x1, t1);
+    vec_u8_128_a x8 = shuffle_128(x3, t2);
+    vec_u8_128_a x9 = shuffle_128(x4, t3);
+    vec_u8_128_a x10 = shuffle_128(x2, t1);
+    vec_u8_128_a x11 = shuffle_128(x5, t2);
+    vec_u8_128_a x12 = shuffle_128(x6, t3);
+    vec_u8_128_a x13 = ((x7 | x8 | x9) & m1) | m2;
+    vec_u8_128_a x14 = ((x10 | x11 | x12) & m1) | m2;
     memcpy(writer, &x13, 12);
     memcpy(writer + 12, &x14, 12);
 }
 
 #define __reserve_ucs2_encode_2bytes_utf8_neon (16)
 
-force_inline void ucs2_encode_2bytes_utf8_neon(u8 *writer, vector_a x) {
+force_inline void ucs2_encode_2bytes_utf8_neon(u8 *writer, vec_a x) {
     /* abcdefgh|12300000 -> gh123[mmm]|abcdef[mm] */
     /* x1 = gh123000|00000000 */
-    vector_a x1 = rshift_u16(x, 6);
+    vec_a x1 = rshift_u16(x, 6);
     /* x2 = ????????|abcdefgh */
-    vector_a x2 = lshift_u16(x, 8);
+    vec_a x2 = lshift_u16(x, 8);
     /* x2 = 00000000|abcdef00 */
     x2 = x2 & broadcast(0x3f00);
     /* y = gh123000|abcdef00 */
     x = x1 | x2;
     /* y = gh123[mmm]|abcdef[mm] */
     x = x | broadcast(0x80c0);
-    *(vector_u *)writer = x;
+    *(vec_u *)writer = x;
 }
 
 /* See AVX2 code for more details. */
@@ -99,16 +98,16 @@ force_inline void ucs2_encode_2bytes_utf8_neon(u8 *writer, vector_a x) {
  */
 force_inline u8 *bytes_write_ucs2_trailing_128(u8 *writer, const u16 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
-    vector_a *checker_masks = (vector_a *)&_CheckerMasks;
+    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
 
-    vector_a t1 = checker_masks[0];
-    vector_a t2 = checker_masks[1];
-    vector_a t3 = checker_masks[2];
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
     const u16 *const src_end = src + len;
     const u16 *const last_batch_start = src_end - READ_BATCH_COUNT;
-    const vector_a vec = *(const vector_u *)last_batch_start;
+    const vec_a vec = *(const vec_u *)last_batch_start;
     //
-    vector_a m, tail_vec;
+    vec_a m, tail_vec;
     usize shift;
 
 restart:;
@@ -145,7 +144,7 @@ restart:;
     // ------
 ascii:;
     {
-        const vector_a m_not_ascii = (vec == t1) | (vec == t2) | (t3 > vec) | (vec > broadcast(0x7f));
+        const vec_a m_not_ascii = (vec == t1) | (vec == t2) | (t3 > vec) | (vec > broadcast(0x7f));
         m = high_mask(m_not_ascii, len);
         shift = sizeof(u16) * (READ_BATCH_COUNT - len);
         tail_vec = runtime_byte_rshift_128(vec, shift);
@@ -175,7 +174,7 @@ ascii:;
     }
 _2bytes:;
     {
-        const vector_a m_not_2bytes = (broadcast(0x80) > vec) | (vec > broadcast(0x7ff));
+        const vec_a m_not_2bytes = (broadcast(0x80) > vec) | (vec > broadcast(0x7ff));
         m = high_mask(m_not_2bytes, len);
         shift = sizeof(u16) * (READ_BATCH_COUNT - len);
         tail_vec = runtime_byte_rshift_128(vec, shift);
@@ -204,8 +203,8 @@ _2bytes:;
     }
 _3bytes:;
     {
-        const vector_a m_not_3bytes = (broadcast(0x800) > vec) |
-                                      (signed_cmpgt(vec, broadcast(0xd7ff)) & signed_cmpgt(broadcast(0xe000), vec));
+        const vec_a m_not_3bytes = (broadcast(0x800) > vec) |
+                                   (signed_cmpgt(vec, broadcast(0xd7ff)) & signed_cmpgt(broadcast(0xe000), vec));
         m = high_mask(m_not_3bytes, len);
         shift = sizeof(u16) * (READ_BATCH_COUNT - len);
         tail_vec = runtime_byte_rshift_128(vec, shift);
@@ -245,9 +244,9 @@ force_inline u8 *bytes_write_ucs2_raw_utf8_trailing_128(u8 *writer, const u16 *s
     assert(len && len < READ_BATCH_COUNT);
     const u16 *const src_end = src + len;
     const u16 *const last_batch_start = src_end - READ_BATCH_COUNT;
-    const vector_a vec = *(const vector_u *)last_batch_start;
+    const vec_a vec = *(const vec_u *)last_batch_start;
     //
-    vector_a m, tail_vec;
+    vec_a m, tail_vec;
     usize shift;
 
 restart:;
@@ -276,7 +275,7 @@ restart:;
     // ------
 ascii:;
     {
-        const vector_a m_not_ascii = vec >= broadcast(0x80);
+        const vec_a m_not_ascii = vec >= broadcast(0x80);
         m = high_mask(m_not_ascii, len);
         shift = sizeof(u16) * (READ_BATCH_COUNT - len);
         tail_vec = runtime_byte_rshift_128(vec, shift);
@@ -302,7 +301,7 @@ ascii:;
     }
 _2bytes:;
     {
-        const vector_a m_not_2bytes = (broadcast(0x80) > vec) | (vec >= broadcast(0x800));
+        const vec_a m_not_2bytes = (broadcast(0x80) > vec) | (vec >= broadcast(0x800));
         m = high_mask(m_not_2bytes, len);
         shift = sizeof(u16) * (READ_BATCH_COUNT - len);
         tail_vec = runtime_byte_rshift_128(vec, shift);
@@ -328,8 +327,8 @@ _2bytes:;
     }
 _3bytes:;
     {
-        const vector_a m_not_3bytes = (broadcast(0x800) > vec) |
-                                      (signed_cmpgt(vec, broadcast(0xd7ff)) & signed_cmpgt(broadcast(0xe000), vec));
+        const vec_a m_not_3bytes = (broadcast(0x800) > vec) |
+                                   (signed_cmpgt(vec, broadcast(0xd7ff)) & signed_cmpgt(broadcast(0xe000), vec));
         m = high_mask(m_not_3bytes, len);
         shift = sizeof(u16) * (READ_BATCH_COUNT - len);
         tail_vec = runtime_byte_rshift_128(vec, shift);

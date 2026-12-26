@@ -23,7 +23,7 @@
 #include "compile_context/iw_in.inl.h"
 #include "encode/ndarray/reserve_cnt.inl.h"
 
-static usize test_get_ndarray_reserve_cnt_reference(int nd, Py_ssize_t *shape, usize cur_nested_depth, NDATypes ndatype,
+static usize test_get_ndarray_reserve_cnt_reference(int nd, ssize *shape, usize cur_nested_depth, NDATypes ndatype,
                                                     bool is_in_obj) {
     if (nd == 1) {
 #if COMPILE_INDENT_LEVEL > 0
@@ -85,21 +85,21 @@ int test_ndarray_reserve_cnt(void) {
     for (usize i = 0; i < count_of(unit_sizes); i++) {
         usize max_len = ENCODE_STRING_LEN_MAX(unit_sizes[i]);
         CHECK(!size_mul_add_overflow(max_len, max_json_bytes_per_unicode, ENCODE_STRING_PADDING_MAX, &result));
-        CHECK(!size_mul_add_overflow(result, unit_sizes[i], 0, &result) && result <= PY_SSIZE_T_MAX);
+        CHECK(!size_mul_add_overflow(result, unit_sizes[i], 0, &result) && result <= SSR_SSIZE_MAX);
         CHECK(max_len <= ENCODE_STRING_LEN_MAX_EXACT(unit_sizes[i]));
 #if SSRJSON_IS_AARCH64 && defined(SSRJSON_64BIT)
-        CHECK(max_len <= PY_SSIZE_T_MAX / 8 / unit_sizes[i]);
+        CHECK(max_len <= SSR_SSIZE_MAX / 8 / unit_sizes[i]);
 #else
         CHECK(max_len == ENCODE_STRING_LEN_MAX_EXACT(unit_sizes[i]));
 #endif
         max_len = ENCODE_STRING_LEN_MAX_EXACT(unit_sizes[i]);
         CHECK(!size_mul_add_overflow(max_len + 1, max_json_bytes_per_unicode, ENCODE_STRING_PADDING_MAX, &result));
-        CHECK(size_mul_add_overflow(result, unit_sizes[i], 0, &result) || result > PY_SSIZE_T_MAX);
+        CHECK(size_mul_add_overflow(result, unit_sizes[i], 0, &result) || result > SSR_SSIZE_MAX);
     }
     int kinds[] = {0, 1, 2, 4};
     for (usize i = 0; i < count_of(kinds); i++) {
 #if SSRJSON_IS_AARCH64 && defined(SSRJSON_64BIT)
-        CHECK(create_empty_unicode((usize)PY_SSIZE_T_MAX / 8 + 1, kinds[i]) == NULL);
+        CHECK(create_empty_unicode((usize)SSR_SSIZE_MAX / 8 + 1, kinds[i]) == NULL);
         CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
         PyErr_Clear();
 #endif
@@ -120,7 +120,7 @@ int test_ndarray_reserve_cnt(void) {
     CHECK(pymem_malloc_wrapped(SIZE_MAX) == NULL);
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
-    Py_ssize_t huge[] = {PY_SSIZE_T_MAX, PY_SSIZE_T_MAX};
+    ssize huge[] = {SSR_SSIZE_MAX, SSR_SSIZE_MAX};
     CHECK(!get_ndarray_reserve_cnt_internal(2, huge, 1, NDA_u64, false, &result));
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
@@ -128,10 +128,10 @@ int test_ndarray_reserve_cnt(void) {
     CHECK(!get_ndarray_reserve_cnt_internal(2, huge, 1, NDA_u64, false, &result));
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
-    CHECK(!get_1darray_reserve_cnt(1, PY_SSIZE_T_MAX, NDA_u64, &result));
+    CHECK(!get_1darray_reserve_cnt(1, SSR_SSIZE_MAX, NDA_u64, &result));
     CHECK(PyErr_ExceptionMatches(PyExc_MemoryError));
     PyErr_Clear();
-    Py_ssize_t deep_shape[MAX_NDARRAY_DIMENSION];
+    ssize deep_shape[MAX_NDARRAY_DIMENSION];
     for (int i = 0; i < MAX_NDARRAY_DIMENSION; i++) deep_shape[i] = 1;
     CHECK(get_ndarray_reserve_cnt_internal(
             MAX_NDARRAY_DIMENSION, deep_shape, SSRJSON_ENCODE_MAX_RECURSION + 1, NDA_u64, false, &result));
@@ -143,7 +143,7 @@ int test_ndarray_reserve_cnt(void) {
 
     for (int round = 0; round < TEST_NDARRAY_RESERVE_ROUNDS; round++) {
         int nd = 1 + (rand() % TEST_NDARRAY_RESERVE_MAX_ND);
-        Py_ssize_t shape[TEST_NDARRAY_RESERVE_MAX_ND];
+        ssize shape[TEST_NDARRAY_RESERVE_MAX_ND];
         for (int i = 0; i < nd; i++) {
             shape[i] = rand() % (TEST_NDARRAY_RESERVE_MAX_DIM_SIZE + 1); // 0 to MAX_DIM_SIZE
         }

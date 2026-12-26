@@ -26,7 +26,7 @@
 #include "simd/cvt.h"
 #include "simd/memcpy.h"
 
-void init_pyunicode_noinline(void *head, Py_ssize_t size, int kind) { init_pyunicode(head, size, kind); }
+void init_pyunicode_noinline(void *head, ssize size, int kind) { init_pyunicode(head, size, kind); }
 
 PyObject *make_unicode_from_raw_ucs4(void *raw_buffer, usize u8size, usize u16size, usize totalsize, bool do_hash) {
     PyObject *unicode = create_empty_unicode(totalsize, 4);

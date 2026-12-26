@@ -46,7 +46,7 @@ fail:;
 
 int LLVMFuzzerTestOneInput(const u8 *data, usize size) {
     if (!size) return 0;
-    PyObject *input_bytes = PyBytes_FromStringAndSize((const char *)data, (Py_ssize_t)size);
+    PyObject *input_bytes = PyBytes_FromStringAndSize((const char *)data, (ssize)size);
     if (!input_bytes) {
         PyErr_Clear();
         return -1;

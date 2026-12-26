@@ -35,8 +35,8 @@
 
 #include "compile_context/sr_in.inl.h"
 
-force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, Py_ssize_t len,
-                                               src_t **buffer_head_addr, bool *need_dealloc);
+force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
+                                               bool *need_dealloc);
 
 #define TYPED_SKIP_STR make_ucs_name(typed_skip_str)
 
@@ -46,8 +46,8 @@ force_inline bool TYPED_SKIP_STR(const src_t **cur_addr, const src_t *end) {
     while (true) {
 #if !SSRJSON_SCALAR
         // str data has no padding after its terminator
-        while (end - p >= ssrjson_cast(Py_ssize_t, READ_BATCH_COUNT)) {
-            anymask_t mask = get_escape_anymask(*(const vector_u *)p);
+        while (end - p >= ssrjson_cast(ssize, READ_BATCH_COUNT)) {
+            anymask_t mask = get_escape_anymask(*(const vec_u *)p);
             if (!testz_escape_mask(mask)) {
                 p += escape_anymask_to_done_count(mask);
                 goto stopped;

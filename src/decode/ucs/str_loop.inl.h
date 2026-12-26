@@ -23,7 +23,7 @@
 #ifdef SSRJSON_CLANGD_CHECKING
 #    ifndef COMPILE_READ_UCS_LEVEL
 #        include "decode/shared.h"
-#        include "simd/union_vector.h"
+#        include "simd/vec.h"
 //
 #        define COMPILE_READ_UCS_LEVEL 1
 #        include "simd/compile_feature_check.h"
@@ -34,26 +34,26 @@
 
 #include "compile_context/sr_in.inl.h"
 
-force_inline void unsigned_max4(vector_a *max_vec_addr, unionvector_a_x4 vec) {
+force_inline void unsigned_max4(vec_a *max_vec_addr, vec4_a vec) {
     *max_vec_addr = unsigned_max(
             *max_vec_addr, unsigned_max(unsigned_max(vec.x[0], vec.x[1]), unsigned_max(vec.x[2], vec.x[3])));
 }
 
 /* Read src. */
-force_inline void _decode_str_loop4_read_src_impl(const src_t *src, unionvector_a_x4 *out_vec,
-                                                  anymask_t *out_check_mask_arr4, anymask_t *out_check_mask_total) {
-    for (int i = 0; i < 4; ++i) { out_vec->x[i] = *(ssrjson_cast(vector_u *, src) + i); }
+force_inline void _decode_str_loop4_read_src_impl(const src_t *src, vec4_a *out_vec, anymask_t *out_check_mask_arr4,
+                                                  anymask_t *out_check_mask_total) {
+    for (int i = 0; i < 4; ++i) { out_vec->x[i] = *(ssrjson_cast(vec_u *, src) + i); }
     for (int i = 0; i < 4; ++i) { out_check_mask_arr4[i] = get_escape_anymask(out_vec->x[i]); }
     *out_check_mask_total = (out_check_mask_arr4[0] | out_check_mask_arr4[1]) |
                             (out_check_mask_arr4[2] | out_check_mask_arr4[3]);
 }
 
-force_inline void _decode_str_loop_read_src_impl(const src_t *src, vector_a *out_vec, anymask_t *out_check_mask) {
-    *out_vec = *ssrjson_cast(vector_u *, src);
+force_inline void _decode_str_loop_read_src_impl(const src_t *src, vec_a *out_vec, anymask_t *out_check_mask) {
+    *out_vec = *ssrjson_cast(vec_u *, src);
     *out_check_mask = get_escape_anymask(*out_vec);
 }
 
-force_inline void _decode_str_trailing_read_src_impl(const src_t *src, const src_t *src_end, vector_a *out_vec,
+force_inline void _decode_str_trailing_read_src_impl(const src_t *src, const src_t *src_end, vec_a *out_vec,
                                                      anymask_t *out_check_mask) {
     usize trailing_len = src_end - src;
     assert(trailing_len < READ_BATCH_COUNT);
@@ -62,15 +62,15 @@ force_inline void _decode_str_trailing_read_src_impl(const src_t *src, const src
     *out_vec = maskz_loadu(maskz, src);
     *out_check_mask = maskz & get_escape_bitmask(*out_vec);
 #elif SSRJSON_SIMD_X64 && _CompileVectorBits == 256
-    vector_a vec = *(vector_u *)(src_end - READ_BATCH_COUNT);
+    vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
     *out_vec = high_mask(vec, trailing_len);
     *out_check_mask = high_mask(get_escape_mask(vec), trailing_len);
 #elif SSRJSON_SIMD_X64
-    vector_a vec = *(vector_u *)(src_end - READ_BATCH_COUNT);
+    vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
     *out_vec = runtime_byte_rshift_128(vec, (READ_BATCH_COUNT - trailing_len) * sizeof(src_t));
     *out_check_mask = low_mask(get_escape_mask(*out_vec), trailing_len);
 #elif SSRJSON_SIMD_NEON
-    vector_a vec = *(vector_u *)(src_end - READ_BATCH_COUNT);
+    vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
     *out_vec = runtime_byte_rshift_128(vec, (READ_BATCH_COUNT - trailing_len) * sizeof(src_t));
     *out_check_mask = low_mask(get_escape_mask(*out_vec), trailing_len);
 #endif
@@ -79,8 +79,8 @@ force_inline void _decode_str_trailing_read_src_impl(const src_t *src, const src
 /* String decoder. */
 force_inline usize _decode_str_loop4_decoder_impl(const src_t **src_addr, const src_t *src_end,
                                                   anymask_t *check_mask_arr4, anymask_t check_mask_total, int *ret_addr,
-                                                  ssrjson_compiletime bool inline_escape, vector_a *track_max,
-                                                  unionvector_a_x4 src_vecs, EscapeInfo *escapeval_addr) {
+                                                  ssrjson_compiletime bool inline_escape, vec_a *track_max,
+                                                  vec4_a src_vecs, EscapeInfo *escapeval_addr) {
     const src_t *src = *src_addr;
     usize done_count;
     if (testz_escape_mask(check_mask_total)) {
@@ -122,7 +122,7 @@ force_inline usize _decode_str_loop4_decoder_impl(const src_t **src_addr, const 
 
 force_inline usize _decode_str_loop_decoder_impl(const src_t **src_addr, const src_t *src_end, anymask_t check_mask,
                                                  int *ret_addr, ssrjson_compiletime bool inline_escape,
-                                                 vector_a *track_max, vector_a src_vec, EscapeInfo *escapeval_addr) {
+                                                 vec_a *track_max, vec_a src_vec, EscapeInfo *escapeval_addr) {
     usize done_count;
     const src_t *src = *src_addr;
     if (testz_escape_mask(check_mask)) {
@@ -161,8 +161,7 @@ force_inline usize _decode_str_loop_decoder_impl(const src_t **src_addr, const s
 
 force_inline usize _decode_str_trailing_decoder_impl(const src_t **src_addr, const src_t *src_end, anymask_t check_mask,
                                                      int *ret_addr, ssrjson_compiletime bool inline_escape,
-                                                     vector_a *track_max, vector_a src_vec,
-                                                     EscapeInfo *escapeval_addr) {
+                                                     vec_a *track_max, vec_a src_vec, EscapeInfo *escapeval_addr) {
 #if SSRJSON_SIMD_X64 && _CompileVectorBits == 256
 #    define BACK_LOAD 1
 #else

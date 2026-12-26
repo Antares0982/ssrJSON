@@ -306,7 +306,7 @@ static PyObject *gen_int(GenState *st) {
 
 static PyObject *gen_float(GenState *st) {
     u64 bits = bc_u64(st);
-    double d;
+    f64 d;
     memcpy(&d, &bits, sizeof(d));
     PyObject *val = PyFloat_FromDouble(d);
     return maybe_wrap(st, val, g_float_subclass);
@@ -319,7 +319,7 @@ static void fill_bytes_from_template(u8 *buf, usize n, usize offset) {
 
 static PyObject *make_frombuffer_array(const NumpyDType *dt, usize count, usize offset) {
     usize nbytes = count * (usize)dt->itemsize;
-    PyObject *payload = PyBytes_FromStringAndSize(NULL, (Py_ssize_t)nbytes);
+    PyObject *payload = PyBytes_FromStringAndSize(NULL, (ssize)nbytes);
     if (!payload) return NULL;
     fill_bytes_from_template((u8 *)PyBytes_AS_STRING(payload), nbytes, offset);
     PyObject *arr = PyObject_CallFunctionObjArgs(g_np_frombuffer, payload, dt->dtype, NULL);

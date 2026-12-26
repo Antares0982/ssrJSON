@@ -31,13 +31,13 @@
 #define _BytesDstPadding (4 * SSRJSON_MEMCPY_SIMD_SIZE)
 
 /* Allocation failure leaves exceptions unset. */
-force_inline bool check_and_reserve_bytes_str_buffer(DecoderBuffers *decoder_context, Py_ssize_t len,
-                                                     u8 **buffer_head_addr, bool *need_dealloc) {
+force_inline bool check_and_reserve_bytes_str_buffer(DecoderBuffers *decoder_context, ssize len, u8 **buffer_head_addr,
+                                                     bool *need_dealloc) {
     /* Reserve UCS4 worst case. */
-    if (unlikely(len > ((Py_ssize_t)PY_SSIZE_T_MAX - _BytesDstPadding * 2) / 4)) return false;
-    static_assert(((Py_ssize_t)SSRJSON_STRING_BUFFER_SIZE - _BytesDstPadding * 2) > 4,
+    if (unlikely(len > ((ssize)SSR_SSIZE_MAX - _BytesDstPadding * 2) / 4)) return false;
+    static_assert(((ssize)SSRJSON_STRING_BUFFER_SIZE - _BytesDstPadding * 2) > 4,
                   "((Py_ssize_t)SSRJSON_STRING_BUFFER_SIZE - _BytesDstPadding * 2) > 4");
-    Py_ssize_t new_buffer_size = 4 * len + 2 * _BytesDstPadding;
+    ssize new_buffer_size = 4 * len + 2 * _BytesDstPadding;
     if (unlikely(new_buffer_size > SSRJSON_STRING_BUFFER_SIZE)) {
         u8 *new_buffer = (u8 *)SSRJSON_MALLOC(new_buffer_size);
         if (unlikely(!new_buffer)) return false;

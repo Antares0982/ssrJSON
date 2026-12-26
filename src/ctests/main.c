@@ -117,10 +117,10 @@ bool show_test_counter(TestCounter *counter) {
 }
 
 static PyMemAllocatorEx string_allocator;
-static size_t string_alloc_size;
+static usize string_alloc_size;
 static bool string_alloc_failed;
 
-static void *fail_string_alloc(void *ctx, size_t size) {
+static void *fail_string_alloc(void *ctx, usize size) {
     if (size == string_alloc_size) {
         string_alloc_failed = true;
         return NULL;
@@ -138,7 +138,7 @@ static int test_string_alloc_failure(void) {
     CHECK(result);
     Py_DECREF(result);
 
-    Py_ssize_t len = SSRJSON_STRING_BUFFER_SIZE / 4 + 2;
+    ssize len = SSRJSON_STRING_BUFFER_SIZE / 4 + 2;
     Py_UCS4 chars[] = {'a', 0xe9, 0x4e2d, 0x1f600};
     for (usize i = 0; i < count_of(chars); i++) {
         PyObject *input = PyUnicode_New(len, chars[i]);

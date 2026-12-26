@@ -145,7 +145,7 @@ force_inline PyObject *_ssrjson_dumps_single_unicode(PyObject *unicode, ssrjson_
         PyObject_Free(_u_buf_info.head);
         return NULL;
     }
-    usize written_len = (uintptr_t)writer - (uintptr_t)_u_buf_info.head - write_offset;
+    usize written_len = (uptr)writer - (uptr)_u_buf_info.head - write_offset;
     if (ssrjson_consteval(!to_bytes_obj)) { written_len /= unicode_kind; }
     assert(written_len >= 2);
     bool resize_success;
@@ -221,7 +221,7 @@ force_inline PyObject *create_obj_from_literal(const char *literal, ssrjson_comp
     return create_obj_from_buffer(ssrjson_cast(const u8 *, literal), strlen(literal), to_bytes_obj);
 }
 
-force_inline PyObject *_ssrjson_dumps_single_inf_nan(double v, ssrjson_compiletime bool to_bytes_obj) {
+force_inline PyObject *_ssrjson_dumps_single_inf_nan(f64 v, ssrjson_compiletime bool to_bytes_obj) {
     if (isinf(v)) {
         const bool sign = v < 0;
         const usize length = 8 + sign;
@@ -236,7 +236,7 @@ force_inline PyObject *_ssrjson_dumps_single_inf_nan(double v, ssrjson_compileti
     }
 }
 
-force_inline PyObject *ssrjson_dumps_single_float_from_f64(double v, ssrjson_compiletime bool to_bytes_obj) {
+force_inline PyObject *ssrjson_dumps_single_float_from_f64(f64 v, ssrjson_compiletime bool to_bytes_obj) {
     u8 buffer[ssrjson_dtoa_allocate_length];
     u8 *buffer_end;
     if (ssrjson_consteval(!ssrjson_dtoa_handle_inf_nan) && unlikely(isinf(v) || isnan(v))) {
@@ -249,7 +249,7 @@ force_inline PyObject *ssrjson_dumps_single_float_from_f64(double v, ssrjson_com
     return create_obj_from_buffer(buffer, string_size, to_bytes_obj);
 }
 
-force_inline PyObject *ssrjson_dumps_single_float_from_f32(float v, ssrjson_compiletime bool to_bytes_obj) {
+force_inline PyObject *ssrjson_dumps_single_float_from_f32(f32 v, ssrjson_compiletime bool to_bytes_obj) {
     u8 buffer[ssrjson_ftoa_allocate_length];
     u8 *buffer_end;
     if (ssrjson_consteval(!ssrjson_ftoa_handle_inf_nan) && unlikely(isinf(v) || isnan(v))) {
@@ -499,8 +499,7 @@ force_inline bool encode_argparse_with_kw(PyObject *const *args, usize npargs, P
     return true;
 }
 
-PyObject *SIMD_NAME_MODIFIER(ssrjson_Dumps)(PyObject *self, PyObject *const *args, Py_ssize_t nargsf,
-                                            PyObject *kwnames) {
+PyObject *SIMD_NAME_MODIFIER(ssrjson_Dumps)(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames) {
     PyObject *ret;
     //
     usize npargs = PyVectorcall_NARGS(nargsf);
@@ -569,7 +568,7 @@ PyObject *SIMD_NAME_MODIFIER(ssrjson_Dumps)(PyObject *self, PyObject *const *arg
         case T_NumpyFloat16:
             return ssrjson_dumps_single_float_from_f32(f16_to_f32(pyobj_scalar_value(u16, obj)), false);
         case T_NumpyFloat32:
-            return ssrjson_dumps_single_float_from_f32(pyobj_scalar_value(float, obj), false);
+            return ssrjson_dumps_single_float_from_f32(pyobj_scalar_value(f32, obj), false);
         case T_NumpyInt8: {
             i16 v = (i16)pyobj_scalar_value(i8, obj);
             bool sign = v < 0;
@@ -722,7 +721,7 @@ force_inline bool encode_to_bytes_argparse_with_kw(PyObject *const *args, usize 
     return true;
 }
 
-PyObject *SIMD_NAME_MODIFIER(ssrjson_DumpsToBytes)(PyObject *self, PyObject *const *args, Py_ssize_t nargsf,
+PyObject *SIMD_NAME_MODIFIER(ssrjson_DumpsToBytes)(PyObject *self, PyObject *const *args, ssize nargsf,
                                                    PyObject *kwnames) {
     PyObject *ret;
     //
@@ -792,7 +791,7 @@ PyObject *SIMD_NAME_MODIFIER(ssrjson_DumpsToBytes)(PyObject *self, PyObject *con
         case T_NumpyFloat16:
             return ssrjson_dumps_single_float_from_f32(f16_to_f32(pyobj_scalar_value(u16, obj)), true);
         case T_NumpyFloat32:
-            return ssrjson_dumps_single_float_from_f32(pyobj_scalar_value(float, obj), true);
+            return ssrjson_dumps_single_float_from_f32(pyobj_scalar_value(f32, obj), true);
         case T_NumpyInt8: {
             i16 v = (i16)pyobj_scalar_value(i8, obj);
             bool sign = v < 0;

@@ -88,21 +88,21 @@
 #include "traverse_elem.inl.h"
 
 #define NDARRAY_SUFFIX f32
-#define NDARRAY_ELEM_T float
+#define NDARRAY_ELEM_T f32
 #define NDARRAY_WRITE_ELEM ndarray_write_f32_elem
 #include "traverse_elem.inl.h"
 
 #define NDARRAY_SUFFIX f64
-#define NDARRAY_ELEM_T double
+#define NDARRAY_ELEM_T f64
 #define NDARRAY_WRITE_ELEM ndarray_write_f64_elem
 #include "traverse_elem.inl.h"
 
 #include "reserve_cnt.inl.h"
 
-force_inline bool get_ndarray_reserve_cnt(const PyArrayInterface *array, Py_ssize_t base_nested_depth, NDATypes ndatype,
+force_inline bool get_ndarray_reserve_cnt(const PyArrayInterface *array, ssize base_nested_depth, NDATypes ndatype,
                                           bool is_in_obj, usize *out) {
     int nd = array->nd;
-    Py_ssize_t *shape = array->shape;
+    ssize *shape = array->shape;
     usize ret = 0;
     // write \n and indent for list
     if (COMPILE_INDENT_LEVEL > 0 && !is_in_obj) { ret += COMPILE_INDENT_LEVEL * base_nested_depth + 1; }
@@ -121,7 +121,7 @@ force_inline bool get_ndarray_reserve_cnt(const PyArrayInterface *array, Py_ssiz
 }
 
 force_inline ssrjson_nofail u8 *ndarray_traverse_dispatch(u8 *writer, const PyArrayInterface *array,
-                                                          Py_ssize_t base_nested_depth, NDATypes ndatype) {
+                                                          ssize base_nested_depth, NDATypes ndatype) {
     switch (ndatype) {
         case NDA_f64:
             return make_i_name(_ndarray_traverse_f64)(writer, array, base_nested_depth);
@@ -160,7 +160,7 @@ force_inline ssrjson_nofail u8 *ndarray_traverse_dispatch(u8 *writer, const PyAr
  * Returns updated writer on success, NULL on error (PyErr set).
  *============================================================================*/
 
-static force_noinline u8 *u8_buffer_append_ndarray(u8 *writer, EncodeUBufInfo *u_buf_info, Py_ssize_t cur_nested_depth,
+static force_noinline u8 *u8_buffer_append_ndarray(u8 *writer, EncodeUBufInfo *u_buf_info, ssize cur_nested_depth,
                                                    PyObject *obj, bool is_in_obj) {
     PyObject *capsule_obj = get_ndarray_array_struct(obj);
     if (unlikely(!capsule_obj)) { return NULL; }

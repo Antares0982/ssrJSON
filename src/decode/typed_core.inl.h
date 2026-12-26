@@ -51,9 +51,9 @@
 #define TD_KEY_IS ssrjson_concat2(TYPED_IMPL, key_is)
 
 /* Whether the key at `p` (after its opening quote) is exactly `name`, escapes aside. */
-force_inline bool TD_KEY_IS(const src_t *p, const char *name, Py_ssize_t len) {
+force_inline bool TD_KEY_IS(const src_t *p, const char *name, ssize len) {
     // stops at the first difference, so the terminator ends the comparison in time
-    for (Py_ssize_t i = 0; i < len; i++) {
+    for (ssize i = 0; i < len; i++) {
         if (p[i] != (u8)name[i]) return false;
     }
     return p[len] == '"';
@@ -63,7 +63,7 @@ force_inline bool TD_KEY_IS(const src_t *p, const char *name, Py_ssize_t len) {
 
 /* Look up the key at `p` (after its opening quote) without building a str: *index is the field or -1, *key_end
  * the closing quote. False leaves keys with escapes or non-ASCII characters, and malformed ones, to the str path. */
-force_inline bool TD_FIELD_BY_RAW_KEY(SchemaNode *node, const src_t *p, const src_t **key_end, Py_ssize_t *index) {
+force_inline bool TD_FIELD_BY_RAW_KEY(SchemaNode *node, const src_t *p, const src_t **key_end, ssize *index) {
     u64 hash = SCHEMA_KEY_HASH_SEED;
     const src_t *q = p;
     // the input ends with a NUL, which stops the scan like any other control character
@@ -71,7 +71,7 @@ force_inline bool TD_FIELD_BY_RAW_KEY(SchemaNode *node, const src_t *p, const sr
         if (*q == '\\' || *q < 0x20 || *q >= 0x80) return false;
         hash = schema_key_hash_step(hash, *q);
     }
-    Py_ssize_t len = q - p;
+    ssize len = q - p;
     usize mask = node->table_mask;
     *index = -1;
     for (usize i = schema_key_slot(hash, mask); node->table[i].name; i = (i + 1) & mask) {
@@ -113,7 +113,7 @@ force_inline bool TD_SKIP_NUMBER(const src_t **cur_addr) {
     return true;
 }
 
-internal_simd_noinline PyObject *TYPED_IMPL(DecoderBuffers *decoder_context, const src_t *dat, Py_ssize_t len,
+internal_simd_noinline PyObject *TYPED_IMPL(DecoderBuffers *decoder_context, const src_t *dat, ssize len,
                                             SchemaNode *root DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
     const src_t *cur = dat;
     const src_t *const end = dat + len;
@@ -123,7 +123,7 @@ internal_simd_noinline PyObject *TYPED_IMPL(DecoderBuffers *decoder_context, con
     decode_obj_stack_ptr_t decode_obj_stack_end = NULL;
     TypedFrame frames_inline[TD_INLINE_FRAMES];
     TypedFrame *frames = frames_inline;
-    Py_ssize_t depth = 0;
+    ssize depth = 0;
     TypedFrame *top = NULL;
     SchemaNode *expect = root;
     bool nullable = false;
@@ -209,7 +209,7 @@ read_number:
     }
     if (expect->kind == SCHEMA_FLOAT) {
         if (PyLong_CheckExact(value)) {
-            double d = PyLong_AsDouble(value);
+            f64 d = PyLong_AsDouble(value);
             Py_SETREF(value, PyFloat_FromDouble(d));
             if (unlikely(!value)) goto failed_cleanup;
         }
@@ -298,7 +298,7 @@ push_frame:
     if (schema_kind_is_object(expect->kind)) {
         if (expect->kind == SCHEMA_DATACLASS) {
             top->next_field = expect->first_guess;
-            for (Py_ssize_t i = 0; i < expect->nfields; i++) {
+            for (ssize i = 0; i < expect->nfields; i++) {
                 if (unlikely(!_decoder_push_obj(&decode_obj_writer, &decode_obj_stack, &decode_obj_stack_end, NULL)))
                     goto failed_cleanup;
             }
@@ -347,7 +347,7 @@ close_arr:;
         top = &frames[--depth - 1];
         goto skip_done;
     }
-    Py_ssize_t nitems = top->count;
+    ssize nitems = top->count;
     PyObject **items = decode_obj_stack + top->base;
     if (unlikely(top->node->kind == SCHEMA_FIXED_TUPLE && nitems != Py_SIZE(top->node))) {
         ssrjson_typed_error(frames, depth - 1, decode_obj_stack, ssrjson_cast(usize, cur - 1 - dat),
@@ -426,7 +426,7 @@ close_obj:
         goto skip_done;
     }
     PyObject **slots = decode_obj_stack + top->base;
-    Py_ssize_t missing = -1;
+    ssize missing = -1;
     value = top->node->kind == SCHEMA_DICT ? decode_build_dict(slots, (usize)top->count)
                                            : ssrjson_schema_build_dataclass(top->node, slots, &missing);
     decode_obj_writer = slots;
@@ -472,10 +472,10 @@ doc_end:
     assert(decode_obj_writer == decode_obj_stack && !PyErr_Occurred());
     goto cleanup;
 
-#define TD_RETURN_ERR(_pos, _msg)                                                                         \
-    do {                                                                                                  \
-        PyErr_Format(JSONDecodeError, "%s, at position %zu", _msg, ssrjson_cast(size_t, (_pos) - (dat))); \
-        goto failed_cleanup;                                                                              \
+#define TD_RETURN_ERR(_pos, _msg)                                                                        \
+    do {                                                                                                 \
+        PyErr_Format(JSONDecodeError, "%s, at position %zu", _msg, ssrjson_cast(usize, (_pos) - (dat))); \
+        goto failed_cleanup;                                                                             \
     } while (0)
 
 type_error:

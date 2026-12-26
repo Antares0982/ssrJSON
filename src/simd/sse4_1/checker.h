@@ -27,7 +27,6 @@
 #include "simd/detect.h"
 #include "simd/sse2/checker.h"
 #include "simd/sse2/common.h"
-#include "simd/union_vector.h"
 #include "simd/vec.h"
 
 #define COMPILE_READ_UCS_LEVEL 1

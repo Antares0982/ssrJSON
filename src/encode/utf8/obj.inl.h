@@ -233,7 +233,7 @@ force_inline u8 *b_buf_apd_str(u8 *writer, const void *src_voidp, usize len, PyO
 }
 
 static force_noinline u8 *encode_bytes_noncompact_val_in_obj(u8 *writer, EncodeUBufInfo *u_buf_info, PyObject *val,
-                                                             Py_ssize_t cur_nested_depth, bool is_write_cache) {
+                                                             ssize cur_nested_depth, bool is_write_cache) {
     usize s_len = PyUnicode_GET_LENGTH(val);
     bool is_ascii = PyUnicode_IS_ASCII(val);
     const void *src_voidp = ssrjson_pyunicode_cast(val)->data.any;
@@ -242,7 +242,7 @@ static force_noinline u8 *encode_bytes_noncompact_val_in_obj(u8 *writer, EncodeU
 }
 
 static force_noinline u8 *encode_bytes_noncompact_val_not_obj(u8 *writer, EncodeUBufInfo *u_buf_info, PyObject *val,
-                                                              Py_ssize_t cur_nested_depth, bool is_write_cache) {
+                                                              ssize cur_nested_depth, bool is_write_cache) {
 
     usize s_len = PyUnicode_GET_LENGTH(val);
     bool is_ascii = PyUnicode_IS_ASCII(val);
@@ -252,7 +252,7 @@ static force_noinline u8 *encode_bytes_noncompact_val_not_obj(u8 *writer, Encode
 }
 
 force_inline u8 *encode_bytes_noncompact_val(u8 *writer, EncodeUBufInfo *u_buf_info, PyObject *val,
-                                             Py_ssize_t cur_nested_depth, ssrjson_compiletime bool is_in_obj,
+                                             ssize cur_nested_depth, ssrjson_compiletime bool is_in_obj,
                                              bool is_write_cache) {
     if (ssrjson_consteval(is_in_obj))
         return encode_bytes_noncompact_val_in_obj(writer, u_buf_info, val, cur_nested_depth, is_write_cache);
@@ -260,8 +260,8 @@ force_inline u8 *encode_bytes_noncompact_val(u8 *writer, EncodeUBufInfo *u_buf_i
 }
 
 force_inline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_flag_out, EncodeUBufInfo *u_buf_info,
-                                          PyObject *val, PyObject **cur_obj_addr, Py_ssize_t *cur_pos_addr,
-                                          Py_ssize_t *cur_nested_depth_addr, Py_ssize_t *cur_list_size_addr,
+                                          PyObject *val, PyObject **cur_obj_addr, ssize *cur_pos_addr,
+                                          ssize *cur_nested_depth_addr, ssize *cur_list_size_addr,
                                           EncodeCtnWithIndex *ctn_stack,
 #if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
                                           khash_t(ptr_set) * pyobj_set,
@@ -345,13 +345,13 @@ force_inline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_fl
             break;
         }
         case T_Float: {
-            double v = PyFloat_AS_DOUBLE(val);
+            f64 v = PyFloat_AS_DOUBLE(val);
             writer = u_buf_apd_float(writer, u_buf_info, *cur_nested_depth_addr, v, is_in_obj);
             return_jump_fail_if_unlikely(!writer);
             break;
         }
         case T_List: {
-            Py_ssize_t this_list_size;
+            ssize this_list_size;
 #if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
             return_jump_fail_if_unlikely(!encode_lock_nested_list(pyobj_set, val, &this_list_size));
 #else
@@ -400,7 +400,7 @@ force_inline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_fl
             break;
         }
         case T_Tuple: {
-            Py_ssize_t this_list_size = PyTuple_GET_SIZE(val);
+            ssize this_list_size = PyTuple_GET_SIZE(val);
             if (unlikely(this_list_size == 0)) {
                 writer = u_buf_apd_empty_arr(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj);
                 return_jump_fail_if_unlikely(!writer);
@@ -432,9 +432,9 @@ force_inline u8 *encode_bytes_process_val(u8 *writer, EncodeValJumpFlag *jump_fl
         }
 
             {
-                float v;
+                f32 v;
                 case T_NumpyFloat32: {
-                    v = pyobj_scalar_value(float, val);
+                    v = pyobj_scalar_value(f32, val);
                 t_f32:;
                     writer = u_buf_apd_f32(writer, u_buf_info, *cur_nested_depth_addr, v, is_in_obj);
                     return_jump_fail_if_unlikely(!writer);
@@ -556,9 +556,9 @@ internal_simd_noinline PyObject *ssrjson_dumps_to_bytes_obj(PyObject *in_obj, in
     EncodeUBufInfo _u_buf_info;
     PyObject *key, *val;
     PyObject *cur_obj = in_obj;
-    Py_ssize_t cur_pos = 0;
-    Py_ssize_t cur_nested_depth = 0;
-    Py_ssize_t cur_list_size;
+    ssize cur_pos = 0;
+    ssize cur_nested_depth = 0;
+    ssize cur_list_size;
     // alias thread local buffer
     EncodeCtnWithIndex *ctn_stack;
 #if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE

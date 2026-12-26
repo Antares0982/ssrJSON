@@ -70,7 +70,7 @@ force_inline void long_back_cvt(dst_t *dst, const src_t *src, usize count) {
     static const usize batch_count = _CompileVectorBits / 8 / sizeof(src_t);
     static const usize batch4_count = _CompileVectorBits / 8 / sizeof(src_t) * 4;
     // prealign dst. This can only be done when write ucs level > read ucs level (always true here)
-    usize align_offset = ssrjson_cast(uintptr_t, dst) & (batch_bytes - 1);
+    usize align_offset = ssrjson_cast(uptr, dst) & (batch_bytes - 1);
     assert((align_offset % sizeof(dst_t)) == 0);
     usize not_aligned_count = align_offset / sizeof(dst_t);
     not_aligned_count = not_aligned_count > count ? count : not_aligned_count;
@@ -83,17 +83,17 @@ force_inline void long_back_cvt(dst_t *dst, const src_t *src, usize count) {
         src -= batch4_count;
         dst -= batch4_count;
         count -= batch4_count;
-        cvt_to_dst(dst + batch_count * 3, *(vector_u *)(src + batch_count * 3));
-        cvt_to_dst(dst + batch_count * 2, *(vector_u *)(src + batch_count * 2));
-        cvt_to_dst(dst + batch_count * 1, *(vector_u *)(src + batch_count * 1));
-        cvt_to_dst(dst + batch_count * 0, *(vector_u *)(src + batch_count * 0));
+        cvt_to_dst(dst + batch_count * 3, *(vec_u *)(src + batch_count * 3));
+        cvt_to_dst(dst + batch_count * 2, *(vec_u *)(src + batch_count * 2));
+        cvt_to_dst(dst + batch_count * 1, *(vec_u *)(src + batch_count * 1));
+        cvt_to_dst(dst + batch_count * 0, *(vec_u *)(src + batch_count * 0));
     }
     while (count >= batch_count) {
         dst = __builtin_assume_aligned(dst, _CompileVectorBits / 8);
         src -= batch_count;
         dst -= batch_count;
         count -= batch_count;
-        cvt_to_dst(dst, *(vector_u *)src);
+        cvt_to_dst(dst, *(vec_u *)src);
     }
     if (count) { make_srw_name(__small_back_cvt)(&dst, &src, count, batch_count); }
 }
@@ -107,7 +107,7 @@ force_inline void long_cvt(dst_t *restrict dst, const src_t *restrict src, usize
     //
 #if COMPILE_WRITE_UCS_LEVEL > COMPILE_READ_UCS_LEVEL
     // prealign dst. This can only be done when write ucs level > read ucs level
-    usize align_offset = ssrjson_cast(uintptr_t, dst) & (batch_bytes - 1);
+    usize align_offset = ssrjson_cast(uptr, dst) & (batch_bytes - 1);
     assert((align_offset % sizeof(dst_t)) == 0);
     usize not_aligned_count = align_offset / sizeof(dst_t);
     if (not_aligned_count) {
@@ -123,10 +123,10 @@ force_inline void long_cvt(dst_t *restrict dst, const src_t *restrict src, usize
 #if COMPILE_WRITE_UCS_LEVEL > COMPILE_READ_UCS_LEVEL
         dst = __builtin_assume_aligned(dst, _CompileVectorBits / 8);
 #endif
-        cvt_to_dst(dst + batch_count * 0, *(vector_u *)(src + batch_count * 0));
-        cvt_to_dst(dst + batch_count * 1, *(vector_u *)(src + batch_count * 1));
-        cvt_to_dst(dst + batch_count * 2, *(vector_u *)(src + batch_count * 2));
-        cvt_to_dst(dst + batch_count * 3, *(vector_u *)(src + batch_count * 3));
+        cvt_to_dst(dst + batch_count * 0, *(vec_u *)(src + batch_count * 0));
+        cvt_to_dst(dst + batch_count * 1, *(vec_u *)(src + batch_count * 1));
+        cvt_to_dst(dst + batch_count * 2, *(vec_u *)(src + batch_count * 2));
+        cvt_to_dst(dst + batch_count * 3, *(vec_u *)(src + batch_count * 3));
         src += batch4_count;
         dst += batch4_count;
         count -= batch4_count;
@@ -135,7 +135,7 @@ force_inline void long_cvt(dst_t *restrict dst, const src_t *restrict src, usize
 #if COMPILE_WRITE_UCS_LEVEL > COMPILE_READ_UCS_LEVEL
         dst = __builtin_assume_aligned(dst, _CompileVectorBits / 8);
 #endif
-        cvt_to_dst(dst, *(vector_u *)src);
+        cvt_to_dst(dst, *(vec_u *)src);
         src += batch_count;
         dst += batch_count;
         count -= batch_count;

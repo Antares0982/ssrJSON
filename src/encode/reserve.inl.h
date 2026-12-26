@@ -31,12 +31,12 @@ force_inline dst_t *u_buf_reserve(dst_t *writer, EncodeUBufInfo *u_buf_info, usi
 #ifdef SSRJSON_64BIT
     if (__builtin_constant_p(size) && size <= SSRJSON_ENCODE_DST_BUFFER_INIT_SIZE / sizeof(dst_t)) {
         // Buffers only grow from their initial capacity.
-        uintptr_t limit = ssrjson_cast(uintptr_t, u_buf_info->end) - size * sizeof(dst_t);
-        if (likely(ssrjson_cast(uintptr_t, writer) <= limit)) return writer;
+        uptr limit = ssrjson_cast(uptr, u_buf_info->end) - size * sizeof(dst_t);
+        if (likely(ssrjson_cast(uptr, writer) <= limit)) return writer;
     } else {
         // memorize_*_to_* can move writer beyond end.
-        Py_ssize_t avail = ssrjson_cast(u8 *, u_buf_info->end) - ssrjson_cast(u8 *, writer);
-        if (likely(size <= PY_SSIZE_T_MAX / sizeof(dst_t) && ssrjson_cast(Py_ssize_t, size * sizeof(dst_t)) <= avail)) {
+        ssize avail = ssrjson_cast(u8 *, u_buf_info->end) - ssrjson_cast(u8 *, writer);
+        if (likely(size <= SSR_SSIZE_MAX / sizeof(dst_t) && ssrjson_cast(ssize, size * sizeof(dst_t)) <= avail)) {
             return writer;
         }
     }
@@ -52,7 +52,7 @@ force_inline dst_t *u_buf_reserve(dst_t *writer, EncodeUBufInfo *u_buf_info, usi
         PyErr_NoMemory();
         return NULL;
     }
-    if (unlikely(target_size > PY_SSIZE_T_MAX)) {
+    if (unlikely(target_size > SSR_SSIZE_MAX)) {
         PyErr_NoMemory();
         return NULL;
     }
@@ -76,8 +76,8 @@ force_inline dst_t *u_buf_reserve_str(dst_t *writer, EncodeUBufInfo *u_buf_info,
     usize size = len * max_json_bytes_per_unicode + padding;
 #ifdef SSRJSON_64BIT
     // Preserve negative availability after character-width promotion.
-    Py_ssize_t avail = ssrjson_cast(u8 *, u_buf_info->end) - ssrjson_cast(u8 *, writer);
-    if (likely(ssrjson_cast(Py_ssize_t, size * sizeof(dst_t)) <= avail)) return writer;
+    ssize avail = ssrjson_cast(u8 *, u_buf_info->end) - ssrjson_cast(u8 *, writer);
+    if (likely(ssrjson_cast(ssize, size * sizeof(dst_t)) <= avail)) return writer;
 #endif
     return u_buf_reserve(writer, u_buf_info, size);
 }

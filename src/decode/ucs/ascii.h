@@ -28,7 +28,7 @@
 #include "simd/cvt.h"
 #include "simd/impl.h"
 #include "simd/memcpy.h"
-#include "simd/union_vector.h"
+#include "simd/vec.h"
 #include "str_loop.h"
 
 #define COMPILE_UCS_LEVEL 1
@@ -130,7 +130,7 @@ done:;
 force_inline int decode_str_fast_loop4_ascii(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr) {
     int ret;
     //
-    unionvector_a_x4 vec;
+    vec4_a vec;
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
@@ -144,7 +144,7 @@ force_inline int decode_str_fast_loop4_ascii(const src_t **src_addr, const src_t
 force_inline int decode_str_fast_loop_ascii(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
@@ -157,7 +157,7 @@ force_inline int decode_str_fast_trailing_ascii(const src_t **src_addr, const sr
                                                 EscapeInfo *escape_info_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
@@ -170,12 +170,12 @@ force_inline int decode_str_copy_loop4_ascii_u8(u8 **dst_addr, const src_t **src
                                                 EscapeInfo *escapeval_addr) {
     int ret;
     //
-    unionvector_a_x4 vec;
+    vec4_a vec;
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
     _decode_str_loop4_read_src_impl(*src_addr, &vec, check_mask, &check_mask_total);
-    memcpy(*dst_addr, &vec, sizeof(unionvector_a_x4));
+    memcpy(*dst_addr, &vec, sizeof(vec4_a));
     usize moved_count = _decode_str_loop4_decoder_impl(
             src_addr, src_end, check_mask, check_mask_total, &ret, true, NULL, vec, escapeval_addr);
     *dst_addr += moved_count;
@@ -186,11 +186,11 @@ force_inline int decode_str_copy_loop_ascii_u8(u8 **dst_addr, const src_t **src_
                                                EscapeInfo *escapeval_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
-    memcpy(*dst_addr, &vec, sizeof(vector_a));
+    memcpy(*dst_addr, &vec, sizeof(vec_a));
     usize moved_count = _decode_str_loop_decoder_impl(
             src_addr, src_end, check_mask, &ret, true, NULL, vec, escapeval_addr);
     *dst_addr += moved_count;
@@ -201,14 +201,14 @@ force_inline int decode_str_copy_trailing_ascii_u8(u8 **dst_addr, const src_t **
                                                    EscapeInfo *escape_info_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
 #    if SSRJSON_SIMD_X64 && _CompileVectorBits == 256
     avx2_trailing_cvt_u8_u8(*src_addr, src_end, *dst_addr);
 #    else
-    *(vector_u *)(*dst_addr) = vec;
+    *(vec_u *)(*dst_addr) = vec;
 #    endif
     usize done_count = _decode_str_trailing_decoder_impl(
             src_addr, src_end, check_mask, &ret, false, NULL, vec, escape_info_addr);
@@ -221,7 +221,7 @@ force_inline int decode_str_copy_trailing_ascii_u16(u16 **dst_addr, const src_t 
                                                     EscapeInfo *escape_info_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
@@ -241,7 +241,7 @@ force_inline int decode_str_copy_trailing_ascii_u32(u32 **dst_addr, const src_t 
                                                     EscapeInfo *escape_info_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
@@ -299,7 +299,7 @@ force_inline int decode_str_copy_loop4_ascii_u16(u16 **dst_addr, const src_t **s
                                                  EscapeInfo *escapeval_addr) {
     int ret;
     //
-    unionvector_a_x4 vec;
+    vec4_a vec;
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
@@ -316,7 +316,7 @@ force_inline int decode_str_copy_loop_ascii_u16(u16 **dst_addr, const src_t **sr
                                                 EscapeInfo *escapeval_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
@@ -355,7 +355,7 @@ force_inline int decode_str_copy_loop4_ascii_u32(u32 **dst_addr, const src_t **s
                                                  EscapeInfo *escapeval_addr) {
     int ret;
     //
-    unionvector_a_x4 vec;
+    vec4_a vec;
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
@@ -372,7 +372,7 @@ force_inline int decode_str_copy_loop_ascii_u32(u32 **dst_addr, const src_t **sr
                                                 EscapeInfo *escapeval_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);

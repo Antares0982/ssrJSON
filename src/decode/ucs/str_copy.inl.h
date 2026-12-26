@@ -23,7 +23,7 @@
 #ifdef SSRJSON_CLANGD_CHECKING
 #    ifndef COMPILE_UCS_LEVEL
 #        include "simd/impl.h"
-#        include "simd/union_vector.h"
+#        include "simd/vec.h"
 #        include "str_loop.h"
 #        define COMPILE_UCS_LEVEL 1
 #        define COMPILE_WRITE_UCS_LEVEL 1
@@ -47,10 +47,10 @@ force_inline int decode_str_copy_loop(dst_t **dst_addr, const src_t **src_addr, 
 
 #else
 force_inline int decode_str_copy_loop4(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
-                                       EscapeInfo *escapeval_addr, vector_a *maxvec_addr) {
+                                       EscapeInfo *escapeval_addr, vec_a *maxvec_addr) {
     int ret;
     //
-    unionvector_a_x4 vec;
+    vec4_a vec;
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
@@ -67,10 +67,10 @@ force_inline int decode_str_copy_loop4(dst_t **dst_addr, const src_t **src_addr,
 }
 
 force_inline int decode_str_copy_loop(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
-                                      EscapeInfo *escapeval_addr, vector_a *maxvec_addr) {
+                                      EscapeInfo *escapeval_addr, vec_a *maxvec_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
@@ -83,10 +83,10 @@ force_inline int decode_str_copy_loop(dst_t **dst_addr, const src_t **src_addr, 
 }
 
 force_inline int decode_str_copy_trailing(dst_t **dst_addr, const src_t **src_addr, const src_t *src_end,
-                                          EscapeInfo *escape_info_addr, vector_a *maxvec_addr) {
+                                          EscapeInfo *escape_info_addr, vec_a *maxvec_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);

@@ -50,7 +50,7 @@ extern ssrjson_align(64) const u32 _CheckerMasks_u32_512[3][16];
  *============================================================================*/
 
 /* Read tail mask of u8. The result has `row` zeros at head. */
-force_inline const void *read_tail_mask_table_8(Py_ssize_t row) { return (const void *)&_TailmaskTable_8[row][0]; }
+force_inline const void *read_tail_mask_table_8(ssize row) { return (const void *)&_TailmaskTable_8[row][0]; }
 
 /* Read tail mask of u16. The result has `row` zeros at head. */
 // force_inline const void *read_tail_mask_table_16(Py_ssize_t row) {
@@ -63,7 +63,7 @@ force_inline const void *read_tail_mask_table_8(Py_ssize_t row) { return (const 
 // }
 
 /* Read head mask of u8. The result has `row` "0xff"s at head. */
-force_inline const void *read_head_mask_table_8(Py_ssize_t row) { return (const void *)&_HeadmaskTable_8[row][0]; }
+force_inline const void *read_head_mask_table_8(ssize row) { return (const void *)&_HeadmaskTable_8[row][0]; }
 
 /* Read head mask of u16. The result has `row` "0xffff"s at head. */
 // force_inline const void *read_head_mask_table_16(Py_ssize_t row) {

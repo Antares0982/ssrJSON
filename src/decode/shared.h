@@ -38,7 +38,7 @@ typedef struct DecodeObjStackInfo {
 } DecodeObjStackInfo;
 
 typedef struct DecodeCtnWithSize {
-    Py_ssize_t raw;
+    ssize raw;
 } DecodeCtnWithSize;
 
 typedef struct DecoderBuffers {
@@ -97,7 +97,7 @@ extern PyObject *JSONDecodeError;
  *============================================================================*/
 
 
-#define REHASHER(_x) (((size_t)(_x)) % (SSRJSON_KEY_CACHE_SIZE))
+#define REHASHER(_x) (((usize)(_x)) % (SSRJSON_KEY_CACHE_SIZE))
 typedef XXH64_hash_t decode_keyhash_t;
 
 force_inline u64 make_key_hint(usize real_len, int kind) {
@@ -123,7 +123,7 @@ force_inline void add_key_cache(decode_keyhash_t hash, PyObject *obj, usize real
     decode_cache_t *key_cache_arr = decoder_key_cache_arr;
 #endif
     assert(PyUnicode_GET_LENGTH(obj) * PyUnicode_KIND(obj) <= 64);
-    size_t index = REHASHER(hash);
+    usize index = REHASHER(hash);
     // SSRJSON_TRACE_HASH(index);
     decode_cache_t old = key_cache_arr[index];
     if (old.key) {
@@ -146,7 +146,7 @@ force_inline PyObject *get_key_cache(const void *unicode_str, decode_keyhash_t h
     decode_cache_t cache = key_cache_arr[REHASHER(hash)];
     if (!cache.key) return NULL;
     u64 key_hint = make_key_hint(real_len, kind);
-    Py_ssize_t cache_offset = kind ? sizeof(PyCompactUnicodeObject) : sizeof(PyASCIIObject);
+    ssize cache_offset = kind ? sizeof(PyCompactUnicodeObject) : sizeof(PyASCIIObject);
     if (likely(key_hint == cache.key_hint &&
                (ssrjson_memcmp_neq_le64(ssrjson_cast(u8 *, unicode_str), ssrjson_cast(u8 *, cache.key) + cache_offset,
                                         real_len) == 0))) {
@@ -317,15 +317,15 @@ force_inline bool init_decode_ctn_stack_info(DecoderBuffers *decoder_context, De
 
 force_inline bool decode_ctn_is_arr(DecodeCtnWithSize *ctn) { return ctn->raw < 0; }
 
-force_inline Py_ssize_t get_decode_ctn_len(DecodeCtnWithSize *ctn) { return ctn->raw & PY_SSIZE_T_MAX; }
+force_inline ssize get_decode_ctn_len(DecodeCtnWithSize *ctn) { return ctn->raw & SSR_SSIZE_MAX; }
 
-force_inline void set_decode_ctn(DecodeCtnWithSize *ctn, Py_ssize_t len, bool is_arr) {
+force_inline void set_decode_ctn(DecodeCtnWithSize *ctn, ssize len, bool is_arr) {
     assert(len >= 0);
-    ctn->raw = len | (is_arr ? PY_SSIZE_T_MIN : 0);
+    ctn->raw = len | (is_arr ? SSR_SSIZE_MIN : 0);
 }
 
 force_inline void incr_decode_ctn_size(DecodeCtnWithSize *ctn) {
-    assert(ctn->raw != PY_SSIZE_T_MAX);
+    assert(ctn->raw != SSR_SSIZE_MAX);
     ctn->raw++;
 }
 
@@ -333,7 +333,7 @@ force_inline bool ctn_grow_check(DecodeCtnWithSize **ctn_addr, DecodeCtnWithSize
     return ++(*ctn_addr) < ctn_end;
 }
 
-force_inline PyObject *make_string(const u8 *unicode_str, Py_ssize_t len, int type_flag,
+force_inline PyObject *make_string(const u8 *unicode_str, ssize len, int type_flag,
                                    ssrjson_compiletime bool is_key DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF);
 
 force_inline bool _decoder_push_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr,

@@ -91,11 +91,11 @@ internal_simd_noinline PyObject *loads_number(const src_t **ptr, const src_t *bu
         return PyFloat_FromDouble(sign ? -(f64)(_v) : (f64)(_v)); \
     } while (false)
 
-#define return_f64_bin(_v)                           \
-    do {                                             \
-        *end = cur;                                  \
-        u64 temp = ((u64)sign << 63) | (u64)(_v);    \
-        return PyFloat_FromDouble(*(double *)&temp); \
+#define return_f64_bin(_v)                        \
+    do {                                          \
+        *end = cur;                               \
+        u64 temp = ((u64)sign << 63) | (u64)(_v); \
+        return PyFloat_FromDouble(*(f64 *)&temp); \
     } while (false)
 
 #define return_inf() \

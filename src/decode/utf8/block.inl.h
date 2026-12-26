@@ -159,7 +159,7 @@ force_inline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const
     usize budget = _MinScalarBudget;
 
     while (1) {
-        vector_a_u8_128 in = *(const vector_u_u8_128 *)src;
+        vec_u8_128_a in = *(const vec_u8_128_u *)src;
 
         if (unlikely(utf8_has_stop_128(in))) break;
 
@@ -181,13 +181,13 @@ force_inline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const
 
         {
             if ((eocp & _UTF8_EOCP_ALL) == _UTF8_EOCP_SEQ2X8) {
-                const vector_a_u8_128 sh = _UTF8_SHUF_SWAP2;
-                vector_a_u16_128 composed = utf8_compose_upto2_128(shuffle_128(in, sh));
+                const vec_u8_128_a sh = _UTF8_SHUF_SWAP2;
+                vec_u16_128_a composed = utf8_compose_upto2_128(shuffle_128(in, sh));
                 if (unlikely(utf8_seq2x8_has_error_128(in))) goto invalid_block;
 #    if COMPILE_WRITE_UCS_LEVEL == 1
-                *(vector_u_u8_64 *)dst = cvt_u16_to_u8_128(composed);
+                *(vec_u8_64_u *)dst = cvt_u16_to_u8_128(composed);
 #    elif COMPILE_WRITE_UCS_LEVEL == 2
-                *(vector_u_u16_128 *)dst = composed;
+                *(vec_u16_128_u *)dst = composed;
 #    else
                 cvt_to_dst_u16_u32_128(dst, composed);
 #    endif
@@ -198,10 +198,10 @@ force_inline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const
             }
 #    if COMPILE_WRITE_UCS_LEVEL == 4
             if ((eocp & _UTF8_EOCP_ALL) == _UTF8_EOCP_SEQ4X4) {
-                const vector_a_u8_128 sh = _UTF8_SHUF_REV4;
-                vector_a_u32_128 composed = utf8_compose_4_128(shuffle_128(in, sh));
+                const vec_u8_128_a sh = _UTF8_SHUF_REV4;
+                vec_u32_128_a composed = utf8_compose_4_128(shuffle_128(in, sh));
                 if (unlikely(utf8_seq4x4_has_error_128(in, composed))) goto invalid_block;
-                *(vector_u_u32_128 *)dst = composed;
+                *(vec_u32_128_u *)dst = composed;
                 dst += 4;
                 src += 16;
                 budget = _MinScalarBudget;
@@ -210,13 +210,13 @@ force_inline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const
 #    endif
 #    if COMPILE_WRITE_UCS_LEVEL != 1
             if ((eocp & _UTF8_EOCP_LOW12) == _UTF8_EOCP_SEQ3X4) {
-                const vector_a_u8_128 sh = _UTF8_SHUF_REV3;
-                vector_a_u32_128 composed = utf8_compose_upto3_128(shuffle_128(in, sh));
+                const vec_u8_128_a sh = _UTF8_SHUF_REV3;
+                vec_u32_128_a composed = utf8_compose_upto3_128(shuffle_128(in, sh));
                 if (unlikely(utf8_seq3x4_has_error_128(in, composed))) goto invalid_block;
 #        if COMPILE_WRITE_UCS_LEVEL == 2
-                *(vector_u_u16_64 *)dst = cvt_u32_to_u16_128(composed);
+                *(vec_u16_64_u *)dst = cvt_u32_to_u16_128(composed);
 #        else
-                *(vector_u_u32_128 *)dst = composed;
+                *(vec_u32_128_u *)dst = composed;
 #        endif
                 dst += 4;
                 src += 12;
@@ -229,17 +229,17 @@ force_inline int decode_bytes_block(dst_t **dst_addr, const u8 **src_addr, const
                 /* Validate before indexing the shuffle table. */
                 u32 m12;
                 u8 idx;
-                vector_a_u16_128 composed;
+                vec_u16_128_a composed;
                 if (unlikely(utf8_block_has_error_128(in))) goto invalid_block;
                 m12 = eocp & 0xfff;
                 idx = _Utf8ToUcsIndex[m12][0];
                 /* Six code points fit twelve bytes. */
                 assert(idx < 64);
-                composed = utf8_compose_upto2_128(shuffle_128(in, *(const vector_u_u8_128 *)_Utf8ToUcsShuffle[idx]));
+                composed = utf8_compose_upto2_128(shuffle_128(in, *(const vec_u8_128_u *)_Utf8ToUcsShuffle[idx]));
 #        if COMPILE_WRITE_UCS_LEVEL == 1
-                *(vector_u_u8_64 *)dst = cvt_u16_to_u8_128(composed);
+                *(vec_u8_64_u *)dst = cvt_u16_to_u8_128(composed);
 #        else
-                *(vector_u_u16_128 *)dst = composed;
+                *(vec_u16_128_u *)dst = composed;
 #        endif
                 dst += 6;
                 src += _Utf8ToUcsIndex[m12][1];

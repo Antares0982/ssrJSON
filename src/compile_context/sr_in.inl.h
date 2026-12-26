@@ -50,8 +50,8 @@
  * that can be presented by a SIMD register.
  */
 #if !SSRJSON_SCALAR
-#    define vector_a make_sr_name(vector_a)
-#    define vector_u make_sr_name(vector_u)
+#    define vec_a ssrjson_concat4(vec, src_t, _CompileVectorBits, a)
+#    define vec_u ssrjson_concat4(vec, src_t, _CompileVectorBits, u)
 
 
 #    if !SSRJSON_SIMD_X64 || COMPILE_READ_UCS_LEVEL == 4
@@ -67,7 +67,7 @@
 /*
  * Names using SR context.
  */
-#    define unionvector_a_x4 ssrjson_concat2(make_sr_name(unionvector_a), x4)
+#    define vec4_a ssrjson_concat4(vec4, src_t, _CompileVectorBits, a)
 //
 #    define get_bitmask_from make_sr_name(get_bitmask_from)
 #    define get_escape_mask make_sr_name(get_escape_mask)
@@ -116,7 +116,7 @@
 #        define joined4_escape_anymask_to_done_count joined4_escape_bitmask_to_done_count
 #        define joined4_escape_anymask_to_done_count_track_max joined4_escape_bitmask_to_done_count_track_max
 #    elif SSRJSON_SIMD_X64
-#        define anymask_t vector_a
+#        define anymask_t vec_a
 #        define get_escape_anymask get_escape_mask
 #        define testz_escape_mask testz
 #        define escape_anymask_to_done_count escape_mask_to_done_count
@@ -125,7 +125,7 @@
 #        define joined4_escape_anymask_to_done_count joined4_escape_mask_to_done_count
 #        define joined4_escape_anymask_to_done_count_track_max joined4_escape_mask_to_done_count_track_max
 #    elif SSRJSON_SIMD_NEON
-#        define anymask_t vector_a
+#        define anymask_t vec_a
 #        define get_escape_anymask get_escape_mask
 #        define testz_escape_mask testz
 #        define escape_anymask_to_done_count escape_mask_to_done_count

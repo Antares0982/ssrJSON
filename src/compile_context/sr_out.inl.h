@@ -31,12 +31,12 @@
 //
 #undef make_s_ucs_name
 //
-#undef vector_a
-#undef vector_u
+#undef vec_a
+#undef vec_u
 //
 #undef CHECK_ESCAPE_LT512_USE_SIGNED_SATURATED_MINUS
 //
-#undef unionvector_a_x4
+#undef vec4_a
 //
 #undef get_bitmask_from
 #undef get_escape_mask

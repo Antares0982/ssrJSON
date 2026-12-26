@@ -47,17 +47,17 @@
  */
 force_inline ssrjson_nofail u8 *bytes_write_ucs1_trailing_512(u8 *writer, const u8 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
-    vector_a *checker_masks = (vector_a *)&_CheckerMasks;
+    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
 
-    vector_a t1 = checker_masks[0];
-    vector_a t2 = checker_masks[1];
-    vector_a t3 = checker_masks[2];
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
     u64 maskz = len_to_maskz(len);
-    vector_a vec = maskz_loadu(maskz, src);
+    vec_a vec = maskz_loadu(maskz, src);
     avx512_bitmask_t m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec);
     m = m & maskz;
 restart:;
-    *(vector_u *)writer = vec;
+    *(vec_u *)writer = vec;
     if (likely(m == 0)) {
         writer += len;
     } else {
@@ -92,11 +92,11 @@ force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_trailing_512(u8 *write
 
     //
     u64 maskz = len_to_maskz(len);
-    vector_a vec = maskz_loadu(maskz, src);
+    vec_a vec = maskz_loadu(maskz, src);
     avx512_bitmask_t m = signed_cmpgt_bitmask(broadcast(0), vec);
     m = m & maskz;
 restart:;
-    *(vector_u *)writer = vec;
+    *(vec_u *)writer = vec;
     if (likely(m == 0)) {
         writer += len;
     } else {

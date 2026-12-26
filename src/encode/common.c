@@ -25,7 +25,7 @@
 #include "encode/utf8/shared.h"
 #include "shared.h"
 
-#define RESERVE_MAX ((~(usize)PY_SSIZE_T_MAX) >> 1)
+#define RESERVE_MAX ((~(usize)SSR_SSIZE_MAX) >> 1)
 static_assert((ssrjson_cast(usize, RESERVE_MAX) & (ssrjson_cast(usize, RESERVE_MAX) - 1)) == 0, "");
 
 const u64 EncodePow10Table[20] = {
@@ -50,7 +50,7 @@ EncodeUBufInfo _u_buf_reserve(EncodeUBufInfo u_buf_info, usize target_size) {
     u_buf_info.end = ssrjson_cast(u8 *, u_buf_info.head) + target_size;
     return u_buf_info;
 #else
-    usize u8len = ssrjson_cast(uintptr_t, u_buf_info.end) - ssrjson_cast(uintptr_t, u_buf_info.head);
+    usize u8len = ssrjson_cast(uptr, u_buf_info.end) - ssrjson_cast(uptr, u_buf_info.head);
     assert((u8len & (u8len - 1)) == 0);
     while (target_size > u8len) {
         if (u8len & RESERVE_MAX) {
@@ -72,10 +72,10 @@ EncodeUBufInfo _u_buf_reserve(EncodeUBufInfo u_buf_info, usize target_size) {
 #endif
 }
 
-bool resize_to_fit_pyunicode(EncodeUBufInfo *u_buf_info, Py_ssize_t len, int ucs_type) {
-    Py_ssize_t char_size = ucs_type ? ucs_type : 1;
-    Py_ssize_t struct_size = ucs_type ? sizeof(PyCompactUnicodeObject) : sizeof(PyASCIIObject);
-    assert(len <= ((PY_SSIZE_T_MAX - struct_size) / char_size - 1));
+bool resize_to_fit_pyunicode(EncodeUBufInfo *u_buf_info, ssize len, int ucs_type) {
+    ssize char_size = ucs_type ? ucs_type : 1;
+    ssize struct_size = ucs_type ? sizeof(PyCompactUnicodeObject) : sizeof(PyASCIIObject);
+    assert(len <= ((SSR_SSIZE_MAX - struct_size) / char_size - 1));
     // Resizes to a smaller size. It *should* always be successful
     void *new_ptr = PyObject_Realloc(u_buf_info->head, struct_size + (len + 1) * char_size);
     if (unlikely(!new_ptr)) {

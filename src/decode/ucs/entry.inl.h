@@ -39,17 +39,17 @@
 //
 #include "compile_context/sr_in.inl.h"
 
-force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, Py_ssize_t len,
-                                               src_t **buffer_head_addr, bool *need_dealloc) {
+force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
+                                               bool *need_dealloc) {
     // consider the max length of the buffer we need
     // assume that each string has an escape of ucs4, we need buffer with size
     // sizeof(ucs4) * len == 4 * len
     // reserve additional _TailPadding bytes before and after the buffer for convenience,
     // i.e. additional 2 * _TailPadding bytes
-    if (len > ((Py_ssize_t)PY_SSIZE_T_MAX - _TailPadding * 2) / 4) { return false; }
-    static_assert(((Py_ssize_t)SSRJSON_STRING_BUFFER_SIZE - _TailPadding * 2) > 4,
+    if (len > ((ssize)SSR_SSIZE_MAX - _TailPadding * 2) / 4) { return false; }
+    static_assert(((ssize)SSRJSON_STRING_BUFFER_SIZE - _TailPadding * 2) > 4,
                   "((Py_ssize_t)SSRJSON_STRING_BUFFER_SIZE - 128) > 4");
-    Py_ssize_t new_buffer_size = 4 * len + 2 * _TailPadding;
+    ssize new_buffer_size = 4 * len + 2 * _TailPadding;
     if (new_buffer_size > SSRJSON_STRING_BUFFER_SIZE) {
         u8 *new_buffer = (u8 *)SSRJSON_MALLOC(new_buffer_size);
         if (!new_buffer) return false;
@@ -64,15 +64,15 @@ force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, 
 
 /** Read single value JSON document. */
 internal_simd_noinline PyObject *loads_root_single(DecoderBuffers *decoder_context, const src_t *dat,
-                                                   Py_ssize_t len DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
-#define return_err(_pos, _type, _msg)                                                             \
-    do {                                                                                          \
-        if (_type == JSONDecodeError) {                                                           \
-            PyErr_Format(JSONDecodeError, "%s, at position %zu", _msg, (size_t)((_pos) - (dat))); \
-        } else {                                                                                  \
-            PyErr_SetString(_type, _msg);                                                         \
-        }                                                                                         \
-        goto fail_cleanup;                                                                        \
+                                                   ssize len DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
+#define return_err(_pos, _type, _msg)                                                            \
+    do {                                                                                         \
+        if (_type == JSONDecodeError) {                                                          \
+            PyErr_Format(JSONDecodeError, "%s, at position %zu", _msg, (usize)((_pos) - (dat))); \
+        } else {                                                                                 \
+            PyErr_SetString(_type, _msg);                                                        \
+        }                                                                                        \
+        goto fail_cleanup;                                                                       \
     } while (0)
 
     assert(len > 0);

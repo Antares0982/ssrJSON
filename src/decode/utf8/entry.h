@@ -61,8 +61,7 @@ internal_simd_noinline PyObject *loads_root_single_bytes(DecoderBuffers *decoder
     if (*cur == '"') {
         u8 *write_buffer;
         bool need_dealloc = false;
-        if (unlikely(!check_and_reserve_bytes_str_buffer(
-                    decoder_context, (Py_ssize_t)len, &write_buffer, &need_dealloc))) {
+        if (unlikely(!check_and_reserve_bytes_str_buffer(decoder_context, (ssize)len, &write_buffer, &need_dealloc))) {
             goto fail_alloc;
         }
         ret = loads_bytes_not_key(&cur, write_buffer, end DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
@@ -134,7 +133,7 @@ fail_cleanup:
 #undef return_err
 }
 
-force_inline bool _skip_starting_space(char **buffer_addr, Py_ssize_t *len_addr) {
+force_inline bool _skip_starting_space(char **buffer_addr, ssize *len_addr) {
     /* skip empty contents before json document */
     if (unlikely(char_is_space_or_comment(**buffer_addr))) {
         if (likely(char_is_space(**buffer_addr))) {
@@ -152,13 +151,13 @@ force_inline bool _skip_starting_space(char **buffer_addr, Py_ssize_t *len_addr)
 }
 
 /* Preserve alignment and SIMD tail padding. */
-force_inline void _alloc_aligned_b_buf(DecoderBuffers *decoder_context, Py_ssize_t len, bool *dynamic, u8 **buffer) {
-    if (unlikely(len > (Py_ssize_t)PY_SSIZE_T_MAX - 3 * SSRJSON_MEMCPY_SIMD_SIZE - 4)) {
+force_inline void _alloc_aligned_b_buf(DecoderBuffers *decoder_context, ssize len, bool *dynamic, u8 **buffer) {
+    if (unlikely(len > (ssize)SSR_SSIZE_MAX - 3 * SSRJSON_MEMCPY_SIMD_SIZE - 4)) {
         PyErr_NoMemory();
         *buffer = NULL;
         return;
     }
-    Py_ssize_t required_size = size_align_up(len + 2 * SSRJSON_MEMCPY_SIMD_SIZE + 4, SSRJSON_MEMCPY_SIMD_SIZE);
+    ssize required_size = size_align_up(len + 2 * SSRJSON_MEMCPY_SIMD_SIZE + 4, SSRJSON_MEMCPY_SIMD_SIZE);
     if (unlikely(required_size > SSRJSON_STRING_BUFFER_SIZE)) {
         *buffer = ssrjson_aligned_alloc(SSRJSON_MEMCPY_SIMD_SIZE, required_size);
         if (unlikely(!*buffer)) {
@@ -172,7 +171,7 @@ force_inline void _alloc_aligned_b_buf(DecoderBuffers *decoder_context, Py_ssize
     }
 }
 
-force_inline bool should_loads_bytes_pretty(const u8 *buffer, Py_ssize_t len) {
+force_inline bool should_loads_bytes_pretty(const u8 *buffer, ssize len) {
     if (len > 3) {
         // check if can use pretty read
         u8 second, third;
@@ -187,7 +186,7 @@ force_inline bool should_loads_bytes_pretty(const u8 *buffer, Py_ssize_t len) {
     return false;
 }
 
-internal_simd_noinline PyObject *ssrjson_decode_bytes(DecoderBuffers *decoder_context, char *_buffer, Py_ssize_t len,
+internal_simd_noinline PyObject *ssrjson_decode_bytes(DecoderBuffers *decoder_context, char *_buffer, ssize len,
                                                       SchemaNode *schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
     if (unlikely(!len)) {
         PyErr_Format(JSONDecodeError, "input data is empty");
@@ -208,7 +207,7 @@ internal_simd_noinline PyObject *ssrjson_decode_bytes(DecoderBuffers *decoder_co
     }
     u8 *buffer;
     {
-        uintptr_t _buffer_int = (uintptr_t)_buffer;
+        uptr _buffer_int = (uptr)_buffer;
         usize align_offset = (_buffer_int & (SSRJSON_MEMCPY_SIMD_SIZE - 1));
         buffer = _new_buffer + align_offset;
         ssrjson_memcpy_prealigned((void *)buffer, (const void *)_buffer, (usize)len);

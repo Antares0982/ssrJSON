@@ -65,10 +65,10 @@ force_inline int decode_str_fast_loop(const src_t **src_addr, const src_t *end, 
 
 #else
 force_inline int decode_str_fast_loop4(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
-                                       vector_a *maxvec_addr) {
+                                       vec_a *maxvec_addr) {
     int ret;
     //
-    unionvector_a_x4 vec;
+    vec4_a vec;
     anymask_t check_mask[4];
     anymask_t check_mask_total;
     //
@@ -80,10 +80,10 @@ force_inline int decode_str_fast_loop4(const src_t **src_addr, const src_t *src_
 }
 
 force_inline int decode_str_fast_loop(const src_t **src_addr, const src_t *src_end, EscapeInfo *escapeval_addr,
-                                      vector_a *maxvec_addr) {
+                                      vec_a *maxvec_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_loop_read_src_impl(*src_addr, &vec, &check_mask);
@@ -93,10 +93,10 @@ force_inline int decode_str_fast_loop(const src_t **src_addr, const src_t *src_e
 }
 
 force_inline int decode_str_fast_trailing(const src_t **src_addr, const src_t *src_end, EscapeInfo *escape_info_addr,
-                                          vector_a *maxvec_addr) {
+                                          vec_a *maxvec_addr) {
     int ret;
     //
-    vector_a vec;
+    vec_a vec;
     anymask_t check_mask;
     //
     _decode_str_trailing_read_src_impl(*src_addr, src_end, &vec, &check_mask);
@@ -112,7 +112,7 @@ force_inline int decode_str_fast_trailing(const src_t **src_addr, const src_t *s
 #    define string_max_zero() 0
 #    define string_max_fits(x, limit) ((x) <= (limit))
 #else
-#    define string_max_t vector_a
+#    define string_max_t vec_a
 #    define string_max_zero() setzero()
 #    define string_max_fits(x, limit) checkmax(x, limit)
 #endif

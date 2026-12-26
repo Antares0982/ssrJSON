@@ -26,7 +26,7 @@
 #include "ssrjson.h"
 
 extern const u8 ControlEscapeTable_u8[256 * 8];
-extern const Py_ssize_t _ControlJump[256];
+extern const ssize _ControlJump[256];
 extern PyObject *JSONEncodeError;
 
 u8 *ssrjson_nofail encode_bytes_ucs1_scalar(u8 *writer, const u8 *src, usize len);

@@ -41,8 +41,8 @@
 #define _cvt_up_from_u8_cnt8 make_w_name(_cvt_up_from_u8_cnt8)
 #define _cvt_up_from_u8_cnt4 make_w_name(_cvt_up_from_u8_cnt4)
 
-extern u8 *xjb64(double value, u8 *buffer);
-extern u8 *xjb32(float value, u8 *buffer);
+extern u8 *xjb64(f64 value, u8 *buffer);
+extern u8 *xjb32(f32 value, u8 *buffer);
 /*
  * (PRIVATE)
  * Convert the u8 buffer to the buffer.
@@ -204,7 +204,7 @@ force_inline ssrjson_nofail dst_t *u8_to_unicode(register dst_t *writer, u8 val,
  * Write a f64 number to the buffer.
  * The space (ssrjson_dtoa_write_length * sizeof(dst_t)) must be reserved before calling this function.
  */
-force_inline ssrjson_nofail dst_t *f64_to_unicode(register dst_t *writer, double d) {
+force_inline ssrjson_nofail dst_t *f64_to_unicode(register dst_t *writer, f64 d) {
 #if COMPILE_WRITE_UCS_LEVEL == 1
     u8 *buffer = writer;
 #else
@@ -230,7 +230,7 @@ force_inline ssrjson_nofail dst_t *f64_to_unicode(register dst_t *writer, double
  * Write a f32 number to the buffer.
  * The space (ssrjson_ftoa_write_length * sizeof(dst_t)) must be reserved before calling this function.
  */
-force_inline ssrjson_nofail dst_t *f32_to_unicode(register dst_t *writer, float f) {
+force_inline ssrjson_nofail dst_t *f32_to_unicode(register dst_t *writer, f32 f) {
 #if COMPILE_WRITE_UCS_LEVEL == 1
     u8 *buffer = writer;
 #else
@@ -253,7 +253,7 @@ force_inline ssrjson_nofail dst_t *f32_to_unicode(register dst_t *writer, float 
 }
 
 /* Intended for a dtoa that does not support Inf/NaN writing, like zmij (Rust impl) */
-force_inline ssrjson_nofail dst_t *inf_nan_to_unicode(register dst_t *writer, double d) {
+force_inline ssrjson_nofail dst_t *inf_nan_to_unicode(register dst_t *writer, f64 d) {
     if (isinf(d)) {
         bool sign = d < 0;
         *writer = '-';

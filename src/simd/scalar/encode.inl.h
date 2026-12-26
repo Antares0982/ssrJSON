@@ -27,7 +27,7 @@
 #endif
 #include "compile_context/srw_in.inl.h"
 extern const dst_t ControlEscapeTable[256 * 8];
-extern const Py_ssize_t _ControlJump[256];
+extern const ssize _ControlJump[256];
 
 force_inline dst_t *encode_unicode_impl(dst_t *dst, const src_t *src, usize len) {
     for (usize i = 0; i < len; ++i) {

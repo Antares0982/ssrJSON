@@ -39,11 +39,11 @@ static_assert((SSRJSON_STRING_BUFFER_SIZE % 64) == 0, "(SSRJSON_STRING_BUFFER_SI
 
 
 #if SSRJSON_ENABLE_TRACE
-Py_ssize_t max_str_len = 0;
+ssize max_str_len = 0;
 int __count_trace[SSRJSON_OP_BITCOUNT_MAX] = {0};
 int __hash_trace[SSRJSON_KEY_CACHE_SIZE] = {0};
-size_t __hash_hit_counter = 0;
-size_t __hash_add_key_call_count = 0;
+usize __hash_hit_counter = 0;
+usize __hash_add_key_call_count = 0;
 
 #    define SSRJSON_TRACE_STR_LEN(_len) max_str_len = max_str_len > _len ? max_str_len : _len
 #    define SSRJSON_TRACE_HASH(_hash) \
@@ -60,13 +60,13 @@ size_t __hash_add_key_call_count = 0;
 #    define SSRJSON_TRACE_HASH_CONFLICT(_hash) (void)(0)
 #endif // SSRJSON_ENABLE_TRACE
 
-force_inline PyObject *make_string(const u8 *unicode_str, Py_ssize_t len, int kind,
+force_inline PyObject *make_string(const u8 *unicode_str, ssize len, int kind,
                                    ssrjson_compiletime bool is_key DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
     SSRJSON_TRACE_STR_LEN(len);
     PyObject *obj;
     decode_keyhash_t hash;
-    size_t real_len;
-    Py_ssize_t offset;
+    usize real_len;
+    ssize offset;
     int pyunicode_kind;
     bool ascii;
 
@@ -152,8 +152,8 @@ bool _decode_obj_stack_resize(decode_obj_stack_ptr_t *decode_obj_writer_addr,
 force_inline bool _decoder_push_obj(decode_obj_stack_ptr_t *decode_obj_writer_addr,
                                     decode_obj_stack_ptr_t *decode_obj_stack_addr,
                                     decode_obj_stack_ptr_t *decode_obj_stack_end_addr, pyobj_ptr_t obj) {
-    static_assert(((Py_ssize_t)SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE << 1) > 0,
-                  "(SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE << 1) > 0");
+    static_assert(
+            ((ssize)SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE << 1) > 0, "(SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE << 1) > 0");
     if (unlikely((*decode_obj_writer_addr) >= (*decode_obj_stack_end_addr))) {
         bool c = _decode_obj_stack_resize(decode_obj_writer_addr, decode_obj_stack_addr, decode_obj_stack_end_addr);
         return_if_unlikely(!c);
@@ -186,7 +186,7 @@ force_inline PyObject *decode_build_tuple(PyObject **items, usize len) {
 }
 
 force_inline PyObject *decode_build_dict(PyObject **items, usize dict_len) {
-    PyObject *dict = _PyDict_NewPresized((Py_ssize_t)dict_len);
+    PyObject *dict = _PyDict_NewPresized((ssize)dict_len);
     usize j = 0;
     if (unlikely(!dict)) goto fail;
     for (; j < dict_len; j++) {
@@ -468,7 +468,7 @@ force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
     //
     if (PyBytes_Check(s)) {
         char *buffer;
-        Py_ssize_t length;
+        ssize length;
         if (unlikely(0 != PyBytes_AsStringAndSize(s, &buffer, &length))) {
             ret = NULL;
             goto done;
@@ -480,7 +480,7 @@ force_inline PyObject *decode_impl(PyObject *s, SchemaNode *schema) {
     if (PyByteArray_Check(s)) {
 #if SSRJSON_GIL_ENABLED || SSRJSON_FREE_THREADING_LOCKFREE
         char *buffer = PyByteArray_AS_STRING(s);
-        Py_ssize_t length = PyByteArray_GET_SIZE(s);
+        ssize length = PyByteArray_GET_SIZE(s);
         ret = ssrjson_decode_bytes(decoder_context, buffer, length, schema DECODER_TLS_KEYCACHE_ADDITIONAL_ARG);
 #else
         // Another thread may resize the bytearray while it is read; copy its storage while holding the
@@ -540,8 +540,7 @@ done:;
     return ret;
 }
 
-PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *args, Py_ssize_t nargsf,
-                                             PyObject *kwnames) {
+PyObject *SIMD_NAME_MODIFIER(ssrjson_Decode)(PyObject *self, PyObject *const *args, ssize nargsf, PyObject *kwnames) {
     PyObject *s;
     PyObject *type = NULL;
     SchemaNode *schema = NULL;

@@ -69,10 +69,10 @@ typedef struct EncodeCtnWithIndex {
 } EncodeCtnWithIndex;
 
 typedef struct EncodeUnicodeInfo {
-    Py_ssize_t ascii_size;
-    Py_ssize_t u8_size;
-    Py_ssize_t u16_size;
-    Py_ssize_t u32_size;
+    ssize ascii_size;
+    ssize u8_size;
+    ssize u16_size;
+    ssize u32_size;
     int cur_ucs_type;
 } EncodeUnicodeInfo;
 

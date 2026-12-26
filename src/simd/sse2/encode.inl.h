@@ -37,14 +37,14 @@
 #include "compile_context/srw_in.inl.h"
 
 extern const dst_t ControlEscapeTable[256 * 8];
-extern const Py_ssize_t _ControlJump[256];
+extern const ssize _ControlJump[256];
 
 force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
     register usize len = *len_addr;
     register const src_t *src = *src_addr;
     while (len >= READ_BATCH_COUNT) {
-        vector_a x = *(vector_u *)src;
-        vector_a escape_mask = get_escape_mask(x);
+        vec_a x = *(vec_u *)src;
+        vec_a escape_mask = get_escape_mask(x);
         cvt_to_dst(dst, x);
         if (likely(testz(escape_mask))) {
             src += READ_BATCH_COUNT;
@@ -71,11 +71,11 @@ force_inline ssrjson_nofail dst_t *encode_trailing_copy_with_cvt(register dst_t 
                                                                  usize copy_len) {
     assert(copy_len * sizeof(src_t) < 16);
     const src_t *const load_start = src + copy_len - 16 / sizeof(src_t);
-    const vector_a vec = *(vector_u *)load_start;
-    vector_a old_escape_mask = get_escape_mask(vec);
+    const vec_a vec = *(vec_u *)load_start;
+    vec_a old_escape_mask = get_escape_mask(vec);
 restart:;
-    vector_a escape_mask = high_mask(old_escape_mask, copy_len);
-    vector_a vec_shifted = runtime_byte_rshift_128(vec, 16 - copy_len * sizeof(src_t));
+    vec_a escape_mask = high_mask(old_escape_mask, copy_len);
+    vec_a vec_shifted = runtime_byte_rshift_128(vec, 16 - copy_len * sizeof(src_t));
     cvt_to_dst(dst, vec_shifted);
     if (likely(testz(escape_mask))) {
         dst += copy_len;

@@ -80,11 +80,11 @@ int SIMD_NAME_MODIFIER(test_cvt_u8_to_u16)(void) {
         GARBAGE_FILL(dst);
 //
 #    if _CompileVectorBits == 512
-        *(vector_u_u16_512 *)dst = cvt_u8_to_u16(*(vector_u_u8_256 *)input);
+        *(vec_u16_512_u *)dst = cvt_u8_to_u16(*(vec_u8_256_u *)input);
 #    elif _CompileVectorBits == 256
-        *(vector_u_u16_256 *)dst = cvt_u8_to_u16(*(vector_u_u8_128 *)input);
+        *(vec_u16_256_u *)dst = cvt_u8_to_u16(*(vec_u8_128_u *)input);
 #    else
-        *(vector_u_u16_128 *)dst = cvt_u8_to_u16(*(vector_u_u8_128 *)input);
+        *(vec_u16_128_u *)dst = cvt_u8_to_u16(*(vec_u8_128_u *)input);
 #    endif
         for (usize i = 0; i < count_of(dst); i++) { CHECK(dst[i] == input[i]); }
     }
@@ -118,11 +118,11 @@ int SIMD_NAME_MODIFIER(test_cvt_u8_to_u32)(void) {
         GARBAGE_FILL(dst);
         //
 #    if _CompileVectorBits == 512
-        *(vector_u_u32_512 *)dst = cvt_u8_to_u32(*(vector_u_u8_128 *)input);
+        *(vec_u32_512_u *)dst = cvt_u8_to_u32(*(vec_u8_128_u *)input);
 #    elif _CompileVectorBits == 256
-        *(vector_u_u32_256 *)dst = cvt_u8_to_u32(*(vector_u_u8_128 *)input);
+        *(vec_u32_256_u *)dst = cvt_u8_to_u32(*(vec_u8_128_u *)input);
 #    else
-        *(vector_u_u32_128 *)dst = cvt_u8_to_u32(*(vector_u_u8_128 *)input);
+        *(vec_u32_128_u *)dst = cvt_u8_to_u32(*(vec_u8_128_u *)input);
 #    endif
         for (usize i = 0; i < count_of(dst); i++) { CHECK(dst[i] == input[i]); }
     }
@@ -158,11 +158,11 @@ int SIMD_NAME_MODIFIER(test_cvt_u16_to_u32)(void) {
         GARBAGE_FILL(dst);
         //
 #    if _CompileVectorBits == 512
-        *(vector_u_u32_512 *)dst = cvt_u16_to_u32(*(vector_u_u16_256 *)input);
+        *(vec_u32_512_u *)dst = cvt_u16_to_u32(*(vec_u16_256_u *)input);
 #    elif _CompileVectorBits == 256
-        *(vector_u_u32_256 *)dst = cvt_u16_to_u32(*(vector_u_u16_128 *)input);
+        *(vec_u32_256_u *)dst = cvt_u16_to_u32(*(vec_u16_128_u *)input);
 #    else
-        *(vector_u_u32_128 *)dst = cvt_u16_to_u32(*(vector_u_u16_128 *)input);
+        *(vec_u32_128_u *)dst = cvt_u16_to_u32(*(vec_u16_128_u *)input);
 #    endif
         for (usize i = 0; i < count_of(dst); i++) { CHECK(dst[i] == input[i]); }
     }
@@ -174,7 +174,7 @@ force_inline int _test_ucs2_encode_ssse3(void) {
     u16 input[8];
     u8 output[24];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
-    ucs2_encode_3bytes_utf8_ssse3(output, (vector_a_u8_128) * (vector_u_u8_128 *)input);
+    ucs2_encode_3bytes_utf8_ssse3(output, (vec_u8_128_a) * (vec_u8_128_u *)input);
     return check_ucs2_3bytes(input, output, count_of(input));
 }
 #    endif
@@ -185,7 +185,7 @@ int SIMD_NAME_MODIFIER(test_ucs2_encode_3bytes_utf8)(void) {
     u16 input[8];
     u8 output[24];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
-    ucs2_encode_3bytes_utf8_neon(output, (vector_a_u8_128) * (vector_u_u8_128 *)input);
+    ucs2_encode_3bytes_utf8_neon(output, (vec_u8_128_a) * (vec_u8_128_u *)input);
     return check_ucs2_3bytes(input, output, count_of(input));
 #    else
 #        if __AVX512F__ && __AVX512CD__ && __AVX512BW__ && __AVX512VL__ && __AVX512DQ__
@@ -193,7 +193,7 @@ int SIMD_NAME_MODIFIER(test_ucs2_encode_3bytes_utf8)(void) {
     u16 input[32];
     u8 output[96];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
-    ucs2_encode_3bytes_utf8_avx512(output, (vector_a_u16_512) * (vector_u_u16_512 *)input);
+    ucs2_encode_3bytes_utf8_avx512(output, (vec_u16_512_a) * (vec_u16_512_u *)input);
     return check_ucs2_3bytes(input, output, count_of(input));
 #        elif __AVX2__
     GUARDED_SIMD;
@@ -201,7 +201,7 @@ int SIMD_NAME_MODIFIER(test_ucs2_encode_3bytes_utf8)(void) {
         u16 input[16];
         u8 output[48];
         for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
-        ucs2_encode_3bytes_utf8_avx2(output, (vector_a_u8_256) * (vector_u_u8_256 *)input);
+        ucs2_encode_3bytes_utf8_avx2(output, (vec_u8_256_a) * (vec_u8_256_u *)input);
         CHECK(check_ucs2_3bytes(input, output, count_of(input)));
     }
     {
@@ -222,7 +222,7 @@ int SIMD_NAME_MODIFIER(test_ucs2_encode_2bytes_utf8)(void) {
     u16 input[8];
     u8 output[16];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_2bytes_u16(); }
-    ucs2_encode_2bytes_utf8_neon(output, (vector_a_u8_128) * (vector_u_u8_128 *)input);
+    ucs2_encode_2bytes_utf8_neon(output, (vec_u8_128_a) * (vec_u8_128_u *)input);
     return check_ucs2_2bytes(input, output, count_of(input));
 #    else
 #        if __AVX512F__ && __AVX512CD__ && __AVX512BW__ && __AVX512VL__ && __AVX512DQ__
@@ -230,20 +230,20 @@ int SIMD_NAME_MODIFIER(test_ucs2_encode_2bytes_utf8)(void) {
     u16 input[32];
     u8 output[64];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_2bytes_u16(); }
-    ucs2_encode_2bytes_utf8_avx512(output, (vector_a_u16_512) * (vector_u_u16_512 *)input);
+    ucs2_encode_2bytes_utf8_avx512(output, (vec_u16_512_a) * (vec_u16_512_u *)input);
     return check_ucs2_2bytes(input, output, count_of(input));
 #        elif __AVX2__
     GUARDED_SIMD;
     u16 input[16];
     u8 output[32];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_2bytes_u16(); }
-    ucs2_encode_2bytes_utf8_avx2(output, (vector_a_u8_256) * (vector_u_u8_256 *)input);
+    ucs2_encode_2bytes_utf8_avx2(output, (vec_u8_256_a) * (vec_u8_256_u *)input);
     return check_ucs2_2bytes(input, output, count_of(input));
 #        else
     u16 input[8];
     u8 output[16];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_2bytes_u16(); }
-    ucs2_encode_2bytes_utf8_sse2(output, (vector_a_u8_128) * (vector_u_u8_128 *)input);
+    ucs2_encode_2bytes_utf8_sse2(output, (vec_u8_128_a) * (vec_u8_128_u *)input);
     return check_ucs2_2bytes(input, output, count_of(input));
 #        endif
 #    endif
@@ -254,7 +254,7 @@ force_inline int _test_ucs4_encode_ssse3(void) {
     u32 input[4];
     u8 output[12];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
-    ucs4_encode_3bytes_utf8_ssse3(output, (vector_a_u32_128) * (vector_u_u32_128 *)input);
+    ucs4_encode_3bytes_utf8_ssse3(output, (vec_u32_128_a) * (vec_u32_128_u *)input);
     return check_ucs4_3bytes(input, output, count_of(input));
 }
 #    endif
@@ -265,7 +265,7 @@ int SIMD_NAME_MODIFIER(test_ucs4_encode_3bytes_utf8)(void) {
     u32 input[4];
     u8 output[12];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
-    ucs4_encode_3bytes_utf8_neon(output, (vector_a_u32_128) * (vector_u_u32_128 *)input);
+    ucs4_encode_3bytes_utf8_neon(output, (vec_u32_128_a) * (vec_u32_128_u *)input);
     return check_ucs4_3bytes(input, output, count_of(input));
 #    else
 #        if __AVX512F__ && __AVX512CD__ && __AVX512BW__ && __AVX512VL__ && __AVX512DQ__
@@ -273,7 +273,7 @@ int SIMD_NAME_MODIFIER(test_ucs4_encode_3bytes_utf8)(void) {
     u32 input[16];
     u8 output[48];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
-    ucs4_encode_3bytes_utf8_avx512(output, (vector_a_u32_512) * (vector_u_u32_512 *)input);
+    ucs4_encode_3bytes_utf8_avx512(output, (vec_u32_512_a) * (vec_u32_512_u *)input);
     return check_ucs4_3bytes(input, output, count_of(input));
 #        elif __AVX2__
     GUARDED_SIMD;
@@ -281,7 +281,7 @@ int SIMD_NAME_MODIFIER(test_ucs4_encode_3bytes_utf8)(void) {
         u32 input[8];
         u8 output[24];
         for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_3bytes_u16(); }
-        ucs4_encode_3bytes_utf8_avx2(output, (vector_a_u8_256) * (vector_u_u8_256 *)input);
+        ucs4_encode_3bytes_utf8_avx2(output, (vec_u8_256_a) * (vec_u8_256_u *)input);
         CHECK(check_ucs4_3bytes(input, output, count_of(input)));
     }
     return _test_ucs4_encode_ssse3();
@@ -299,7 +299,7 @@ int SIMD_NAME_MODIFIER(test_ucs4_encode_2bytes_utf8)(void) {
     u32 input[4];
     u8 output[8];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_2bytes_u16(); }
-    ucs4_encode_2bytes_utf8_neon(output, (vector_a_u8_128) * (vector_u_u8_128 *)input);
+    ucs4_encode_2bytes_utf8_neon(output, (vec_u8_128_a) * (vec_u8_128_u *)input);
     return check_ucs4_2bytes(input, output, count_of(input));
 #    else
 #        if __AVX512F__ && __AVX512CD__ && __AVX512BW__ && __AVX512VL__ && __AVX512DQ__
@@ -307,20 +307,20 @@ int SIMD_NAME_MODIFIER(test_ucs4_encode_2bytes_utf8)(void) {
     u32 input[16];
     u8 output[32];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_2bytes_u16(); }
-    ucs4_encode_2bytes_utf8_avx512(output, (vector_a_u16_512) * (vector_u_u16_512 *)input);
+    ucs4_encode_2bytes_utf8_avx512(output, (vec_u16_512_a) * (vec_u16_512_u *)input);
     return check_ucs4_2bytes(input, output, count_of(input));
 #        elif __AVX2__
     GUARDED_SIMD;
     u32 input[8];
     u8 output[16];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_2bytes_u16(); }
-    ucs4_encode_2bytes_utf8_avx2(output, (vector_a_u8_256) * (vector_u_u8_256 *)input);
+    ucs4_encode_2bytes_utf8_avx2(output, (vec_u8_256_a) * (vec_u8_256_u *)input);
     return check_ucs4_2bytes(input, output, count_of(input));
 #        else
     u32 input[4];
     u8 output[8];
     for (usize i = 0; i < count_of(input); ++i) { input[i] = get_random_2bytes_u16(); }
-    ucs4_encode_2bytes_utf8_sse2(output, (vector_a_u8_128) * (vector_u_u8_128 *)input);
+    ucs4_encode_2bytes_utf8_sse2(output, (vec_u8_128_a) * (vec_u8_128_u *)input);
     return check_ucs4_2bytes(input, output, count_of(input));
 #        endif
 #    endif
@@ -342,9 +342,9 @@ int SIMD_NAME_MODIFIER(test_long_back_cvt)(void) {
         // initialize random content
         fill_random_buffer(buffer + random_u8_start_index, out_u16_length);
         // find target func
-        uintptr_t _func = find_extension_symbol(TEST_STRINGIZE(SIMD_NAME_MODIFIER(long_back_cvt_noinline_u8_u16)));
+        uptr _func = find_extension_symbol(TEST_STRINGIZE(SIMD_NAME_MODIFIER(long_back_cvt_noinline_u8_u16)));
         if (!_func) return FAILED;
-        typedef void (*TestFuncType)(u16 *, u8 *, Py_ssize_t);
+        typedef void (*TestFuncType)(u16 *, u8 *, ssize);
         TestFuncType func = (TestFuncType)_func;
         // backup memory for reference
         memcpy(buffer_reference, buffer, sizeof(buffer));
@@ -366,7 +366,7 @@ int SIMD_NAME_MODIFIER(test_long_back_cvt)(void) {
         // check content
         for (usize i = 0; i < out_u16_length; ++i) { CHECK(ref_start[i] == start[i]); }
     }
-    uintptr_t symbol = find_extension_symbol(TEST_STRINGIZE(SIMD_NAME_MODIFIER(long_back_cvt_noinline_u16_u32)));
+    uptr symbol = find_extension_symbol(TEST_STRINGIZE(SIMD_NAME_MODIFIER(long_back_cvt_noinline_u16_u32)));
     if (!symbol) return FAILED;
     typedef void (*BackFunc)(u32 *, const u16 *, usize);
     BackFunc convert = (BackFunc)symbol;
@@ -385,7 +385,7 @@ int SIMD_NAME_MODIFIER(test_long_back_cvt)(void) {
     return PASSED;
 }
 
-static inline int _test_long_cvt(size_t from_size, size_t to_size) {
+static inline int _test_long_cvt(usize from_size, usize to_size) {
     u8 *buffer_from, *buffer_to, *buffer_ref;
 
     static const usize buffer_len = (1 << 9);
@@ -429,13 +429,13 @@ static inline int _test_long_cvt(size_t from_size, size_t to_size) {
 
     if (from_size == 4 && to_size == 1) {
         u32 *from_ptr = ssrjson_cast(u32 *, buffer_from + random_start_index * sizeof(u32));
-        for (size_t i = 0; i < length; ++i) { from_ptr[i] = from_ptr[i] & 0xFF; }
+        for (usize i = 0; i < length; ++i) { from_ptr[i] = from_ptr[i] & 0xFF; }
     } else if (from_size == 4 && to_size == 2) {
         u32 *from_ptr = ssrjson_cast(u32 *, buffer_from + random_start_index * sizeof(u32));
-        for (size_t i = 0; i < length; ++i) { from_ptr[i] = from_ptr[i] & 0xFFFF; }
+        for (usize i = 0; i < length; ++i) { from_ptr[i] = from_ptr[i] & 0xFFFF; }
     } else if (from_size == 2 && to_size == 1) {
         u16 *from_ptr = ssrjson_cast(u16 *, buffer_from + random_start_index * sizeof(u16));
-        for (size_t i = 0; i < length; ++i) { from_ptr[i] = from_ptr[i] & 0xFF; }
+        for (usize i = 0; i < length; ++i) { from_ptr[i] = from_ptr[i] & 0xFF; }
     }
 
 #define TEST_LONG_CVT_IMPL(_from_type_, _to_type_)                                                           \
@@ -452,14 +452,14 @@ static inline int _test_long_cvt(size_t from_size, size_t to_size) {
             ssrjson_cast(_from_type_ *, buffer_from + random_start_index * sizeof(_from_type_)), length);    \
     _to_type_ *ref_target = ssrjson_cast(_to_type_ *, buffer_ref + random_start_index * sizeof(_to_type_));  \
     _from_type_ *from = ssrjson_cast(_from_type_ *, buffer_from + random_start_index * sizeof(_from_type_)); \
-    for (size_t i = 0; i < length; ++i) { ref_target[i] = ssrjson_cast(_to_type_, from[i]); }                \
+    for (usize i = 0; i < length; ++i) { ref_target[i] = ssrjson_cast(_to_type_, from[i]); }                 \
     bool suc = (memcmp(buffer_to, buffer_ref, buffer_len * sizeof(_to_type_)) == 0);                         \
     free(buffer_from);                                                                                       \
     free(buffer_to);                                                                                         \
     free(buffer_ref);                                                                                        \
     return suc ? PASSED : FAILED;
 
-    uintptr_t _func;
+    uptr _func;
     if (from_size == 1 && to_size == 2) {
         TEST_LONG_CVT_IMPL(u8, u16);
     } else if (from_size == 1 && to_size == 4) {
@@ -484,9 +484,9 @@ static inline int _test_long_cvt(size_t from_size, size_t to_size) {
 int SIMD_NAME_MODIFIER(test_long_cvt)(void) {
     GUARDED_SIMD;
     for (usize _ = 0; _ < 10; _++) {
-        static const size_t allow_sizes[3] = {1, 2, 4};
-        for (size_t i = 0; i < count_of(allow_sizes); ++i) {
-            for (size_t j = 0; j < count_of(allow_sizes); ++j) {
+        static const usize allow_sizes[3] = {1, 2, 4};
+        for (usize i = 0; i < count_of(allow_sizes); ++i) {
+            for (usize j = 0; j < count_of(allow_sizes); ++j) {
                 if (i == j) continue;
                 int subtest_ret = _test_long_cvt(allow_sizes[i], allow_sizes[j]);
                 if (subtest_ret != PASSED) return subtest_ret;

@@ -47,17 +47,17 @@
 force_inline ssrjson_nofail u8 *bytes_write_ucs1_trailing_256(u8 *writer, const u8 *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     // constants
-    vector_a *checker_masks = (vector_a *)&_CheckerMasks;
+    vec_a *checker_masks = (vec_a *)&_CheckerMasks;
 
-    vector_a t1 = checker_masks[0];
-    vector_a t2 = checker_masks[1];
-    vector_a t3 = checker_masks[2];
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
     const u8 *src_end = src + len;
     const u8 *last_batch_start = src_end - READ_BATCH_COUNT;
-    const vector_a vec = *(const vector_u *)last_batch_start;
-    const vector_a m0 = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec);
+    const vec_a vec = *(const vec_u *)last_batch_start;
+    const vec_a m0 = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec);
 restart:;
-    vector_a m = high_mask(m0, len);
+    vec_a m = high_mask(m0, len);
     // excess bytes written: 32 - max_json_bytes_per_unicode (at least one unicode in src)
     avx2_trailing_cvt(src, src_end, writer);
     if (likely(testz(m))) {
@@ -86,10 +86,10 @@ force_inline ssrjson_nofail u8 *bytes_write_ucs1_raw_utf8_trailing_256(u8 *write
     // constants
     const u8 *src_end = src + len;
     const u8 *last_batch_start = src_end - READ_BATCH_COUNT;
-    const vector_a vec = *(const vector_u *)last_batch_start;
-    const vector_a m0 = signed_cmpgt(broadcast(0), vec);
+    const vec_a vec = *(const vec_u *)last_batch_start;
+    const vec_a m0 = signed_cmpgt(broadcast(0), vec);
 restart:;
-    vector_a m = high_mask(m0, len);
+    vec_a m = high_mask(m0, len);
     // excess bytes written: 32 - max_utf8_bytes_per_ucs1 (at least one ucs1 in src)
     avx2_trailing_cvt(src, src_end, writer);
     if (likely(testz(m))) {

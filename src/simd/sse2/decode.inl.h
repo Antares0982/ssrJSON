@@ -35,14 +35,14 @@
 #include "compile_context/sr_in.inl.h"
 
 force_inline void fast_skip_spaces(const src_t **cur_addr, const src_t *end) {
-    const vector_a template = broadcast(' ');
+    const vec_a template = broadcast(' ');
     const src_t *cur = *cur_addr;
     assert(*cur == ' ');
     const src_t *final_batch = end - READ_BATCH_COUNT;
 loop:;
     if (likely(cur < final_batch)) {
-        vector_a vec = *(const vector_u *)cur;
-        vector_a mask = (vec == template) == setzero();
+        vec_a vec = *(const vec_u *)cur;
+        vec_a mask = (vec == template) == setzero();
         if (testz(mask)) {
             cur += READ_BATCH_COUNT;
             goto loop;

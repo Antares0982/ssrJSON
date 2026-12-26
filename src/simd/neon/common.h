@@ -24,7 +24,6 @@
 #define SSRJSON_SIMD_NEON_COMMON_H
 
 #include "simd/detect.h"
-#include "simd/union_vector.h"
 #include "simd/vec.h"
 //
 #include "simd/mask_table.h"
@@ -39,35 +38,31 @@
 #define unsigned_max_u16_128 vmaxq_u16
 #define unsigned_max_u32_128 vmaxq_u32
 
-force_inline vector_a_u8_128 setzero_128(void) { return vdupq_n_u8(0); }
+force_inline vec_u8_128_a setzero_128(void) { return vdupq_n_u8(0); }
 
 #define broadcast_u8_128 vdupq_n_u8
 #define broadcast_u16_128 vdupq_n_u16
 #define broadcast_u32_128 vdupq_n_u32
 #define broadcast_u64_128 vdupq_n_u64
 
-force_inline vector_a_u16_128 cvt_u8_to_u16_128(vector_a_u8_128 a) {
-    return vmovl_u8(*ssrjson_cast(vector_a_u8_64 *, &a));
-}
+force_inline vec_u16_128_a cvt_u8_to_u16_128(vec_u8_128_a a) { return vmovl_u8(*ssrjson_cast(vec_u8_64_a *, &a)); }
 
-force_inline vector_a_u32_128 cvt_u16_to_u32_128(vector_a_u16_128 a) {
-    return vmovl_u16(*ssrjson_cast(vector_a_u16_64 *, &a));
-}
+force_inline vec_u32_128_a cvt_u16_to_u32_128(vec_u16_128_a a) { return vmovl_u16(*ssrjson_cast(vec_u16_64_a *, &a)); }
 
-force_inline vector_a_u32_128 cvt_u8_to_u32_128(vector_a_u8_128 a) {
-    vector_a_u16_128 b = cvt_u8_to_u16_128(a);
+force_inline vec_u32_128_a cvt_u8_to_u32_128(vec_u8_128_a a) {
+    vec_u16_128_a b = cvt_u8_to_u16_128(a);
     return cvt_u16_to_u32_128(b);
 }
 
 #define cvt_u32_to_u16_128 vmovn_u32
 #define cvt_u16_to_u8_128 vmovn_u16
 
-force_inline vector_a_u8_32 cvt_u32_to_u8_128(vector_a_u32_128 x) {
+force_inline vec_u8_32_a cvt_u32_to_u8_128(vec_u32_128_a x) {
     uint16x8_t y;
     uint8x8_t z;
     *(uint16x4_t *)&y = cvt_u32_to_u16_128(x);
     *(uint8x8_t *)&z = cvt_u16_to_u8_128(y);
-    return *(vector_a_u8_32 *)&z;
+    return *(vec_u8_32_a *)&z;
 }
 
 #define unsigned_saturate_minus_u8_128 vqsubq_u8
@@ -98,8 +93,8 @@ force_inline vector_a_u8_32 cvt_u32_to_u8_128(vector_a_u32_128 x) {
  * Right shift 128 bits for the case imm8 cannot be determined at compile time.
  Shifted bits should be multiple of 8; imm8 is the number of "bytes" to shift.
  */
-force_inline vector_a_u8_128 runtime_byte_rshift_128(vector_a_u8_128 x, int imm8) {
-    return shuffle_128(x, *(const vector_a_u8_128 *)byte_rshift_mask_table(imm8));
+force_inline vec_u8_128_a runtime_byte_rshift_128(vec_u8_128_a x, int imm8) {
+    return shuffle_128(x, *(const vec_u8_128_a *)byte_rshift_mask_table(imm8));
 }
 
 #endif // SSRJSON_SIMD_NEON_COMMON_H

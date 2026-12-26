@@ -47,13 +47,13 @@ force_inline bool verify_escape_hex(const src_t *src, const src_t *src_end, int 
 #elif COMPILE_READ_UCS_LEVEL == 2
     typedef union {
         u64 u64_value;
-        vector_a_u16_64 vec;
+        vec_u16_64_a vec;
     } Verifier;
 
     Verifier srcvec, mask;
-    const vector_a_u16_64 _template = {0xff00, 0xff00, 0xff00, 0xff00};
+    const vec_u16_64_a _template = {0xff00, 0xff00, 0xff00, 0xff00};
 
-    srcvec.vec = *(vector_u_u16_64 *)(src + offset);
+    srcvec.vec = *(vec_u16_64_u *)(src + offset);
     mask.vec = _template;
 
     // const vector_a_u16_64 verify_mask = {0xff00, 0xff00, 0xff00, 0xff00};
@@ -62,9 +62,8 @@ force_inline bool verify_escape_hex(const src_t *src, const src_t *src_end, int 
         return false;
     }
 #elif COMPILE_READ_UCS_LEVEL == 4
-    vector_a_u32_128 to_verify = *(vector_u_u32_128 *)(src +
-                                                       offset); //load_128((void *)(decode_src_info->src + offset));
-    const vector_a_u32_128 verify_mask = broadcast_u32_128(0xffffff00);
+    vec_u32_128_a to_verify = *(vec_u32_128_u *)(src + offset); //load_128((void *)(decode_src_info->src + offset));
+    const vec_u32_128_a verify_mask = broadcast_u32_128(0xffffff00);
     if (unlikely(!testz2_128(to_verify, verify_mask))) {
         PyErr_SetString(JSONDecodeError, "Invalid escape sequence in string");
         return false;
@@ -141,22 +140,22 @@ force_inline bool _read_inf(const src_t **ptr, const src_t *end) {
     *ptr += 8;
     return true;
 #else
-#    define r_inf_vector ssrjson_concat4(vector, a, src_t, READ_BIT_SIZEx8)
-#    define r_inf_vector_u ssrjson_concat4(vector, u, src_t, READ_BIT_SIZEx8)
+#    define r_inf_vec_a ssrjson_concat4(vec, src_t, READ_BIT_SIZEx8, a)
+#    define r_inf_vec_u ssrjson_concat4(vec, src_t, READ_BIT_SIZEx8, u)
     if (unlikely(end < *ptr + 8)) { return false; }
-    r_inf_vector _mask = {~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20,
-                          ~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20};
-    r_inf_vector _template = {'I', 'N', 'F', 'I', 'N', 'I', 'T', 'Y'};
-    r_inf_vector data;
-    data = *(r_inf_vector_u *)(*ptr);
+    r_inf_vec_a _mask = {~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20,
+                         ~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20};
+    r_inf_vec_a _template = {'I', 'N', 'F', 'I', 'N', 'I', 'T', 'Y'};
+    r_inf_vec_a data;
+    data = *(const r_inf_vec_u *)(*ptr);
     data = data & _mask;
     if (likely(0 == memcmp(&data, &_template, sizeof(data)))) {
         *ptr += 8;
         return true;
     }
     return false;
-#    undef r_inf_vector_u
-#    undef r_inf_vector
+#    undef r_inf_vec_u
+#    undef r_inf_vec_a
 #endif
 }
 
@@ -170,21 +169,21 @@ force_inline bool _read_nan(const src_t **restrict ptr, const src_t *restrict en
     *ptr += 3;
     return true;
 #else
-#    define r_nan_vector ssrjson_concat4(vector, a, src_t, READ_BIT_SIZEx4)
-#    define r_nan_vector_u ssrjson_concat4(vector, u, src_t, READ_BIT_SIZEx4)
+#    define r_nan_vec_a ssrjson_concat4(vec, src_t, READ_BIT_SIZEx4, a)
+#    define r_nan_vec_u ssrjson_concat4(vec, src_t, READ_BIT_SIZEx4, u)
     if (unlikely(end < *ptr + 3)) { return false; }
     // it is safe to load *end, so here we load `4 * sizeof(src_t)` bytes
-    r_nan_vector _mask = {~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20, 0};
-    r_nan_vector _template = {'N', 'A', 'N', 0};
-    r_nan_vector data = *(r_nan_vector_u *)(*ptr);
+    r_nan_vec_a _mask = {~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20, 0};
+    r_nan_vec_a _template = {'N', 'A', 'N', 0};
+    r_nan_vec_a data = *(const r_nan_vec_u *)(*ptr);
     data = data & _mask;
     if (likely(0 == memcmp(&data, &_template, sizeof(data)))) {
         *ptr += 3;
         return true;
     }
     return false;
-#    undef r_nan_vector_u
-#    undef r_nan_vector
+#    undef r_nan_vec_u
+#    undef r_nan_vec_a
 #endif
 }
 

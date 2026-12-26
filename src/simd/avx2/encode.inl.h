@@ -37,14 +37,14 @@
 #include "compile_context/srw_in.inl.h"
 
 extern const dst_t ControlEscapeTable[256 * 8];
-extern const Py_ssize_t _ControlJump[256];
+extern const ssize _ControlJump[256];
 
 force_inline ssrjson_nofail dst_t *encode_unicode_loop(register dst_t *dst, const src_t **src_addr, usize *len_addr) {
     register usize len = *len_addr;
     register const src_t *src = *src_addr;
     while (len >= READ_BATCH_COUNT) {
-        vector_a x = *(vector_u *)src;
-        vector_a escape_mask = get_escape_mask(x);
+        vec_a x = *(vec_u *)src;
+        vec_a escape_mask = get_escape_mask(x);
         // no excess bytes written, 6 * len * sizeof(dst_t) should be reserved
         cvt_to_dst(dst, x);
         if (likely(COMPILE_READ_UCS_LEVEL == 1 ? !escape_mask_to_bitmask(escape_mask) : testz(escape_mask))) {
@@ -80,7 +80,7 @@ force_inline ssrjson_nofail dst_t *encode_trailing_copy_with_cvt(register dst_t 
     const src_t *src_end = src + len;
     const src_t *load_start = src_end - READ_BATCH_COUNT;
 #if COMPILE_READ_UCS_LEVEL != 1 || COMPILE_WRITE_UCS_LEVEL != 1
-    const vector_a vec = *(vector_u *)load_start;
+    const vec_a vec = *(vec_u *)load_start;
     const u32 escape_mask = escape_mask_to_bitmask(get_escape_mask(vec));
 #endif
 restart:;
@@ -117,7 +117,7 @@ restart:;
 force_inline ssrjson_nofail dst_t *encode_trailing_copy_with_cvt(dst_t *dst, const src_t *src, usize len) {
     assert(len && len < READ_BATCH_COUNT);
     const src_t *src_end = src + len;
-    const vector_a vec = *(vector_u *)(src_end - READ_BATCH_COUNT);
+    const vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
     const u32 escape_mask = escape_mask_to_bitmask(get_escape_mask(vec)) & (UINT32_MAX << (32 - len));
     if (unlikely(escape_mask)) return encode_tail_escaped(dst, src, len, escape_mask);
     avx2_trailing_cvt(src, src_end, dst);

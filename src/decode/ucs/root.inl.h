@@ -38,8 +38,8 @@
 
 #include "compile_context/sr_in.inl.h"
 
-force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, Py_ssize_t len,
-                                               src_t **buffer_head_addr, bool *need_dealloc);
+force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, ssize len, src_t **buffer_head_addr,
+                                               bool *need_dealloc);
 
 /*
  * Required macros:
@@ -56,7 +56,7 @@ force_inline bool check_and_reserve_str_buffer(DecoderBuffers *decoder_context, 
 
 /** Read JSON document (accept all style, but optimized for pretty). */
 internal_simd_noinline PyObject *READ_ROOT_IMPL(DecoderBuffers *decoder_context, const src_t *dat,
-                                                Py_ssize_t len DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
+                                                ssize len DECODER_TLS_KEYCACHE_ADDITIONAL_ARGDEF) {
     static const src_t _CommaReturn[2] = {',', '\n'};
     static const src_t _CommaSpace[2] = {',', ' '};
     static const src_t _ColonSpace[2] = {':', ' '};
