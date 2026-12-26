@@ -39,7 +39,7 @@ ZERO_WIDTH = {
 }
 
 # Vendored paths to skip (relative to repo root)
-VENDORED = {"src/xjb", "src/xxhash.h", "src/khash.h"}
+VENDORED = {"src/vendor"}
 
 SOURCE_EXTENSIONS = {".c", ".h", ".cpp"}
 

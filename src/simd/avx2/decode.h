@@ -27,15 +27,15 @@
 #include "simd/sse2/decode.h"
 
 #define COMPILE_READ_UCS_LEVEL 1
-#include "decode/_sr_decode_tools.inl.h"
+#include "decode.inl.h"
 #undef COMPILE_READ_UCS_LEVEL
 
 #define COMPILE_READ_UCS_LEVEL 2
-#include "decode/_sr_decode_tools.inl.h"
+#include "decode.inl.h"
 #undef COMPILE_READ_UCS_LEVEL
 
 #define COMPILE_READ_UCS_LEVEL 4
-#include "decode/_sr_decode_tools.inl.h"
+#include "decode.inl.h"
 #undef COMPILE_READ_UCS_LEVEL
 
 #endif // SSRJSON_SIMD_AVX2_DECODE_H

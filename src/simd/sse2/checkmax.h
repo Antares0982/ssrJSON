@@ -23,8 +23,8 @@
 #ifndef SSRJSON_SIMD_SSE2_CHECKMAX_H
 #define SSRJSON_SIMD_SSE2_CHECKMAX_H
 
-#include "simd/simd_detect.h"
-#include "simd/vector_types.h"
+#include "simd/detect.h"
+#include "simd/vec.h"
 //
 #include "common.h"
 

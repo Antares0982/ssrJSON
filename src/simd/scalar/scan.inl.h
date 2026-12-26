@@ -21,7 +21,7 @@
  *============================================================================*/
 
 #ifdef SSRJSON_CLANGD_CHECKING
-#    include "decode/str/decoder_impl_wrap.h"
+#    include "decode/ucs/str_loop.h"
 #    define COMPILE_READ_UCS_LEVEL 1
 #endif
 

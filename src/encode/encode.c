@@ -22,27 +22,27 @@
 
 #define COMPILE_CONTEXT_ENCODE
 
-#include "encode_shared.h"
+#include "py_compat.h"
+#include "shared.h"
 #include "simd/cvt.h"
+#include "simd/detect.h"
+#include "simd/impl.h"
 #include "simd/memcpy.h"
-#include "simd/simd_detect.h"
-#include "simd/simd_impl.h"
 #include "tls.h"
-#include "utils/unicode.h"
 
 /* Implmentations of some inline functions used in current scope */
-#include "encode/indent_writer.h"
-#include "reserve_wrap.h"
+#include "indent.h"
+#include "reserve.h"
 
-#include "encode_cvt.h"
-#include "pyutils.h"
+#include "cvt.h"
+#include "py_compat.h"
 #include "states.h"
 
 /* 
  * Some utility functions only related to *write*, like unicode buffer reserve, writing number
  * need macro: COMPILE_WRITE_UCS_LEVEL, value: 1, 2, or 4.
  */
-#include "encode_utils_impl_wrap.h"
+#include "num.h"
 
 /* 
  * Top-level encode functions for encoding container types: dict, list and tuple.
@@ -53,16 +53,16 @@
  *          for more details.
  *      COMPILE_INDENT_LEVEL, value: 0, 2, or 4.
  */
-#include "encode_impl_wrap.h"
+#include "ucs_obj.h"
 
-#include "bytes/encode_utf8.h"
+#include "encode/utf8/str.h"
 
 /* 
  * Top-level encode functions for encoding container types tp bytes.
  * need macro:
  *      COMPILE_INDENT_LEVEL, value: 0, 2, or 4.
  */
-#include "bytes/encode_bytes_impl_wrap.h"
+#include "encode/utf8/obj.h"
 
 #include "simd/compile_feature_check.h"
 //

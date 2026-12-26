@@ -21,7 +21,7 @@
  *============================================================================*/
 
 #include "encode_fuzz_gen.h"
-#include "pyutils.h"
+#include "py_compat.h"
 
 // ---------------------------------------------------------------------------
 // Python-side references, resolved once in encode_fuzz_gen_init().

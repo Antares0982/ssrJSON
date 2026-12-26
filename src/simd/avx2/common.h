@@ -27,8 +27,8 @@
 #    error "AVX2 is required for this file"
 #endif
 #include "simd/avx/common.h"
-#include "simd/simd_detect.h"
-#include "simd/vector_types.h"
+#include "simd/detect.h"
+#include "simd/vec.h"
 
 #define extract_128_from_256 _mm256_extracti128_si256
 #define shuffle_256 _mm256_shuffle_epi8

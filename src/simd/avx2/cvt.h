@@ -23,13 +23,13 @@
 #ifndef SSRJSON_SIMD_AVX2_CVT_H
 #define SSRJSON_SIMD_AVX2_CVT_H
 
-#include "simd/simd_detect.h"
-#include "simd/vector_types.h"
+#include "simd/detect.h"
+#include "simd/vec.h"
 //
 #include "common.h"
 #include "simd/avx/cvt.h"
 #include "simd/sse2/checker.h"
-#include "simd/sse4.1/common.h"
+#include "simd/sse4_1/common.h"
 
 force_inline const void *read_tail_mask_table_8(Py_ssize_t);
 #if __AVX512F__ && __AVX512CD__

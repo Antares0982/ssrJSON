@@ -23,9 +23,9 @@
 #ifndef SSRJSON_SIMD_NEON_COMMON_H
 #define SSRJSON_SIMD_NEON_COMMON_H
 
-#include "simd/simd_detect.h"
+#include "simd/detect.h"
 #include "simd/union_vector.h"
-#include "simd/vector_types.h"
+#include "simd/vec.h"
 //
 #include "simd/mask_table.h"
 #include "ssrjson.h"

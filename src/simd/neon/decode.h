@@ -27,27 +27,27 @@
 #include "common.h"
 
 #define COMPILE_READ_UCS_LEVEL 1
-#include "simd/_r_decode_tools.inl.h"
+#include "simd/decode_tools.inl.h"
 #undef COMPILE_READ_UCS_LEVEL
 
 #define COMPILE_READ_UCS_LEVEL 2
-#include "simd/_r_decode_tools.inl.h"
+#include "simd/decode_tools.inl.h"
 #undef COMPILE_READ_UCS_LEVEL
 
 #define COMPILE_READ_UCS_LEVEL 4
-#include "simd/_r_decode_tools.inl.h"
+#include "simd/decode_tools.inl.h"
 #undef COMPILE_READ_UCS_LEVEL
 
 #define COMPILE_READ_UCS_LEVEL 1
-#include "decode/_sr_decode_tools.inl.h"
+#include "decode.inl.h"
 #undef COMPILE_READ_UCS_LEVEL
 
 #define COMPILE_READ_UCS_LEVEL 2
-#include "decode/_sr_decode_tools.inl.h"
+#include "decode.inl.h"
 #undef COMPILE_READ_UCS_LEVEL
 
 #define COMPILE_READ_UCS_LEVEL 4
-#include "decode/_sr_decode_tools.inl.h"
+#include "decode.inl.h"
 #undef COMPILE_READ_UCS_LEVEL
 
 #endif // SSRJSON_SIMD_NEON_DECODE_H

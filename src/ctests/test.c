@@ -23,8 +23,8 @@
 #define COMPILE_CONTEXT_ENCODE
 #define COMPILE_CONTEXT_DECODE
 #include "test.h"
-#include "simd/simd_detect.h"
-#include "simd/vector_types.h"
+#include "simd/detect.h"
+#include "simd/vec.h"
 #include "tools.h"
 //
 #include "simd/compile_feature_check.h"
@@ -497,7 +497,7 @@ int SIMD_NAME_MODIFIER(test_long_cvt)(void) {
 }
 
 #if SSRJSON_SIMD_X64
-#    include "decode/bytes/utf8_simd128.h"
+#    include "decode/utf8/simd128.h"
 #endif
 
 #if SSRJSON_SIMD_X64

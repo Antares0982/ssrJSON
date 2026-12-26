@@ -22,7 +22,7 @@
 
 #ifndef SSRJSON_UNION_VECTOR_H
 #define SSRJSON_UNION_VECTOR_H
-#include "vector_types.h"
+#include "vec.h"
 #if !SSRJSON_SCALAR
 
 typedef union {

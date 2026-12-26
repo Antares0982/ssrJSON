@@ -26,8 +26,8 @@
 #if !defined(__AVX__) || !__AVX__
 #    error "AVX is required for this file"
 #endif
-#include "simd/simd_detect.h"
-#include "simd/vector_types.h"
+#include "simd/detect.h"
+#include "simd/vec.h"
 
 #define extract_64_from_256(_y_, _index_) ((u64)_mm256_extract_epi64((_y_), (_index_)))
 #define setzero_256 _mm256_setzero_si256

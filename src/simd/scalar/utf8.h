@@ -22,7 +22,7 @@
 
 #ifndef SSRJSON_SCALAR_UTF8_H
 #define SSRJSON_SCALAR_UTF8_H
-#include "encode/encode_utf8_shared.h"
+#include "encode/utf8/shared.h"
 
 #define __excess_bytes_write_ucs1_trailing_scalar 8
 

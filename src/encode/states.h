@@ -23,8 +23,8 @@
 #ifndef SSRJSON_ENCODE_STATES_H
 #define SSRJSON_ENCODE_STATES_H
 
-#include "encode_shared.h"
-#include "utils/unicode.h"
+#include "py_compat.h"
+#include "shared.h"
 
 force_inline ssrjson_nofail EncodeUnicodeWriter memorize_ascii_to_ucs4(EncodeUnicodeWriter writer,
                                                                        EncodeUBufInfo *u_buf_info,

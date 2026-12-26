@@ -26,10 +26,10 @@
 #if !defined(__AVX2__) || !__AVX2__
 #    error "AVX2 is required for this file"
 #endif
-#include "simd/simd_detect.h"
-#include "simd/vector_types.h"
+#include "simd/detect.h"
+#include "simd/vec.h"
 //
-#include "simd/avx2/common.h"
+#include "common.h"
 
 // return true if all elements in the vector are less than or equal to lower_bound_minus_1
 force_inline bool checkmax_u32_256(vector_a_u32_256 y, u32 lower_bound_minus_1) {

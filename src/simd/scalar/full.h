@@ -26,15 +26,15 @@
 #if defined(COMPILE_CONTEXT_DECODE)
 #    define COMPILE_READ_UCS_LEVEL 1
 #    include "decode.inl.h"
-#    include "simd/_r_decode_tools.inl.h"
+#    include "simd/decode_tools.inl.h"
 #    undef COMPILE_READ_UCS_LEVEL
 #    define COMPILE_READ_UCS_LEVEL 2
 #    include "decode.inl.h"
-#    include "simd/_r_decode_tools.inl.h"
+#    include "simd/decode_tools.inl.h"
 #    undef COMPILE_READ_UCS_LEVEL
 #    define COMPILE_READ_UCS_LEVEL 4
 #    include "decode.inl.h"
-#    include "simd/_r_decode_tools.inl.h"
+#    include "simd/decode_tools.inl.h"
 #    undef COMPILE_READ_UCS_LEVEL
 #endif
 #if defined(COMPILE_CONTEXT_ENCODE)

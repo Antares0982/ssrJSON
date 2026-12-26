@@ -22,17 +22,17 @@
 
 #define COMPILE_CONTEXT_DECODE
 
-#include "decode_bytes.h"
-#include "decode_bytes_root_wrap.h"
-#include "decode_shared.h"
-#include "decode_str_root_wrap.h"
+#include "decode/ucs/ascii.h"
+#include "decode/ucs/root.h"
+#include "decode/ucs/ucs.h"
+#include "decode/utf8/entry.h"
+#include "decode/utf8/root.h"
+#include "shared.h"
 #include "simd/cvt.h"
+#include "simd/impl.h"
 #include "simd/mask_table.h"
 #include "simd/memcpy.h"
-#include "simd/simd_impl.h"
 #include "ssrjson.h"
-#include "str/ascii.h"
-#include "str/ucs.h"
 #include "tls.h"
 
 static_assert((SSRJSON_STRING_BUFFER_SIZE % 64) == 0, "(SSRJSON_STRING_BUFFER_SIZE % 64) == 0");

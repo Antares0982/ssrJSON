@@ -22,8 +22,8 @@
 
 #ifndef SSRJSON_CTESTS_TEST_H
 #define SSRJSON_CTESTS_TEST_H
+#include "simd/impl.h"
 #include "simd/mask_table.h"
-#include "simd/simd_impl.h"
 
 /* Helper macros. */
 

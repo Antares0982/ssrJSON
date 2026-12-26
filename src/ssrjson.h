@@ -24,7 +24,7 @@
 #define SSRJSON_H
 
 
-#include "ssrjson_config.h"
+#include "config.h"
 
 /*==============================================================================
  * Macros
@@ -418,7 +418,7 @@ __extension__ typedef unsigned __int128 u128;
  *============================================================================*/
 #define XXH_INLINE_ALL // inline all functions
 #define XXH_NO_STREAM  // disable streaming API
-#include "xxhash.h"
+#include "vendor/xxhash.h"
 
 /*==============================================================================
  * KHash
@@ -435,7 +435,7 @@ force_inline void *ssrjson_calloc(size_t num, size_t size) {
 #    define kmalloc(Z) SSRJSON_MALLOC((Z))
 #    define krealloc(P, Z) SSRJSON_REALLOC((P), (Z))
 #    define kfree(P) SSRJSON_FREE((P))
-#    include "khash.h"
+#    include "vendor/khash.h"
 #endif
 
 

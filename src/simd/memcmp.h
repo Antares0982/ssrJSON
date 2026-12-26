@@ -23,7 +23,7 @@
 #ifndef SSRJSON_MEMCMP_H
 #define SSRJSON_MEMCMP_H
 
-#include "simd_impl.h"
+#include "impl.h"
 
 force_inline bool __memcmp_neq_short(u8 **x_addr, u8 **y_addr, usize *size_addr, usize small_cmp_size) {
     if (*size_addr >= small_cmp_size) {

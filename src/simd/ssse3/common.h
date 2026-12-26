@@ -26,8 +26,8 @@
 #    error "SSSE3 is required for this file"
 #endif
 
-#include "simd/simd_detect.h"
-#include "simd/vector_types.h"
+#include "simd/detect.h"
+#include "simd/vec.h"
 
 #define alignr_128(_x1_, _x2_, _imm_) (_mm_alignr_epi8((_x2_), (_x1_), (_imm_)))
 

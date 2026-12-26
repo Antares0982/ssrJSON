@@ -21,7 +21,7 @@
  *============================================================================*/
 
 #include "schema.h"
-#include "decode_shared.h"
+#include "shared.h"
 #if PY_MINOR_VERSION < 12
 #    include "structmember.h"
 #    define Py_T_OBJECT_EX T_OBJECT_EX

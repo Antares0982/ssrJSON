@@ -20,20 +20,20 @@
  SOFTWARE.
  *============================================================================*/
 
-#include "ndarray/ndarray_common.h"
+#include "encode/ndarray/common.h"
 #include "test.h"
 
 #define COMPILE_WRITE_UCS_LEVEL 1
 #define COMPILE_INDENT_LEVEL 0
-#include "_test_numpy_reserve.inl.h"
+#include "test_numpy_reserve.inl.h"
 #undef COMPILE_INDENT_LEVEL
 
 #define COMPILE_INDENT_LEVEL 2
-#include "_test_numpy_reserve.inl.h"
+#include "test_numpy_reserve.inl.h"
 #undef COMPILE_INDENT_LEVEL
 
 #define COMPILE_INDENT_LEVEL 4
-#include "_test_numpy_reserve.inl.h"
+#include "test_numpy_reserve.inl.h"
 #undef COMPILE_INDENT_LEVEL
 
 #undef COMPILE_WRITE_UCS_LEVEL

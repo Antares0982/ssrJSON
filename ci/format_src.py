@@ -19,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # --- clang-format ---
 
-CLANG_FORMAT_VENDORED = {"src/xjb", "src/xxhash.h", "src/khash.h"}
+CLANG_FORMAT_VENDORED = {"src/vendor"}
 CLANG_FORMAT_EXTENSIONS = {".c", ".h", ".cpp"}
 
 

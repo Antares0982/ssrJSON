@@ -23,9 +23,9 @@
 #ifndef SIMD_CVT_H
 #define SIMD_CVT_H
 
-#include "simd/mask_table.h"
-#include "simd_detect.h"
-#include "utils/unicode.h"
+#include "detect.h"
+#include "mask_table.h"
+#include "py_compat.h"
 
 
 SSRJSON_EXPORTED_SYMBOL void SIMD_NAME_MODIFIER(long_back_cvt_noinline_u8_u16)(u16 *write_start, const u8 *read_start,

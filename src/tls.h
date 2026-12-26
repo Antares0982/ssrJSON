@@ -23,11 +23,11 @@
 #ifndef SSRJSON_TLS_H
 #define SSRJSON_TLS_H
 
-#include "ssrjson_config.h"
+#include "config.h"
 //
-#include "decode/decode_shared.h"
+#include "decode/shared.h"
 #if !SSRJSON_GIL_ENABLED
-#    include "encode/encode_typedefs.h"
+#    include "encode/types.h"
 #endif
 
 #if defined(_POSIX_THREADS)
