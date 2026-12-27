@@ -58,6 +58,7 @@ finline void memcpy_vec(u8 **restrict dest_addr, const u8 **restrict src_addr, c
     *src_addr += n_bytes;
 }
 
+// Both helpers use memcpy for 2 bytes so Apple Clang emits ldrh/strh without widening the vector lanes.
 finline void memcpy_aligned_pow2(void *restrict dest, const void *restrict src, ct_arg usize n_bytes) {
 #    define COPY_ALIGNED(_bits)                       \
         {                                             \
@@ -71,7 +72,8 @@ finline void memcpy_aligned_pow2(void *restrict dest, const void *restrict src, 
         case 1:
             COPY_ALIGNED(8);
         case 2:
-            COPY_ALIGNED(16);
+            memcpy(dest, src, 2);
+            break;
         case 4:
             COPY_ALIGNED(32);
         case 8:
@@ -106,7 +108,8 @@ finline void memcpy_store_aligned_pow2(void *restrict dest, const void *restrict
         case 1:
             COPY_TO_ALIGNED_DST(8);
         case 2:
-            COPY_TO_ALIGNED_DST(16);
+            memcpy(dest, src, 2);
+            break;
         case 4:
             COPY_TO_ALIGNED_DST(32);
         case 8:
