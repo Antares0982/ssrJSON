@@ -49,14 +49,14 @@ Defined in `src/config.h`. Always use these aliases in owned code instead of raw
 
 ## 3. SIMD Vector Types (`src/simd/vec.h`)
 
-All SIMD vector types live in `src/simd/vec.h` and follow a single formula:
+Shared SIMD vector types live in `src/simd/vec.h` and follow a single formula:
 
 ```text
 vec_<elem>_<bits>_<align>
 ```
 
 - `<elem>`: `u8`, `u16`, or `u32`.
-- `<bits>`: total vector bit width (`8`, `16`, `32`, `64`, `128`, `256`, `512`,
+- `<bits>`: total vector bit width (`32`, `64`, `128`, `256`, `512`,
   `1024`, `2048`).
 - Element count is always `(bits / 8) / sizeof(elem)`; total byte size is
   `bits / 8`.
@@ -79,8 +79,10 @@ typedef u32 vec_u32_128_u __attribute__((__vector_size__(16), __aligned__(4)));
 ```
 
 - **Arbitrary byte buffers (1-byte alignment):** use `vec_u8_<bits>_u` (since
-  `sizeof(u8) == 1`). `simd/memcpy.h` reuses `vec_u8_{8..2048}_{a,u}` directly
-  rather than defining separate `alignedN` / `unalignedN` types.
+  `sizeof(u8) == 1`).
+- **Fixed-size copies:** `simd/memcpy.h` defines its own block types locally.
+  Copy lengths and alignments are in bytes. Use single-lane blocks for 1, 2,
+  4 and 8 bytes to keep small copies efficient on AArch64.
 - **Multi-register union vectors:** `vec2_<elem>_<bits>_a` and
   `vec4_<elem>_<bits>_a` (always vector-aligned `_a`).
 - **Template context aliases:** `vec_a`, `vec_u`, `vec2_a`, `vec4_a`.

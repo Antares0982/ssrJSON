@@ -181,6 +181,7 @@ bool run_c_tests(void) {
 
     RUN_ONE_TEST(test_string_alloc_failure);
 
+    RUN_VECTOR_TESTS(test_fast_memcpy);
     RUN_VECTOR_TESTS(test_cvt_u8_to_u16);
     RUN_VECTOR_TESTS(test_cvt_u8_to_u32);
     RUN_VECTOR_TESTS(test_cvt_u16_to_u32);

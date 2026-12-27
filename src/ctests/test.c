@@ -24,6 +24,7 @@
 #define COMPILE_CONTEXT_DECODE
 #include "test.h"
 #include "simd/detect.h"
+#include "simd/memcpy.h"
 #include "simd/vec.h"
 #include "tools.h"
 
@@ -50,6 +51,38 @@
 
 
 #if !SSRJSON_SCALAR
+int simd_sym(test_fast_memcpy)(void) {
+    GUARDED_SIMD;
+
+    enum { block = SSRJSON_MEMCPY_SIMD_SIZE, max_len = 8 * block + 1 };
+
+    ssr_align(64) u8 src[max_len + 3 * block];
+    ssr_align(64) u8 dst[sizeof(src)];
+    u8 ref[sizeof(src)];
+    for (usize i = 0; i < sizeof(src); i++) src[i] = (u8)(i % 251);
+
+    // Compare the entire buffer, including the guard bytes on both sides.
+    for (usize d = block; d < 2 * block; d++) {
+        const usize offsets[] = {block, block + 1, 2 * block - 1, d};
+        for (usize i = 0; i < count_of(offsets); i++) {
+            usize s = offsets[i];
+            for (usize n = 0; n <= max_len; n++) {
+                memset(ref, 0xff, sizeof(ref));
+                memcpy(ref + d, src + s, n);
+                memset(dst, 0xff, sizeof(dst));
+                fast_memcpy(dst + d, src + s, n);
+                CHECK(memcmp(dst, ref, sizeof(dst)) == 0);
+                if (s == d) {
+                    memset(dst, 0xff, sizeof(dst));
+                    fast_memcpy_aligned(dst + d, src + s, n);
+                    CHECK(memcmp(dst, ref, sizeof(dst)) == 0);
+                }
+            }
+        }
+    }
+    return PASSED;
+}
+
 int simd_sym(test_cvt_u8_to_u16)(void) {
     GUARDED_SIMD;
 #    if (SSRJSON_SIMD_NEON)

@@ -103,6 +103,7 @@ finline u32 get_random_4bytes_u32(void) { return (u32)get_random_in_range(0x1000
 
 /* Declare tests. */
 
+DECLARE_TEST(test_fast_memcpy)
 DECLARE_TEST(test_cvt_u8_to_u16)
 DECLARE_TEST(test_cvt_u8_to_u32)
 DECLARE_TEST(test_cvt_u16_to_u32)

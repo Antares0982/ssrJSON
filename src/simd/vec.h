@@ -35,12 +35,6 @@
 #        include <arm_neon.h>
 #    endif
 
-/* 8-bit and 16-bit byte vectors (used by inline memcpy). */
-typedef u8 vec_u8_8_a __attribute__((__vector_size__(1), __aligned__(1)));
-typedef u8 vec_u8_8_u __attribute__((__vector_size__(1), __aligned__(1)));
-typedef u8 vec_u8_16_a __attribute__((__vector_size__(2), __aligned__(2)));
-typedef u8 vec_u8_16_u __attribute__((__vector_size__(2), __aligned__(1)));
-
 /* 32-bit vectors. */
 typedef u8 vec_u8_32_a __attribute__((__vector_size__(4), __aligned__(4)));
 typedef u8 vec_u8_32_u __attribute__((__vector_size__(4), __aligned__(1)));
