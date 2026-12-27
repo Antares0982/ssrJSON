@@ -152,7 +152,7 @@ finline void make_hash(PyASCIIObject *ascii, const void *unicode_str, usize real
 #endif
 }
 
-noinline void py_unicode_init_noinline(void *head, ssize size, int kind);
+ssr_noinline void py_unicode_init_noinline(void *head, ssize size, int kind);
 
 /* These allocate the UTF-8 cache of str objects, which CPython frees with
  * PyObject_Free before 3.13 and with PyMem_Free since; the domains must match. */

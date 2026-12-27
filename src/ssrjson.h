@@ -192,13 +192,13 @@ static_assert(ssrjson_ftoa_allocate_length >= ssrjson_ftoa_write_length, "");
 #endif
 
 /** noinline for compiler */
-#ifndef ssrjson_noinline
+#ifndef ssr_noinline
 #    if SSRJSON_MSC_VER >= 1400
-#        define ssrjson_noinline __declspec(noinline)
+#        define ssr_noinline __declspec(noinline)
 #    elif ssrjson_has_attribute(noinline) || SSRJSON_GCC_VER >= 4
-#        define ssrjson_noinline __attribute__((__noinline__))
+#        define ssr_noinline __attribute__((__noinline__))
 #    else
-#        define ssrjson_noinline
+#        define ssr_noinline
 #    endif
 #endif
 
@@ -222,13 +222,12 @@ static_assert(ssrjson_ftoa_allocate_length >= ssrjson_ftoa_write_length, "");
 
 /* Shortcuts for inline and noinline */
 #define finline static ssrjson_inline
-#define fnoinline static ssrjson_noinline
-#define noinline ssrjson_noinline
+#define fnoinline static ssr_noinline
 /* For functions only used in one SIMD compile unit. */
 #if DISABLE_INTERNAL_NOINLINE
 #    define simd_noinline static_assert(0, "simd_noinline is disabled");
 #else
-#    define simd_noinline static ssrjson_noinline
+#    define simd_noinline static ssr_noinline
 #endif
 
 /* Shortcuts for likely and unlikely */
