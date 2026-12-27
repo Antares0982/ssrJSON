@@ -32,11 +32,21 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v5
-    - name: Install nix
-      uses: cachix/install-nix-action@v31
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.x'
+    - name: Install formatting tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang-format cmake-format
+        python3 -m pip install ruff
+        clang-format --version
+        cmake-format --version
+        ruff --version
     - name: Run format check
       run: |
-        nix shell nixpkgs#clang-tools nixpkgs#cmake-format nixpkgs#ruff nixpkgs#python3 -c python3 ci/format_src.py --check
+        python3 ci/format_src.py --check
         if ! git diff --exit-code; then
           echo "::error::The following files are not properly formatted:"
           git diff --name-only
@@ -49,7 +59,5 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v5
-    - name: Install nix
-      uses: cachix/install-nix-action@v31
     - name: Run non-ASCII check
-      run: nix shell nixpkgs#python3 -c python3 ci/check_non_ascii.py
+      run: python3 ci/check_non_ascii.py
