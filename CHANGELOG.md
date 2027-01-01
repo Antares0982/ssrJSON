@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.28
+
+### Code Quality
+
+- Reorganize `src/` layout and filenames (moving vendored code to `src/vendor/` and lookup tables to `src/tables/`), replace `src/compile_context/` with unified `src/ctx/` enter/leave templates, and remove duplicate files and dead branches (#49)
+- Unify primitive, size, and SIMD vector types, naming conventions, `dst`-first parameter ordering, and include guards, and remove C17 reserved identifiers (#49)
+- Refactor SIMD `memcpy` helpers to cap block alignment to the guaranteed SIMD width, avoid NEON lane widening on small copies, and add differential C tests across length and alignment boundaries (#49)
+
+### Documentation
+
+- Add C coding style and repository layout guide (`CODING_STYLE.md`) (#49)
+- Add security policy (`.github/SECURITY.md`)
+
 ## 0.0.27
 
 ### New Features
