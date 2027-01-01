@@ -41,27 +41,27 @@
 /*==============================================================================
  * Thread local key definition
  *============================================================================*/
-TLS_KEY_TYPE _DecoderBufferLinkedList_Key;
+TLS_KEY_TYPE DecBufTlsKey;
 #if !SSRJSON_GIL_ENABLED
-TLS_KEY_TYPE _EncoderContainerBuffer_Key;
-TLS_KEY_TYPE _DecoderKeyCache_Key;
+TLS_KEY_TYPE EncStackTlsKey;
+TLS_KEY_TYPE DecKeyCacheTlsKey;
 #endif
 
 /*==============================================================================
  * Thread local destructors
  *============================================================================*/
-void TLS_CALLBACK _tls_simple_destructor(void *ptr) { SSRJSON_TLS_FREE(ptr); }
+static void TLS_CALLBACK tls_simple_dtor(void *ptr) { SSRJSON_TLS_FREE(ptr); }
 
-void TLS_CALLBACK _tls_decode_buffer_destructor(void *ptr) {
+static void TLS_CALLBACK tls_dec_buf_dtor(void *ptr) {
     if (ptr) {
 #if !SSRJSON_GIL_ENABLED
-        DecoderTLSData *tls_data_ptr = (DecoderTLSData *)ptr;
+        dec_tls_t *tls_data_ptr = (dec_tls_t *)ptr;
         if (tls_data_ptr->cur_buffer) {
             if (tls_data_ptr->cur_buffer->next) {
-                ssrjson_aligned_free(tls_data_ptr->cur_buffer->next);
+                aligned_free(tls_data_ptr->cur_buffer->next);
                 tls_data_ptr->cur_buffer->next = NULL;
             }
-            ssrjson_aligned_free(tls_data_ptr->cur_buffer);
+            aligned_free(tls_data_ptr->cur_buffer);
             tls_data_ptr->cur_buffer = NULL;
         }
 #endif
@@ -70,11 +70,11 @@ void TLS_CALLBACK _tls_decode_buffer_destructor(void *ptr) {
 }
 
 #if !SSRJSON_GIL_ENABLED
-void TLS_CALLBACK _tls_decode_key_cache_destructor(void *ptr) {
+static void TLS_CALLBACK tls_key_cache_dtor(void *ptr) {
     if (ptr) {
         PyThreadState *tstate = PyThreadState_GetUnchecked();
         if (unlikely(tstate) && Py_IsInitialized()) {
-            decode_cache_t *key_cache_arr = ptr;
+            dec_key_cache_t *key_cache_arr = ptr;
             for (usize i = 0; i < SSRJSON_KEY_CACHE_SIZE; ++i) { Py_XDECREF(key_cache_arr[i].key); }
         }
         SSRJSON_TLS_FREE(ptr);
@@ -85,22 +85,22 @@ void TLS_CALLBACK _tls_decode_key_cache_destructor(void *ptr) {
 /*==============================================================================
  * Thread local init/free
  *============================================================================*/
-bool _ssrjson_library_tls_init(void) {
+bool tls_init(void) {
     bool success = true;
-    DO_TLS_INIT(_DecoderBufferLinkedList_Key, _tls_decode_buffer_destructor);
+    DO_TLS_INIT(DecBufTlsKey, tls_dec_buf_dtor);
 #if !SSRJSON_GIL_ENABLED
-    DO_TLS_INIT(_EncoderContainerBuffer_Key, _tls_simple_destructor);
-    DO_TLS_INIT(_DecoderKeyCache_Key, _tls_decode_key_cache_destructor);
+    DO_TLS_INIT(EncStackTlsKey, tls_simple_dtor);
+    DO_TLS_INIT(DecKeyCacheTlsKey, tls_key_cache_dtor);
 #endif
     return success;
 }
 
-bool _ssrjson_library_tls_free(void) {
+bool tls_free(void) {
     bool success = true;
-    DO_TLS_FREE(_DecoderBufferLinkedList_Key);
+    DO_TLS_FREE(DecBufTlsKey);
 #if !SSRJSON_GIL_ENABLED
-    DO_TLS_FREE(_EncoderContainerBuffer_Key);
-    DO_TLS_FREE(_DecoderKeyCache_Key);
+    DO_TLS_FREE(EncStackTlsKey);
+    DO_TLS_FREE(DecKeyCacheTlsKey);
 #endif
     return success;
 }

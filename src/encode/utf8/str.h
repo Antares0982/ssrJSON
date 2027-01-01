@@ -1,0 +1,1089 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifndef SSRJSON_ENCODE_UTF8_STR_H
+#define SSRJSON_ENCODE_UTF8_STR_H
+#ifdef SSRJSON_CLANGD_CHECKING
+#    ifndef COMPILE_CONTEXT_ENCODE
+#        define COMPILE_CONTEXT_ENCODE
+#    endif
+#    include "simd/detect.h"
+#    include "simd/impl.h"
+#endif
+#include "shared.h"
+#include "simd/vec.h"
+
+#define CTX_BITS SIMD_BITS
+/* write to u8, CTX_W is always 1.*/
+#define CTX_W 1
+/* ASCII and UCS1: CTX_R is 1. */
+#define CTX_R 1
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
+
+/* ASCII src. */
+finline nofail u8 *enc_utf8_write_ascii(u8 *writer, const u8 *src, usize len) {
+    // reuse the unicode encode loop.
+    // excess written bytes = ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode >= 2
+#if SSRJSON_SCALAR
+    writer = srw_fn(enc_ucs_str_simd)(writer, src, len);
+#else
+    writer = srw_fn(enc_ucs_str_loop)(writer, &src, &len);
+    if (len) writer = srw_fn(enc_ucs_str_tail)(writer, src, len);
+#endif
+    return writer;
+}
+
+fnoinline nofail u8 *enc_utf8_write_ascii_noinline(u8 *writer, const u8 *src, usize len) {
+    return enc_utf8_write_ascii(writer, src, len);
+}
+
+/*
+ UTF-8 trailing source or non-compact source cases are a little different,
+ because the 16 bytes before `src_end` are not readable in general.
+ So a check is needed.
+ AVX512 case: impl of encode_trailing_copy_with_cvt uses mask load, which is always safe;
+ AVX2 case: avx2_trailing_cvt series require that 16 bytes before src_end are readable;
+ Other cases: SIMD register size is 16 bytes (SSE, NEON).
+ When the condition is not met, fallback to scalar writer.
+ */
+finline u8 *nofail enc_utf8_write_ascii_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_indented,
+                                            ct_arg bool is_compact) {
+    *writer++ = '"';
+    if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
+        // if src is utf-8 encoded, the result will be wrong in this case.
+        writer = enc_utf8_ucs1_scalar(writer, src, len);
+    } else {
+        writer = enc_utf8_write_ascii_noinline(writer, src, len);
+    }
+    *writer++ = '"';
+    *writer++ = ':';
+    if (ct_if(is_indented)) {
+        *writer++ = ' ';
+        *writer = 0;
+    }
+    return writer;
+}
+
+finline u8 *nofail enc_utf8_write_cached_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_indented) {
+    assert(USING_AVX512 || len >= (ENCODE_READ_PADDING / sizeof(src_t)));
+    *writer++ = '"';
+    writer = enc_utf8_write_ascii_noinline(writer, src, len);
+    *writer++ = '"';
+    *writer++ = ':';
+    if (ct_if(is_indented)) {
+        *writer++ = ' ';
+        *writer = 0;
+    }
+    return writer;
+}
+
+finline u8 *nofail enc_utf8_write_ascii_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+    *writer++ = '"';
+    if (ct_if(!USING_AVX512 && !is_compact) && len < (ENCODE_READ_PADDING / sizeof(src_t))) {
+        writer = enc_utf8_ucs1_scalar(writer, src, len);
+    } else {
+        writer = enc_utf8_write_ascii_noinline(writer, src, len);
+    }
+    *writer++ = '"';
+    *writer++ = ',';
+    return writer;
+}
+
+#if SSRJSON_SCALAR
+#    include "ctx/leave.h"
+#    undef CTX_W
+#    undef CTX_R
+#    include "simd/scalar/utf8.h"
+#else
+/* UCS1 src. */
+finline void check_ascii_in_ucs1_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
+
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u64 m;
+
+    m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec);
+#    else
+    // see CHECK_ESCAPE_LT512_USE_SIGNED_SATURATED_MINUS
+    vec_a m;
+    m = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec);
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
+}
+
+finline void check_ascii_in_ucs1_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t = broadcast(0);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u64 m;
+
+    m = signed_cmpgt_bitmask(t, vec);
+#    else
+    vec_a m;
+    m = signed_cmpgt(t, vec);
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
+}
+
+finline nofail u8 *ascii_in_ucs1_encode_loop(u8 *dst, const u8 **src_addr, usize *len_addr, bool *continuous_out) {
+    // prepare
+    const u8 *src = *src_addr;
+    usize len = *len_addr;
+
+    // read
+    vec_a vec = *(const vec_u *)src;
+
+    // write
+    *(vec_u *)dst = vec;
+
+    // check
+    usize done_count;
+    check_ascii_in_ucs1_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+finline nofail u8 *ascii_in_ucs1_encode_loop_raw_utf8(u8 *dst, const u8 **src_addr, usize *len_addr,
+                                                      bool *continuous_out) {
+    // prepare
+    const u8 *src = *src_addr;
+    usize len = *len_addr;
+
+    // read
+    vec_a vec = *(const vec_u *)src;
+
+    // write
+    *(vec_u *)dst = vec;
+
+    // check
+    usize done_count;
+    check_ascii_in_ucs1_raw_utf8_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+finline nofail u8 *enc_utf8_write_ucs1(u8 *writer, const u8 *src, usize len) {
+#    define CAN_LOOP (len >= READ_BATCH_COUNT)
+    while (CAN_LOOP) {
+        u8 unicode;
+        unicode = *src;
+        if (unicode < 128 && unicode >= CH_CTRL_MAX && unicode != CH_QUOTE && unicode != CH_SLASH) {
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = ascii_in_ucs1_encode_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else {
+            goto do_encode_one;
+        }
+    encode_one:;
+        unicode = *src;
+    do_encode_one:;
+        writer = encode_one_ucs1(writer, unicode);
+        src++;
+        len--;
+    }
+    if (len) writer = s_fn(enc_utf8_write_ucs1_tail)(writer, src, len);
+    return writer;
+#    undef CAN_LOOP
+}
+
+fnoinline nofail u8 *enc_utf8_write_ucs1_noinline(u8 *writer, const u8 *src, usize len) {
+    return enc_utf8_write_ucs1(writer, src, len);
+}
+
+finline nofail u8 *enc_utf8_write_ucs1_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs1_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs1_noinline(writer, src, len);
+}
+
+finline nofail u8 *enc_utf8_write_ucs1_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs1_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs1_noinline(writer, src, len);
+}
+
+finline nofail u8 *enc_utf8_write_ucs1_raw(u8 *writer, const u8 *src, usize len) {
+#    define CAN_LOOP (len >= READ_BATCH_COUNT)
+    while (CAN_LOOP) {
+        u8 unicode;
+        unicode = *src;
+        if (unicode < 128) {
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = ascii_in_ucs1_encode_loop_raw_utf8(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else {
+            goto do_encode_one;
+        }
+    encode_one:;
+        unicode = *src;
+    do_encode_one:;
+        writer = encode_one_ucs1_noescape(writer, unicode);
+        src++;
+        len--;
+    }
+    if (len) writer = s_fn(enc_utf8_write_ucs1_raw_tail)(writer, src, len);
+    return writer;
+#    undef CAN_LOOP
+}
+
+fnoinline nofail u8 *enc_utf8_write_ucs1_raw_noinline(u8 *writer, const u8 *src, usize len) {
+    return enc_utf8_write_ucs1_raw(writer, src, len);
+}
+
+finline nofail u8 *enc_utf8_write_ucs1_raw_key(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs1_raw_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs1_raw_noinline(writer, src, len);
+}
+
+finline nofail u8 *enc_utf8_write_ucs1_raw_str(u8 *writer, const u8 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs1_raw_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs1_raw_noinline(writer, src, len);
+}
+
+finline nofail u8 *enc_utf8_write_ucs1_raw_any(u8 *writer, const u8 *src, usize len, ct_arg bool is_key,
+                                               ct_arg bool is_compact) {
+    if (ct_if(is_key)) return enc_utf8_write_ucs1_raw_key(writer, src, len, is_compact);
+    return enc_utf8_write_ucs1_raw_str(writer, src, len, is_compact);
+}
+
+#    include "ctx/leave.h"
+#    undef CTX_W
+#    undef CTX_R
+
+/* UCS2 src. */
+#    define CTX_R 2
+#    define CTX_W 1
+#    include "ctx/enter.h"
+#    include "ctx/simd_enter.h"
+
+finline void check_ascii_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
+
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
+    vec_a t4 = broadcast(0x7f);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u32 m;
+    m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
+#    elif SSRJSON_SIMD_X64
+    vec_a m;
+    m = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec) | signed_cmpgt(vec, t4);
+#    elif SSRJSON_SIMD_NEON
+    vec_a m;
+    m = (vec == t1) | (vec == t2) | (vec < t3) | (vec > t4);
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
+}
+
+finline void check_ascii_in_ucs2_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t3 = broadcast(0);
+    vec_a t4 = broadcast(0x7f);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u32 m;
+    m = signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
+#    elif SSRJSON_SIMD_X64
+    vec_a m;
+    m = signed_cmpgt(t3, vec) | signed_cmpgt(vec, t4);
+#    elif SSRJSON_SIMD_NEON
+    vec_a m;
+    m = (vec < t3) | (vec > t4);
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
+}
+
+finline nofail u8 *ascii_in_ucs2_encode_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
+    // prepare
+    const u16 *src = *src_addr;
+    usize len = *len_addr;
+
+    vec_a vec;
+
+    // read
+    vec = *(const vec_u *)src;
+
+    // write
+    cvt_to_dst(dst, vec);
+
+    // check
+    usize done_count;
+    check_ascii_in_ucs2_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+finline nofail u8 *ascii_in_ucs2_encode_loop_raw_utf8(u8 *dst, const u16 **src_addr, usize *len_addr,
+                                                      bool *continuous_out) {
+    // prepare
+    const u16 *src = *src_addr;
+    usize len = *len_addr;
+
+    vec_a vec;
+
+    // read
+    vec = *(const vec_u *)src;
+
+    // write
+    cvt_to_dst(dst, vec);
+
+    // check
+    usize done_count;
+    check_ascii_in_ucs2_raw_utf8_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+finline void check_2bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t1 = broadcast(0x80);
+    vec_a t2 = broadcast(0x7ff);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u32 m;
+    m = unsigned_cmpgt_bitmask(t1, vec) | unsigned_cmpgt_bitmask(vec, t2);
+#    elif SSRJSON_SIMD_X64
+    vec_a m;
+    m = signed_cmpgt(t1, vec) | signed_cmpgt(vec, t2);
+#    else
+    vec_a m;
+    m = (vec < t1) | (vec > t2);
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
+}
+
+finline nofail u8 *enc_utf8_ucs2_2b_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
+    // prepare
+    const u16 *src = *src_addr;
+    usize len = *len_addr;
+
+    vec_a vec;
+
+    // read
+    vec = *(const vec_u *)src;
+
+    // write
+#    if SSRJSON_SIMD_X64
+#        if CTX_BITS == 512
+    ucs2_encode_2bytes_utf8_avx512(dst, vec);
+#        elif CTX_BITS == 256
+    ucs2_encode_2bytes_utf8_avx2(dst, vec);
+#        else
+    ucs2_encode_2bytes_utf8_sse2(dst, vec);
+#        endif
+#    elif SSRJSON_SIMD_NEON
+    ucs2_encode_2bytes_utf8_neon(dst, vec);
+#    endif
+
+    // check
+    usize done_count;
+    check_2bytes_in_ucs2_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT * 2;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count * 2;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+finline void check_3bytes_in_ucs2_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t1 = broadcast(0x800);
+    vec_a t2 = broadcast(0xd7ff);
+    vec_a t3 = broadcast(0xe000);
+
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u32 m;
+
+    m = unsigned_cmplt_bitmask(vec, t1) | (unsigned_cmpgt_bitmask(vec, t2) & unsigned_cmplt_bitmask(vec, t3));
+#    elif SSRJSON_SIMD_X64
+    // see CHECK_ESCAPE_LT512_USE_SIGNED_SATURATED_MINUS
+    vec_a m;
+    // use 2 signed_cmpgt to do unsigned range check
+    m = unsigned_saturate_minus(t1, vec) | (signed_cmpgt(vec, t2) & signed_cmpgt(t3, vec));
+#    elif SSRJSON_SIMD_NEON
+    vec_a m;
+    m = (vec < t1) | ((vec > t2) & (vec < t3));
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) {
+        // cannot use no eq0 version
+        *out_done_count = escape_anymask_to_done_count(m);
+    }
+}
+
+finline nofail u8 *enc_utf8_ucs2_3b_loop(u8 *dst, const u16 **src_addr, usize *len_addr, bool *continuous_out) {
+    // prepare
+    const u16 *src = *src_addr;
+    usize len = *len_addr;
+
+    vec_a vec;
+
+    // read
+    vec = *(const vec_u *)src;
+
+    // write
+#    if SSRJSON_SIMD_X64
+#        if USING_AVX512
+    ucs2_encode_3bytes_utf8_avx512(dst, vec);
+#        elif USING_AVX2
+    ucs2_encode_3bytes_utf8_avx2(dst, vec);
+#        elif __SSSE3__
+    ucs2_encode_3bytes_utf8_ssse3(dst, vec);
+#        else
+    unreachable();
+#        endif
+#    else
+    ucs2_encode_3bytes_utf8_neon(dst, vec);
+#    endif
+
+    // check
+    usize done_count;
+    check_3bytes_in_ucs2_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT * 3;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count * 3;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+/* Return false when src contains invalid character. */
+finline u8 *enc_utf8_write_ucs2(u8 *writer, const u16 *src, usize len) {
+#    define CAN_LOOP (len >= READ_BATCH_COUNT)
+    while (CAN_LOOP) {
+        u16 unicode;
+        unicode = *src;
+        if (unicode < 128) {
+            // ascii range
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = ascii_in_ucs2_encode_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else if (unicode < 0x800) {
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = enc_utf8_ucs2_2b_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else {
+#    if CTX_BITS >= 256 || __SSSE3__
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = enc_utf8_ucs2_3b_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+#    else
+            goto do_encode_one;
+#    endif
+        }
+    encode_one:;
+        unicode = *src;
+    do_encode_one:;
+        writer = encode_one_ucs2(writer, unicode);
+        if (unlikely(!writer)) { return NULL; }
+        src++;
+        len--;
+    }
+    if (len) writer = s_fn(enc_utf8_write_ucs2_tail)(writer, src, len);
+    return writer;
+#    undef CAN_LOOP
+}
+
+fnoinline u8 *enc_utf8_write_ucs2_noinline(u8 *writer, const u16 *src, usize len) {
+    return enc_utf8_write_ucs2(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs2_key(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs2_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs2_noinline(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs2_str(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs2_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs2_noinline(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs2_raw(u8 *writer, const u16 *src, usize len) {
+#    define CAN_LOOP (len >= READ_BATCH_COUNT)
+    while (CAN_LOOP) {
+        u16 unicode;
+        unicode = *src;
+        if (unicode < 128) {
+            // ascii range
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = ascii_in_ucs2_encode_loop_raw_utf8(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else if (unicode < 0x800) {
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = enc_utf8_ucs2_2b_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else {
+#    if CTX_BITS >= 256 || __SSSE3__
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = enc_utf8_ucs2_3b_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+#    else
+            goto do_encode_one;
+#    endif
+        }
+    encode_one:;
+        unicode = *src;
+    do_encode_one:;
+        writer = encode_one_ucs2_noescape(writer, unicode);
+        if (unlikely(!writer)) { return NULL; }
+        src++;
+        len--;
+    }
+    if (len) writer = s_fn(enc_utf8_write_ucs2_raw_tail)(writer, src, len);
+    return writer;
+#    undef CAN_LOOP
+}
+
+fnoinline u8 *enc_utf8_write_ucs2_raw_noinline(u8 *writer, const u16 *src, usize len) {
+    return enc_utf8_write_ucs2_raw(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs2_raw_key(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs2_raw_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs2_raw_noinline(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs2_raw_str(u8 *writer, const u16 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs2_raw_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs2_raw_noinline(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs2_raw_any(u8 *writer, const u16 *src, usize len, ct_arg bool is_key,
+                                        ct_arg bool is_compact) {
+    if (ct_if(is_key)) return enc_utf8_write_ucs2_raw_key(writer, src, len, is_compact);
+    return enc_utf8_write_ucs2_raw_str(writer, src, len, is_compact);
+}
+
+#    include "ctx/leave.h"
+#    undef CTX_W
+#    undef CTX_R
+
+/* UCS4 src. */
+#    define CTX_R 4
+#    define CTX_W 1
+#    include "ctx/enter.h"
+#    include "ctx/simd_enter.h"
+
+finline void check_ascii_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a *checker_masks = (vec_a *)&CheckerMasks;
+
+    vec_a t1 = checker_masks[0];
+    vec_a t2 = checker_masks[1];
+    vec_a t3 = checker_masks[2];
+    vec_a t4 = broadcast(0x7f);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u32 m;
+    m = cmpeq_bitmask(vec, t1) | cmpeq_bitmask(vec, t2) | signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
+#    elif SSRJSON_SIMD_X64
+    vec_a m;
+    m = (vec == t1) | (vec == t2) | signed_cmpgt(t3, vec) | signed_cmpgt(vec, t4);
+#    elif SSRJSON_SIMD_NEON
+    vec_a m;
+    m = (vec == t1) | (vec == t2) | (vec < t3) | (vec > t4);
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
+}
+
+finline void check_ascii_in_ucs4_raw_utf8_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t3 = broadcast(0);
+    vec_a t4 = broadcast(0x7f);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u32 m;
+    m = signed_cmpgt_bitmask(t3, vec) | signed_cmpgt_bitmask(vec, t4);
+#    elif SSRJSON_SIMD_X64
+    vec_a m;
+    m = signed_cmpgt(t3, vec) | signed_cmpgt(vec, t4);
+#    elif SSRJSON_SIMD_NEON
+    vec_a m;
+    m = (vec < t3) | (vec > t4);
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
+}
+
+finline nofail u8 *ascii_in_ucs4_encode_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
+    // prepare
+    const u32 *src = *src_addr;
+    usize len = *len_addr;
+
+    vec_a vec;
+
+    // read
+    vec = *(const vec_u *)src;
+
+    // write
+    cvt_to_dst(dst, vec);
+
+    // check
+    usize done_count;
+    check_ascii_in_ucs4_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+finline nofail u8 *ascii_in_ucs4_encode_loop_raw_utf8(u8 *dst, const u32 **src_addr, usize *len_addr,
+                                                      bool *continuous_out) {
+    // prepare
+    const u32 *src = *src_addr;
+    usize len = *len_addr;
+
+    vec_a vec;
+
+    // read
+    vec = *(const vec_u *)src;
+
+    // write
+    cvt_to_dst(dst, vec);
+
+    // check
+    usize done_count;
+    check_ascii_in_ucs4_raw_utf8_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+finline void check_2bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t1 = broadcast(0x80);
+    vec_a t2 = broadcast(0x7ff);
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u32 m;
+    m = unsigned_cmpgt_bitmask(t1, vec) | unsigned_cmpgt_bitmask(vec, t2);
+#    elif SSRJSON_SIMD_X64
+    vec_a m;
+    m = signed_cmpgt(t1, vec) | signed_cmpgt(vec, t2);
+#    elif SSRJSON_SIMD_NEON
+    vec_a m;
+    m = (vec < t1) | (vec > t2);
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
+}
+
+finline nofail u8 *enc_utf8_ucs4_2b_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
+    // prepare
+    const u32 *src = *src_addr;
+    usize len = *len_addr;
+
+    vec_a vec;
+
+    // read
+    vec = *(const vec_u *)src;
+
+    // write
+#    if SSRJSON_SIMD_X64
+#        if CTX_BITS == 512
+    ucs4_encode_2bytes_utf8_avx512(dst, vec);
+#        elif CTX_BITS == 256
+    ucs4_encode_2bytes_utf8_avx2(dst, vec);
+#        else
+    ucs4_encode_2bytes_utf8_sse2(dst, vec);
+#        endif
+#    elif SSRJSON_SIMD_NEON
+    ucs4_encode_2bytes_utf8_neon(dst, vec);
+#    endif
+
+    // check
+    usize done_count;
+    check_2bytes_in_ucs4_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT * 2;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count * 2;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+finline void check_3bytes_in_ucs4_and_get_done_count(vec_a vec, bool *out_checked, usize *out_done_count) {
+    vec_a t1 = broadcast(0x800);
+    vec_a t2 = broadcast(0xd7ff);
+    vec_a t3 = broadcast(0xe000);
+    vec_a t4 = broadcast(0xffff);
+
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    u32 m;
+    m = unsigned_cmpgt_bitmask(t1, vec) | (unsigned_cmpgt_bitmask(vec, t2) & unsigned_cmpgt_bitmask(t3, vec)) |
+        unsigned_cmpgt_bitmask(vec, t4);
+#    elif SSRJSON_SIMD_X64
+    vec_a m;
+    m = signed_cmpgt(t1, vec) | (signed_cmpgt(vec, t2) & signed_cmpgt(t3, vec)) | signed_cmpgt(vec, t4);
+#    elif SSRJSON_SIMD_NEON
+    vec_a m;
+    m = (vec < t1) | ((vec > t2) & (vec < t3)) | (vec > t4);
+#    endif
+    bool checked = testz_escape_mask(m);
+    *out_checked = checked;
+    if (unlikely(!checked)) { *out_done_count = escape_anymask_to_done_count_no_eq0(m); }
+}
+
+finline nofail u8 *enc_utf8_ucs4_3b_loop(u8 *dst, const u32 **src_addr, usize *len_addr, bool *continuous_out) {
+    // prepare
+    const u32 *src = *src_addr;
+    usize len = *len_addr;
+
+    vec_a vec;
+
+    // read
+    vec = *(const vec_u *)src;
+
+    // write
+#    if SSRJSON_SIMD_X64
+#        if USING_AVX512
+    ucs4_encode_3bytes_utf8_avx512(dst, vec);
+#        elif USING_AVX2
+    ucs4_encode_3bytes_utf8_avx2(dst, vec);
+#        elif __SSSE3__
+    ucs4_encode_3bytes_utf8_ssse3(dst, vec);
+#        else
+    unreachable();
+#        endif
+#    elif SSRJSON_SIMD_NEON
+    ucs4_encode_3bytes_utf8_neon(dst, vec);
+#    endif
+
+    // check
+    usize done_count;
+    check_3bytes_in_ucs4_and_get_done_count(vec, continuous_out, &done_count);
+
+    // update ptr
+    if (likely(*continuous_out)) {
+        dst += READ_BATCH_COUNT * 3;
+        src += READ_BATCH_COUNT;
+        len -= READ_BATCH_COUNT;
+    } else {
+        dst += done_count * 3;
+        src += done_count;
+        len -= done_count;
+    }
+    *src_addr = src;
+    *len_addr = len;
+    return dst;
+}
+
+/* Return false when src contains invalid character. */
+finline u8 *enc_utf8_write_ucs4(u8 *writer, const u32 *src, usize len) {
+#    define CAN_LOOP (len >= READ_BATCH_COUNT)
+    while (CAN_LOOP) {
+        u32 unicode;
+        unicode = *src;
+        if (unicode < 128) {
+            // ascii range
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = ascii_in_ucs4_encode_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else if (unicode < 0x800) {
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = enc_utf8_ucs4_2b_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else if (unicode < 0x10000) {
+#    if CTX_BITS >= 256 || __SSSE3__
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = enc_utf8_ucs4_3b_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+#    else
+            goto do_encode_one;
+#    endif
+        } else {
+            goto do_encode_one;
+        }
+    encode_one:;
+        unicode = *src;
+    do_encode_one:;
+        writer = encode_one_ucs4(writer, unicode);
+        if (unlikely(!writer)) { return NULL; }
+        src++;
+        len--;
+    }
+    if (len) writer = s_fn(enc_utf8_write_ucs4_tail)(writer, src, len);
+    return writer;
+#    undef CAN_LOOP
+}
+
+fnoinline u8 *enc_utf8_write_ucs4_noinline(u8 *writer, const u32 *src, usize len) {
+    return enc_utf8_write_ucs4(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs4_key(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs4_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs4_noinline(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs4_str(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs4_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs4_noinline(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs4_raw(u8 *writer, const u32 *src, usize len) {
+#    define CAN_LOOP (len >= READ_BATCH_COUNT)
+    while (CAN_LOOP) {
+        u32 unicode;
+        unicode = *src;
+        if (unicode < 128) {
+            // ascii range
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = ascii_in_ucs4_encode_loop_raw_utf8(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else if (unicode < 0x800) {
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = enc_utf8_ucs4_2b_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+        } else if (unicode < 0x10000) {
+#    if CTX_BITS >= 256 || __SSSE3__
+            bool continuous;
+            while (CAN_LOOP) {
+                writer = enc_utf8_ucs4_3b_loop(writer, &src, &len, &continuous);
+                if (unlikely(!continuous)) { goto encode_one; }
+            }
+            assert(!CAN_LOOP);
+            break;
+#    else
+            goto do_encode_one;
+#    endif
+        } else {
+            goto do_encode_one;
+        }
+    encode_one:;
+        unicode = *src;
+    do_encode_one:;
+        writer = encode_one_ucs4_noescape(writer, unicode);
+        if (unlikely(!writer)) { return NULL; }
+        src++;
+        len--;
+    }
+    if (len) writer = s_fn(enc_utf8_write_ucs4_raw_tail)(writer, src, len);
+    return writer;
+#    undef CAN_LOOP
+}
+
+fnoinline u8 *enc_utf8_write_ucs4_raw_noinline(u8 *writer, const u32 *src, usize len) {
+    return enc_utf8_write_ucs4_raw(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs4_raw_key(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs4_raw_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs4_raw_noinline(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs4_raw_str(u8 *writer, const u32 *src, usize len, ct_arg bool is_compact) {
+    if (ct_if(!USING_AVX512 && !is_compact) && len < READ_BATCH_COUNT) {
+        return enc_utf8_ucs4_raw_scalar(writer, src, len);
+    }
+    return enc_utf8_write_ucs4_raw_noinline(writer, src, len);
+}
+
+finline u8 *enc_utf8_write_ucs4_raw_any(u8 *writer, const u32 *src, usize len, ct_arg bool is_key,
+                                        ct_arg bool is_compact) {
+    if (ct_if(is_key)) return enc_utf8_write_ucs4_raw_key(writer, src, len, is_compact);
+    return enc_utf8_write_ucs4_raw_str(writer, src, len, is_compact);
+}
+
+#    include "ctx/leave.h"
+#    undef CTX_W
+#    undef CTX_R
+
+#endif
+
+#undef CTX_BITS
+
+#endif // SSRJSON_ENCODE_UTF8_STR_H

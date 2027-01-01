@@ -23,82 +23,76 @@
 #ifndef SSRJSON_ENCODE_STATES_H
 #define SSRJSON_ENCODE_STATES_H
 
-#include "encode_shared.h"
-#include "utils/unicode.h"
+#include "py_compat.h"
+#include "shared.h"
 
-force_inline ssrjson_nofail EncodeUnicodeWriter memorize_ascii_to_ucs4(EncodeUnicodeWriter writer,
-                                                                       EncodeUBufInfo *u_buf_info,
-                                                                       EncodeUnicodeInfo *unicode_info) {
-    Py_ssize_t len = WRITER_AS_U8(writer) - (u8 *)GET_VEC_ASCII_START(u_buf_info);
+finline nofail enc_writer_t memorize_ascii_to_ucs4(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                   enc_ucs_info_t *unicode_info) {
+    ssize len = dst_u8(writer) - (u8 *)buf_ascii_start(u_buf_info);
     unicode_info->ascii_size = len;
-    u32 *new_write_ptr = ((u32 *)GET_VEC_COMPACT_START(u_buf_info)) + len;
-    WRITER_AS_U32(writer) = new_write_ptr;
+    u32 *new_write_ptr = ((u32 *)buf_ucs_start(u_buf_info)) + len;
+    dst_u32(writer) = new_write_ptr;
     assert(unicode_info->cur_ucs_type == 0);
     unicode_info->cur_ucs_type = 4;
     return writer;
 }
 
-force_inline ssrjson_nofail EncodeUnicodeWriter memorize_ascii_to_ucs2(EncodeUnicodeWriter writer,
-                                                                       EncodeUBufInfo *u_buf_info,
-                                                                       EncodeUnicodeInfo *unicode_info) {
-    Py_ssize_t len = WRITER_AS_U8(writer) - (u8 *)GET_VEC_ASCII_START(u_buf_info);
+finline nofail enc_writer_t memorize_ascii_to_ucs2(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                   enc_ucs_info_t *unicode_info) {
+    ssize len = dst_u8(writer) - (u8 *)buf_ascii_start(u_buf_info);
     unicode_info->ascii_size = len;
-    u16 *new_write_ptr = ((u16 *)GET_VEC_COMPACT_START(u_buf_info)) + len;
-    WRITER_AS_U16(writer) = new_write_ptr;
+    u16 *new_write_ptr = ((u16 *)buf_ucs_start(u_buf_info)) + len;
+    dst_u16(writer) = new_write_ptr;
     assert(unicode_info->cur_ucs_type == 0);
     unicode_info->cur_ucs_type = 2;
     return writer;
 }
 
-force_inline ssrjson_nofail EncodeUnicodeWriter memorize_ascii_to_ucs1(EncodeUnicodeWriter writer,
-                                                                       EncodeUBufInfo *u_buf_info,
-                                                                       EncodeUnicodeInfo *unicode_info) {
-    Py_ssize_t len = WRITER_AS_U8(writer) - (u8 *)GET_VEC_ASCII_START(u_buf_info);
+finline nofail enc_writer_t memorize_ascii_to_ucs1(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                   enc_ucs_info_t *unicode_info) {
+    ssize len = dst_u8(writer) - (u8 *)buf_ascii_start(u_buf_info);
     unicode_info->ascii_size = len;
-    u8 *new_write_ptr = ((u8 *)GET_VEC_COMPACT_START(u_buf_info)) + len;
-    WRITER_AS_U8(writer) = new_write_ptr;
+    u8 *new_write_ptr = ((u8 *)buf_ucs_start(u_buf_info)) + len;
+    dst_u8(writer) = new_write_ptr;
     assert(unicode_info->cur_ucs_type == 0);
     unicode_info->cur_ucs_type = 1;
     return writer;
 }
 
-force_inline ssrjson_nofail EncodeUnicodeWriter memorize_ucs1_to_ucs2(EncodeUnicodeWriter writer,
-                                                                      EncodeUBufInfo *u_buf_info,
-                                                                      EncodeUnicodeInfo *unicode_info) {
-    Py_ssize_t diff = WRITER_AS_U8(writer) - (u8 *)GET_VEC_COMPACT_START(u_buf_info);
-    Py_ssize_t len = diff - unicode_info->ascii_size;
+finline nofail enc_writer_t memorize_ucs1_to_ucs2(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                  enc_ucs_info_t *unicode_info) {
+    ssize diff = dst_u8(writer) - (u8 *)buf_ucs_start(u_buf_info);
+    ssize len = diff - unicode_info->ascii_size;
     assert(len >= 0);
     unicode_info->u8_size = len;
-    u16 *new_write_ptr = ((u16 *)GET_VEC_COMPACT_START(u_buf_info)) + diff;
-    WRITER_AS_U16(writer) = new_write_ptr;
+    u16 *new_write_ptr = ((u16 *)buf_ucs_start(u_buf_info)) + diff;
+    dst_u16(writer) = new_write_ptr;
     assert(unicode_info->cur_ucs_type == 1);
     unicode_info->cur_ucs_type = 2;
     return writer;
 }
 
-force_inline ssrjson_nofail EncodeUnicodeWriter memorize_ucs1_to_ucs4(EncodeUnicodeWriter writer,
-                                                                      EncodeUBufInfo *u_buf_info,
-                                                                      EncodeUnicodeInfo *unicode_info) {
-    Py_ssize_t diff = WRITER_AS_U8(writer) - (u8 *)GET_VEC_COMPACT_START(u_buf_info);
-    Py_ssize_t len = diff - unicode_info->ascii_size;
+finline nofail enc_writer_t memorize_ucs1_to_ucs4(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                  enc_ucs_info_t *unicode_info) {
+    ssize diff = dst_u8(writer) - (u8 *)buf_ucs_start(u_buf_info);
+    ssize len = diff - unicode_info->ascii_size;
     assert(len >= 0);
     unicode_info->u8_size = len;
-    u32 *new_write_ptr = ((u32 *)GET_VEC_COMPACT_START(u_buf_info)) + diff;
-    WRITER_AS_U32(writer) = new_write_ptr;
+    u32 *new_write_ptr = ((u32 *)buf_ucs_start(u_buf_info)) + diff;
+    dst_u32(writer) = new_write_ptr;
     assert(unicode_info->cur_ucs_type == 1);
     unicode_info->cur_ucs_type = 4;
     return writer;
 }
 
-force_inline ssrjson_nofail EncodeUnicodeWriter memorize_ucs2_to_ucs4(EncodeUnicodeWriter writer,
-                                                                      EncodeUBufInfo *u_buf_info,
-                                                                      EncodeUnicodeInfo *unicode_info) {
-    Py_ssize_t diff = WRITER_AS_U16(writer) - (u16 *)GET_VEC_COMPACT_START(u_buf_info);
-    Py_ssize_t len = diff - unicode_info->ascii_size - unicode_info->u8_size;
+finline nofail enc_writer_t memorize_ucs2_to_ucs4(enc_writer_t writer, enc_buf_t *u_buf_info,
+                                                  enc_ucs_info_t *unicode_info) {
+    ssize diff = dst_u16(writer) - (u16 *)buf_ucs_start(u_buf_info);
+    ssize len = diff - unicode_info->ascii_size - unicode_info->u8_size;
     assert(len >= 0);
     unicode_info->u16_size = len;
-    u32 *new_write_ptr = ((u32 *)GET_VEC_COMPACT_START(u_buf_info)) + diff;
-    WRITER_AS_U32(writer) = new_write_ptr;
+    u32 *new_write_ptr = ((u32 *)buf_ucs_start(u_buf_info)) + diff;
+    dst_u32(writer) = new_write_ptr;
     assert(unicode_info->cur_ucs_type == 2);
     unicode_info->cur_ucs_type = 4;
     return writer;

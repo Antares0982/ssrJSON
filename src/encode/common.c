@@ -1,0 +1,246 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+#ifndef ENCODE_RESERVE_DEBUG
+#    define ENCODE_RESERVE_DEBUG 0
+#endif
+#include "encode/utf8/shared.h"
+#include "shared.h"
+
+#define RESERVE_MAX ((~(usize)SSR_SSIZE_MAX) >> 1)
+static_assert((cast(usize, RESERVE_MAX) & (cast(usize, RESERVE_MAX) - 1)) == 0, "");
+
+const u64 EncodePow10Table[20] = {
+        U64(0x00000000, 0x00000000), U64(0x00000000, 0x0000000A), U64(0x00000000, 0x00000064),
+        U64(0x00000000, 0x000003E8), U64(0x00000000, 0x00002710), U64(0x00000000, 0x000186A0),
+        U64(0x00000000, 0x000F4240), U64(0x00000000, 0x00989680), U64(0x00000000, 0x05F5E100),
+        U64(0x00000000, 0x3B9ACA00), U64(0x00000002, 0x540BE400), U64(0x00000017, 0x4876E800),
+        U64(0x000000E8, 0xD4A51000), U64(0x00000918, 0x4E72A000), U64(0x00005AF3, 0x107A4000),
+        U64(0x00038D7E, 0xA4C68000), U64(0x002386F2, 0x6FC10000), U64(0x01634578, 0x5D8A0000),
+        U64(0x0DE0B6B3, 0xA7640000), U64(0x8AC72304, 0x89E80000),
+};
+
+enc_buf_t enc_buf_grow(enc_buf_t u_buf_info, usize target_size) {
+#if ENCODE_RESERVE_DEBUG
+    void *new_ptr = PyObject_Realloc(u_buf_info.head, target_size);
+    if (unlikely(!new_ptr)) {
+        PyErr_NoMemory();
+        u_buf_info.head = u_buf_info.end = NULL;
+        return u_buf_info;
+    }
+    u_buf_info.head = new_ptr;
+    u_buf_info.end = cast(u8 *, u_buf_info.head) + target_size;
+    return u_buf_info;
+#else
+    usize u8len = cast(uptr, u_buf_info.end) - cast(uptr, u_buf_info.head);
+    assert((u8len & (u8len - 1)) == 0);
+    while (target_size > u8len) {
+        if (u8len & RESERVE_MAX) {
+            PyErr_NoMemory();
+            u_buf_info.head = u_buf_info.end = NULL;
+            return u_buf_info;
+        }
+        u8len = (u8len << 1);
+    }
+    void *new_ptr = PyObject_Realloc(u_buf_info.head, u8len);
+    if (unlikely(!new_ptr)) {
+        PyErr_NoMemory();
+        u_buf_info.head = u_buf_info.end = NULL;
+        return u_buf_info;
+    }
+    u_buf_info.head = new_ptr;
+    u_buf_info.end = cast(u8 *, u_buf_info.head) + u8len;
+    return u_buf_info;
+#endif
+}
+
+bool enc_buf_fit_ucs(enc_buf_t *u_buf_info, ssize len, int ucs_type) {
+    ssize char_size = ucs_type ? ucs_type : 1;
+    ssize struct_size = ucs_type ? sizeof(PyCompactUnicodeObject) : sizeof(PyASCIIObject);
+    assert(len <= ((SSR_SSIZE_MAX - struct_size) / char_size - 1));
+    // Resizes to a smaller size. It *should* always be successful
+    void *new_ptr = PyObject_Realloc(u_buf_info->head, struct_size + (len + 1) * char_size);
+    if (unlikely(!new_ptr)) {
+        PyErr_NoMemory();
+        return false;
+    }
+    u_buf_info->head = new_ptr;
+    return true;
+}
+
+enc_py_type_t enc_type_check_slow(PyTypeObject *type) {
+    // Standard Python type checks first
+    if (PyType_FastSubclass(type, Py_TPFLAGS_DICT_SUBCLASS)) {
+        return ENC_TYPE_DICT;
+    } else if (PyType_FastSubclass(type, Py_TPFLAGS_LIST_SUBCLASS)) {
+        return ENC_TYPE_LIST;
+    } else if (PyType_FastSubclass(type, Py_TPFLAGS_TUPLE_SUBCLASS)) {
+        return ENC_TYPE_TUPLE;
+    } else if (PyType_FastSubclass(type, Py_TPFLAGS_UNICODE_SUBCLASS)) {
+        return ENC_TYPE_UNICODE_NONCOMPACT;
+    } else if (PyType_FastSubclass(type, Py_TPFLAGS_LONG_SUBCLASS)) {
+        return ENC_TYPE_LONG;
+    } else if (PyType_IsSubtype(type, &PyFloat_Type)) {
+        return ENC_TYPE_FLOAT;
+    }
+
+    if (NumpyTypes.ndarray) {
+        if (PyType_IsSubtype(type, NumpyTypes.ndarray)) return ENC_TYPE_NP_ARRAY;
+        /* np.float64 is not checked here: it is a subclass of Python float,
+         * already caught by PyType_IsSubtype(type, &PyFloat_Type) above. */
+        if (type == NumpyTypes.float32) return ENC_TYPE_NP_F32;
+        if (type == NumpyTypes.int64) return ENC_TYPE_NP_I64;
+        if (type == NumpyTypes.int32) return ENC_TYPE_NP_I32;
+        if (type == NumpyTypes.uint64) return ENC_TYPE_NP_U64;
+        if (type == NumpyTypes.uint32) return ENC_TYPE_NP_U32;
+        if (type == NumpyTypes.bool_) return ENC_TYPE_NP_BOOL;
+        if (type == NumpyTypes.float16) return ENC_TYPE_NP_F16;
+        if (type == NumpyTypes.int16) return ENC_TYPE_NP_I16;
+        if (type == NumpyTypes.int8) return ENC_TYPE_NP_I8;
+        if (type == NumpyTypes.uint16) return ENC_TYPE_NP_U16;
+        if (type == NumpyTypes.uint8) return ENC_TYPE_NP_U8;
+    }
+
+    return ENC_TYPE_UNKNOWN;
+}
+
+extern const u8 ControlEscapeTableU8[256 * 8];
+extern const u16 ControlEscapeTableU16[256 * 8];
+extern const u32 ControlEscapeTableU32[256 * 8];
+
+
+#define scalar_encoder(_src_t_, _dst_t_, _dst_cap_)                                                   \
+    const _src_t_ *const src_end = src + len;                                                         \
+    while (src < src_end) {                                                                           \
+        const _src_t_ unicode = *src++;                                                               \
+        if (unicode > 255) {                                                                          \
+            *writer++ = unicode;                                                                      \
+        } else {                                                                                      \
+            memcpy(writer, paste2(ControlEscapeTable, _dst_cap_) + 8 * unicode, 8 * sizeof(_dst_t_)); \
+            writer += ControlJumpTable[unicode];                                                      \
+        }                                                                                             \
+    }
+
+u8 *nofail enc_ucs_str_scalar_u8_u8(u8 *restrict writer, const u8 *restrict src, usize len) {
+    assume(len < 32);
+    scalar_encoder(u8, u8, U8);
+    return writer;
+}
+
+u16 *nofail enc_ucs_str_scalar_u8_u16(u16 *restrict writer, const u8 *restrict src, usize len) {
+    assume(len < 32);
+    scalar_encoder(u8, u16, U16);
+    return writer;
+}
+
+u32 *nofail enc_ucs_str_scalar_u8_u32(u32 *restrict writer, const u8 *restrict src, usize len) {
+    assume(len < 32);
+    scalar_encoder(u8, u32, U32);
+    return writer;
+}
+
+u16 *nofail enc_ucs_str_scalar_u16_u16(u16 *restrict writer, const u16 *restrict src, usize len) {
+    assume(len < 16);
+    scalar_encoder(u16, u16, U16);
+    return writer;
+}
+
+u32 *nofail enc_ucs_str_scalar_u16_u32(u32 *restrict writer, const u16 *restrict src, usize len) {
+    assume(len < 16);
+    scalar_encoder(u16, u32, U32);
+    return writer;
+}
+
+u32 *nofail enc_ucs_str_scalar_u32_u32(u32 *restrict writer, const u32 *restrict src, usize len) {
+    assume(len < 8);
+    scalar_encoder(u32, u32, U32);
+    return writer;
+}
+
+u8 *nofail enc_utf8_ucs1_scalar(u8 *writer, const u8 *src, usize len) {
+    assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 32);
+    const u8 *const src_end = src + len;
+    while (src < src_end) {
+        const u8 unicode = *src++;
+        writer = encode_one_ucs1(writer, unicode);
+    }
+    return writer;
+}
+
+u8 *enc_utf8_ucs2_scalar(u8 *writer, const u16 *src, usize len) {
+    assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 16);
+    // encode ucs2 may fail.
+    const u16 *const src_end = src + len;
+    while (src < src_end) {
+        const u16 unicode = *src++;
+        writer = encode_one_ucs2(writer, unicode);
+        ret_if(!writer);
+    }
+    return writer;
+}
+
+u8 *enc_utf8_ucs4_scalar(u8 *writer, const u32 *src, usize len) {
+    assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 8);
+    // encode ucs4 may fail.
+    const u32 *const src_end = src + len;
+    while (src < src_end) {
+        const u32 unicode = *src++;
+        writer = encode_one_ucs4(writer, unicode);
+        ret_if(!writer);
+    }
+    return writer;
+}
+
+u8 *nofail enc_utf8_ucs1_raw_scalar(u8 *writer, const u8 *src, usize len) {
+    assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 32);
+    const u8 *const src_end = src + len;
+    while (src < src_end) { writer = encode_one_ucs1_noescape(writer, *src++); }
+    return writer;
+}
+
+u8 *enc_utf8_ucs2_raw_scalar(u8 *writer, const u16 *src, usize len) {
+    assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 16);
+    // encode ucs2 may fail.
+    const u16 *const src_end = src + len;
+    while (src < src_end) {
+        writer = encode_one_ucs2_noescape(writer, *src++);
+        ret_if(!writer);
+    }
+    return writer;
+}
+
+u8 *enc_utf8_ucs4_raw_scalar(u8 *writer, const u32 *src, usize len) {
+    assume(SSRJSON_SCALAR || (BUILD_MULTI_LIB && SSRJSON_IS_X64) || len < 8);
+    // encode ucs4 may fail.
+    const u32 *const src_end = src + len;
+    while (src < src_end) {
+        writer = encode_one_ucs4_noescape(writer, *src++);
+        ret_if(!writer);
+    }
+    return writer;
+}
+
+/*==============================================================================
+ * Global Vars
+ *============================================================================*/
+#if SSRJSON_GIL_ENABLED
+enc_ctn_t EncCtnStack[SSRJSON_ENCODE_MAX_RECURSION];
+#endif

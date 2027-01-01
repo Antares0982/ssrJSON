@@ -20,19 +20,19 @@
  SOFTWARE.
  *============================================================================*/
 
-#ifndef SSRJSON_ENCODE_FUZZ_GEN_H
-#define SSRJSON_ENCODE_FUZZ_GEN_H
+#ifndef SSRJSON_CTESTS_ENCODE_FUZZ_GEN_H
+#define SSRJSON_CTESTS_ENCODE_FUZZ_GEN_H
 
 #include "ssrjson.h"
 
 // Fetch the Python-side helper references (subclass types, numpy) needed by the
 // generator. `encode_fuzz_module` is the imported `encode_fuzz` module.
 // Returns true on success; on failure the Python error is set.
-bool encode_fuzz_gen_init(PyObject *encode_fuzz_module);
+bool encode_fuzz_gen_init(PyObject *EncodeFuzzModule);
 
 // Build a Python object tree from the fuzzer input bytes. On success returns a
 // new reference and writes whether the tree contains a lone surrogate into
 // `*out_has_surrogate`. On failure returns NULL with the Python error set.
 PyObject *encode_fuzz_gen_build(const u8 *data, usize size, bool *out_has_surrogate);
 
-#endif // SSRJSON_ENCODE_FUZZ_GEN_H
+#endif // SSRJSON_CTESTS_ENCODE_FUZZ_GEN_H

@@ -1,0 +1,201 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifndef SSRJSON_ENCODE_UTF8_SHARED_H
+#define SSRJSON_ENCODE_UTF8_SHARED_H
+
+#include "ssrjson.h"
+
+extern const u8 ControlEscapeTableU8[256 * 8];
+extern const ssize ControlJumpTable[256];
+extern PyObject *JsonEncodeError;
+
+u8 *nofail enc_utf8_ucs1_scalar(u8 *writer, const u8 *src, usize len);
+u8 *enc_utf8_ucs2_scalar(u8 *writer, const u16 *src, usize len);
+u8 *enc_utf8_ucs4_scalar(u8 *writer, const u32 *src, usize len);
+
+u8 *nofail enc_utf8_ucs1_raw_scalar(u8 *writer, const u8 *src, usize len);
+u8 *enc_utf8_ucs2_raw_scalar(u8 *writer, const u16 *src, usize len);
+u8 *enc_utf8_ucs4_raw_scalar(u8 *writer, const u32 *src, usize len);
+
+/* UCS1 src. */
+finline nofail u8 *encode_one_special_ucs1(u8 *writer, u8 unicode) {
+    // reserve: 8
+    if (unicode >= 128) {
+        *writer++ = (unicode >> 6) | 0xc0;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    } else {
+        assert(unicode < CH_CTRL_MAX || unicode == CH_QUOTE || unicode == CH_SLASH);
+        memcpy(writer, &ControlEscapeTableU8[unicode * 8], 8);
+        writer += ControlJumpTable[unicode];
+    }
+
+    return writer;
+}
+
+finline nofail u8 *encode_one_ucs1(u8 *writer, u8 unicode) {
+    if (unicode < 128 && unicode >= CH_CTRL_MAX && unicode != CH_QUOTE && unicode != CH_SLASH) {
+        *writer++ = unicode;
+        return writer;
+    }
+    return encode_one_special_ucs1(writer, unicode);
+}
+
+finline nofail u8 *encode_one_ucs1_noescape(u8 *writer, u8 unicode) {
+    if (unicode < 128) {
+        *writer++ = unicode;
+    } else {
+        *writer++ = (unicode >> 6) | 0xc0;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    }
+    return writer;
+}
+
+/* UCS2 src. */
+finline u8 *encode_one_ucs2(u8 *writer, u16 unicode) {
+    if (unicode < 128) {
+        if (unicode >= CH_CTRL_MAX && unicode != CH_SLASH && unicode != CH_QUOTE) {
+            *writer++ = unicode;
+        } else {
+            memcpy(writer, &ControlEscapeTableU8[unicode * 8], 8);
+            writer += ControlJumpTable[unicode];
+        }
+    } else if (unicode < 0x800) {
+        // 2 bytes
+        *writer++ = (unicode >> 6) | 0xc0;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    } else {
+        // 3 bytes
+        if (unlikely(unicode >= 0xd800 && unicode <= 0xdfff)) {
+            PyErr_SetString(JsonEncodeError, "Cannot encode unicode character in range [0xd800, 0xdfff] to UTF-8");
+            return NULL;
+        }
+        *writer++ = (unicode >> 12) | 0xe0;
+        *writer++ = ((unicode & 0xfc0) >> 6) | 0x80;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    }
+    return writer;
+}
+
+finline u8 *encode_one_ucs2_noescape(u8 *writer, u16 unicode) {
+    if (unicode < 128) {
+        *writer++ = unicode;
+    } else if (unicode < 0x800) {
+        // 2 bytes
+        *writer++ = (unicode >> 6) | 0xc0;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    } else {
+        // 3 bytes
+        if (unlikely(unicode >= 0xd800 && unicode <= 0xdfff)) {
+            PyErr_SetString(JsonEncodeError, "Cannot encode unicode character in range [0xd800, 0xdfff] to UTF-8");
+            return NULL;
+        }
+        *writer++ = (unicode >> 12) | 0xe0;
+        *writer++ = ((unicode & 0xfc0) >> 6) | 0x80;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    }
+    return writer;
+}
+
+finline int ucs2_get_type(u16 unicode, bool *is_escaped) {
+    if (unicode < 128) {
+        *is_escaped = !(unicode >= CH_CTRL_MAX && unicode != CH_SLASH && unicode != CH_QUOTE);
+        return 1;
+    } else if (unicode < 0x800) {
+        return 2;
+    }
+    return 3;
+}
+
+/* UCS4 src. */
+finline u8 *encode_one_ucs4(u8 *writer, u32 unicode) {
+    if (unicode < 128) {
+        if (unicode >= CH_CTRL_MAX && unicode != CH_SLASH && unicode != CH_QUOTE) {
+            *writer++ = unicode;
+        } else {
+            memcpy(writer, &ControlEscapeTableU8[unicode * 8], 8);
+            writer += ControlJumpTable[unicode];
+        }
+    } else if (unicode < 0x800) {
+        // 2 bytes
+        *writer++ = (unicode >> 6) | 0xc0;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    } else if (unicode < 0x10000) {
+        // 3 bytes
+        if (unlikely(unicode >= 0xd800 && unicode <= 0xdfff)) {
+            PyErr_SetString(JsonEncodeError, "Cannot encode unicode character in range [0xd800, 0xdfff] to UTF-8");
+            return NULL;
+        }
+        *writer++ = (unicode >> 12) | 0xe0;
+        *writer++ = ((unicode & 0xfc0) >> 6) | 0x80;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    } else {
+        // 4 bytes
+        // assert(unicode <= 0x10ffff); // cannot create such unicode object in normal way
+        *writer++ = (unicode >> 18) | 0xf0;
+        *writer++ = ((unicode >> 12) & 0x3f) | 0x80;
+        *writer++ = ((unicode >> 6) & 0x3f) | 0x80;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    }
+    return writer;
+}
+
+finline u8 *encode_one_ucs4_noescape(u8 *writer, u32 unicode) {
+    if (unicode < 128) {
+        *writer++ = unicode;
+    } else if (unicode < 0x800) {
+        // 2 bytes
+        *writer++ = (unicode >> 6) | 0xc0;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    } else if (unicode < 0x10000) {
+        // 3 bytes
+        if (unlikely(unicode >= 0xd800 && unicode <= 0xdfff)) {
+            PyErr_SetString(JsonEncodeError, "Cannot encode unicode character in range [0xd800, 0xdfff] to UTF-8");
+            return NULL;
+        }
+        *writer++ = (unicode >> 12) | 0xe0;
+        *writer++ = ((unicode & 0xfc0) >> 6) | 0x80;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    } else {
+        // 4 bytes
+        // assert(unicode <= 0x10ffff); // cannot create such unicode object in normal way
+        *writer++ = (unicode >> 18) | 0xf0;
+        *writer++ = ((unicode >> 12) & 0x3f) | 0x80;
+        *writer++ = ((unicode >> 6) & 0x3f) | 0x80;
+        *writer++ = (unicode & 0x3f) | 0x80;
+    }
+    return writer;
+}
+
+finline int ucs4_get_type(u32 unicode, bool *is_escaped) {
+    if (unicode < 128) {
+        *is_escaped = !(unicode >= CH_CTRL_MAX && unicode != CH_SLASH && unicode != CH_QUOTE);
+        return 1;
+    } else if (unicode < 0x800) {
+        return 2;
+    } else if (unicode < 0x10000) {
+        return 3;
+    }
+    return 4;
+}
+
+#endif // SSRJSON_ENCODE_UTF8_SHARED_H

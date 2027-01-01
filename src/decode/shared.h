@@ -1,0 +1,413 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifndef SSRJSON_DECODE_SHARED_H
+#define SSRJSON_DECODE_SHARED_H
+#include "py_compat.h"
+#include "schema.h"
+#include "simd/impl.h"
+#include "simd/memcmp.h"
+#include "ssrjson.h"
+
+
+typedef pyobj_ptr_t *dec_obj_ptr_t;
+
+typedef struct dec_obj_stack {
+    dec_obj_ptr_t decode_obj_writer;
+    dec_obj_ptr_t decode_obj_stack;
+    dec_obj_ptr_t decode_obj_stack_end;
+} dec_obj_stack_t;
+
+typedef struct dec_ctn {
+    ssize raw;
+} dec_ctn_t;
+
+typedef struct dec_buf {
+    ssr_align(64) u8 decoder_ctx_temp_buffer[SSRJSON_STRING_BUFFER_SIZE];
+    ssr_align(64) u8 decoder_ctx_bytes_src_buffer[SSRJSON_STRING_BUFFER_SIZE];
+    dec_ctn_t decoder_ctx_container_buffer[SSRJSON_DECODE_MAX_RECURSION];
+    PyObject *decoder_ctx_object_buffer[SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE];
+} dec_buf_t;
+
+typedef struct dec_buf_node {
+    dec_buf_t ctx;
+    struct dec_buf_node *prev;
+    struct dec_buf_node *next;
+    u64 level;
+} dec_buf_node_t;
+
+typedef struct dec_tls {
+    dec_buf_node_t *cur_buffer;
+} dec_tls_t;
+
+#if SSRJSON_GIL_ENABLED
+extern dec_buf_t DefaultDecCtx;
+extern bool DefaultDecCtxInUse;
+#endif
+
+finline dec_ctn_t *get_decode_ctn_stack_buffer(dec_buf_t *decoder_context) {
+    return decoder_context->decoder_ctx_container_buffer;
+}
+
+finline dec_obj_ptr_t get_decode_obj_stack_buffer(dec_buf_t *decoder_context) {
+    return decoder_context->decoder_ctx_object_buffer;
+}
+
+typedef union {
+    struct {
+        u32 escape_val;
+        u32 escape_size;
+    };
+
+    u64 union_value;
+} escape_info_t;
+
+#define DEC_UNICODE_ERR cast(u32, -1)
+
+#define DECODE_LOOPSTATE_CONTINUE 0
+#define DECODE_LOOPSTATE_END 1
+#define DECODE_LOOPSTATE_ESCAPE 2
+#define DECODE_LOOPSTATE_INVALID 3
+#define DECODE_LOOPSTATE_PROMOTE 4
+
+extern PyObject *JsonDecodeError;
+
+
+/*==============================================================================
+ * xxhash and key cache utilities
+ *============================================================================*/
+
+
+#define REHASHER(_x) (((usize)(_x)) % (SSRJSON_KEY_CACHE_SIZE))
+typedef XXH64_hash_t dec_keyhash_t;
+
+finline u64 make_key_hint(usize real_len, int kind) {
+    u64 ret = cast(u64, real_len) | (cast(u64, kind) << 32);
+    return ret;
+}
+
+#if SSRJSON_GIL_ENABLED
+#    define kc_arg
+#    define kc_param
+extern dec_key_cache_t DecKeyCache[SSRJSON_KEY_CACHE_SIZE];
+#else
+#    define kc_arg , decoder_key_cache_arr
+#    define kc_param , dec_key_cache_t *decoder_key_cache_arr
+#endif
+
+
+finline void add_key_cache(dec_keyhash_t hash, PyObject *obj, usize real_len, int kind kc_param) {
+#if SSRJSON_GIL_ENABLED
+    dec_key_cache_t *key_cache_arr = DecKeyCache;
+#else
+    dec_key_cache_t *key_cache_arr = decoder_key_cache_arr;
+#endif
+    assert(PyUnicode_GET_LENGTH(obj) * PyUnicode_KIND(obj) <= 64);
+    usize index = REHASHER(hash);
+    // SSRJSON_TRACE_HASH(index);
+    dec_key_cache_t old = key_cache_arr[index];
+    if (old.key) {
+        // SSRJSON_TRACE_HASH_CONFLICT(hash);
+        Py_DECREF(old.key);
+    }
+    Py_INCREF(obj);
+    key_cache_arr[index].key = obj;
+    key_cache_arr[index].key_hint = make_key_hint(real_len, kind);
+}
+
+finline PyObject *get_key_cache(const void *unicode_str, dec_keyhash_t hash, usize real_len, int kind kc_param) {
+#if SSRJSON_GIL_ENABLED
+    dec_key_cache_t *key_cache_arr = DecKeyCache;
+#else
+    dec_key_cache_t *key_cache_arr = decoder_key_cache_arr;
+#endif
+    assert(real_len <= 64);
+    dec_key_cache_t cache = key_cache_arr[REHASHER(hash)];
+    if (!cache.key) return NULL;
+    u64 key_hint = make_key_hint(real_len, kind);
+    ssize cache_offset = kind ? sizeof(PyCompactUnicodeObject) : sizeof(PyASCIIObject);
+    if (likely(key_hint == cache.key_hint &&
+               (mem_neq_le64(cast(u8 *, unicode_str), cast(u8 *, cache.key) + cache_offset, real_len) == 0))) {
+        // SSRJSON_TRACE_CACHE_HIT();
+        Py_INCREF(cache.key);
+        return cache.key;
+    }
+    return NULL;
+}
+
+/*==============================================================================
+ * Integer Constants
+ *============================================================================*/
+
+// /* Used to write u64 literal for C89 which doesn't support "ULL" suffix. */
+// #undef U64
+// #define U64(hi, lo) ((((u64)hi##UL) << 32U) + lo##UL)
+
+/* U64 constant values */
+#undef U64_MAX
+#define U64_MAX U64(0xFFFFFFFF, 0xFFFFFFFF)
+#undef I64_MAX
+#define I64_MAX U64(0x7FFFFFFF, 0xFFFFFFFF)
+#undef USIZE_MAX
+#define USIZE_MAX ((usize)(~(usize)0))
+
+/* Maximum number of digits for reading u32/u64/usize safety (not overflow). */
+#undef U32_SAFE_DIG
+#define U32_SAFE_DIG 9 /* u32 max is 4294967295, 10 digits */
+#undef U64_SAFE_DIG
+#define U64_SAFE_DIG 19 /* u64 max is 18446744073709551615, 20 digits */
+#undef USIZE_SAFE_DIG
+#define USIZE_SAFE_DIG (sizeof(usize) == 8 ? U64_SAFE_DIG : U32_SAFE_DIG)
+
+
+/*==============================================================================
+ * IEEE-754 Double Number Constants
+ *============================================================================*/
+
+/* Inf raw value (positive) */
+#define F64_RAW_INF U64(0x7FF00000, 0x00000000)
+
+/* NaN raw value (quiet NaN, no payload, no sign) */
+#if defined(__hppa__) || (defined(__mips__) && !defined(__mips_nan2008))
+#    define F64_RAW_NAN U64(0x7FF7FFFF, 0xFFFFFFFF)
+#else
+#    define F64_RAW_NAN U64(0x7FF80000, 0x00000000)
+#endif
+
+/* max significant digits count in decimal when reading double number */
+#define F64_MAX_DEC_DIG 768
+
+/* maximum decimal power of double number (1.7976931348623157e308) */
+#define F64_MAX_DEC_EXP 308
+
+/* minimum decimal power of double number (4.9406564584124654e-324) */
+#define F64_MIN_DEC_EXP (-324)
+
+/* maximum binary power of double number */
+#define F64_MAX_BIN_EXP 1024
+
+/* minimum binary power of double number */
+#define F64_MIN_BIN_EXP (-1021)
+
+/*==============================================================================
+ * Hex Character Reader
+ * This function is used by JSON reader to read escaped characters.
+ *============================================================================*/
+
+
+finline bool byte_match_2(const void *buf, const void *pat) {
+    u16 u1, u2;
+    memcpy(&u1, buf, 2);
+    memcpy(&u2, pat, 2);
+    return u1 == u2;
+}
+
+finline void byte_move_2(void *dst, const void *src) {
+    u16 tmp;
+    memcpy(&tmp, src, 2);
+    memcpy(dst, &tmp, 2);
+}
+
+finline void byte_move_4(void *dst, const void *src) {
+    u32 tmp;
+    memcpy(&tmp, src, 4);
+    memcpy(dst, &tmp, 4);
+}
+
+finline void byte_move_8(void *dst, const void *src) {
+    u64 tmp;
+    memcpy(&tmp, src, 8);
+    memcpy(dst, &tmp, 8);
+}
+
+finline u32 byte_load_4(const void *src) {
+    u32 u;
+    memcpy(&u, src, 4);
+    return u;
+}
+
+/*==============================================================================
+ * JSON Reader Utils
+ * These functions are used by JSON reader to read literals and comments.
+ *============================================================================*/
+
+finline bool decode_nan(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr, bool is_signed);
+
+extern const u8 CharTypeTable[256];
+
+/** Match a character with specified type. */
+finline bool char_is_type(u8 c, u8 type) { return (CharTypeTable[c] & type) != 0; }
+
+/** Match a whitespace: ' ', '\\t', '\\n', '\\r'. */
+finline bool char_is_space(u8 c) { return char_is_type(c, (u8)CHAR_TYPE_SPACE); }
+
+/** Match a whitespace or comment: ' ', '\\t', '\\n', '\\r', '/'. */
+finline bool char_is_space_or_comment(u8 c) { return char_is_type(c, (u8)(CHAR_TYPE_SPACE | CHAR_TYPE_COMMENT)); }
+
+/** Match a JSON number: '-', [0-9]. */
+finline bool char_is_number(u8 c) { return char_is_type(c, (u8)CHAR_TYPE_NUMBER); }
+
+/** Match a JSON container: '{', '['. */
+finline bool char_is_container(u8 c) { return char_is_type(c, (u8)CHAR_TYPE_CONTAINER); }
+
+/** Match a stop character in ASCII string: '"', '\', [0x00-0x1F,0x80-0xFF]. */
+finline bool char_is_ascii_stop(u8 c) { return char_is_type(c, (u8)(CHAR_TYPE_ESC_ASCII | CHAR_TYPE_NON_ASCII)); }
+
+finline u16 to_b2_unicode(u32 uni) { return ((uni & 0x1f) << 6) | ((uni & 0x3f00) >> 8); }
+
+finline u16 to_b3_unicode(u32 uni) { return ((uni & 0x0f) << 12) | ((uni & 0x3f00) >> 2) | ((uni & 0x3f0000) >> 16); }
+
+finline u32 to_b4_unicode(u32 uni) {
+    return ((uni & 0x07) << 18) | ((uni & 0x3f00) << 4) | ((uni & 0x3f0000) >> 10) | ((uni & 0x3f000000) >> 24);
+}
+
+finline bool init_decode_obj_stack_info(dec_buf_t *decoder_context, dec_obj_ptr_t *decode_obj_writer_addr,
+                                        dec_obj_ptr_t *decode_obj_stack_addr,
+                                        dec_obj_ptr_t *decode_obj_stack_end_addr) {
+    pyobj_ptr_t *new_buffer = get_decode_obj_stack_buffer(decoder_context);
+    if (unlikely(!new_buffer)) {
+        PyErr_NoMemory();
+        return false;
+    }
+    *decode_obj_stack_addr = new_buffer;
+    *decode_obj_writer_addr = new_buffer;
+    *decode_obj_stack_end_addr = new_buffer + SSRJSON_DECODE_OBJ_BUFFER_INIT_SIZE;
+    return true;
+}
+
+finline bool init_decode_ctn_stack_info(dec_buf_t *decoder_context, dec_ctn_t **ctn_start_addr, dec_ctn_t **ctn_addr,
+                                        dec_ctn_t **ctn_end_addr) {
+    dec_ctn_t *new_buffer = get_decode_ctn_stack_buffer(decoder_context);
+    if (unlikely(!new_buffer)) {
+        PyErr_NoMemory();
+        return false;
+    }
+    *ctn_start_addr = new_buffer;
+    *ctn_addr = new_buffer;
+    *ctn_end_addr = new_buffer + SSRJSON_DECODE_MAX_RECURSION;
+    return true;
+}
+
+finline bool decode_ctn_is_arr(dec_ctn_t *ctn) { return ctn->raw < 0; }
+
+finline ssize get_decode_ctn_len(dec_ctn_t *ctn) { return ctn->raw & SSR_SSIZE_MAX; }
+
+finline void set_decode_ctn(dec_ctn_t *ctn, ssize len, bool is_arr) {
+    assert(len >= 0);
+    ctn->raw = len | (is_arr ? SSR_SSIZE_MIN : 0);
+}
+
+finline void incr_decode_ctn_size(dec_ctn_t *ctn) {
+    assert(ctn->raw != SSR_SSIZE_MAX);
+    ctn->raw++;
+}
+
+finline bool ctn_grow_check(dec_ctn_t **ctn_addr, dec_ctn_t *ctn_end) { return ++(*ctn_addr) < ctn_end; }
+
+finline PyObject *make_string(const u8 *unicode_str, ssize len, int type_flag, ct_arg bool is_key kc_param);
+
+finline bool dec_push_obj(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                          dec_obj_ptr_t *decode_obj_stack_end_addr, pyobj_ptr_t obj);
+
+finline PyObject *dec_utf8_read_str(const u8 **ptr, u8 *write_buffer, const u8 *src_end, ct_arg bool is_key kc_param);
+
+finline bool decode_true(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                         dec_obj_ptr_t *decode_obj_stack_end_addr);
+
+finline bool decode_false(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                          dec_obj_ptr_t *decode_obj_stack_end_addr);
+
+finline bool decode_null(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                         dec_obj_ptr_t *decode_obj_stack_end_addr);
+
+/* New container from the values on the object stack, consumed even on failure. */
+finline PyObject *decode_build_list(PyObject **items, usize len);
+finline PyObject *decode_build_tuple(PyObject **items, usize len);
+/* items holds key, value, key, value, ... */
+finline PyObject *decode_build_dict(PyObject **items, usize dict_len);
+
+finline bool decode_arr(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr, usize arr_len);
+
+finline bool decode_obj(dec_obj_ptr_t *decode_obj_writer_addr, dec_obj_ptr_t *decode_obj_stack_addr,
+                        dec_obj_ptr_t *decode_obj_stack_end_addr, usize dict_len);
+
+
+#if PY_MINOR_VERSION >= 12
+#    define SSRJSON_PY_DECREF_DEBUG() (_Py_DECREF_STAT_INC())
+#    define SSRJSON_PY_INCREF_DEBUG() (_Py_INCREF_STAT_INC())
+#else
+#    ifdef Py_REF_DEBUG
+#        define SSRJSON_PY_DECREF_DEBUG() (_Py_RefTotal--)
+#        define SSRJSON_PY_INCREF_DEBUG() (_Py_RefTotal++)
+#    else
+#        define SSRJSON_PY_DECREF_DEBUG()
+#        define SSRJSON_PY_INCREF_DEBUG()
+#    endif
+#endif
+
+
+#if SSRJSON_GIL_ENABLED
+finline void Py_DecRef_NoCheck(PyObject *op) {
+    // Non-limited C API and limited C API for Python 3.9 and older access
+    // directly PyObject.ob_refcnt.
+#    if PY_MINOR_VERSION >= 12
+    if (_Py_IsImmortal(op)) { return; }
+#    endif
+    SSRJSON_PY_DECREF_DEBUG();
+    assert(op->ob_refcnt > 1);
+    --op->ob_refcnt;
+}
+#else
+#    define Py_DecRef_NoCheck Py_DECREF
+#endif
+
+finline void Py_Immortal_IncRef(PyObject *op) {
+    // Non-limited C API and limited C API for Python 3.9 and older access
+    // directly PyObject.ob_refcnt.
+#if PY_MINOR_VERSION >= 12
+    // Portable saturated add, branching on the carry flag and set low bits
+#    if !defined(NDEBUG) && PY_MINOR_VERSION < 14
+    assert(_Py_IsImmortal(op));
+#    endif // NDEBUG
+#else      // PY_MINOR_VERSION >= 12
+    op->ob_refcnt++;
+#endif     // PY_MINOR_VERSION >= 12
+    SSRJSON_PY_INCREF_DEBUG();
+}
+
+/*==============================================================================
+ * Power10 Lookup Table
+ * These data are used by the floating-point number reader and writer.
+ *============================================================================*/
+
+/**
+ Convert normalized u64 (highest bit is 1) to f64.
+ */
+finline f64 normalized_u64_to_f64(u64 val) { return (f64)val; }
+
+/*==============================================================================
+ * Read state utilities
+ *============================================================================*/
+
+#endif // SSRJSON_DECODE_SHARED_H

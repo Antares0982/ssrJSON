@@ -1,0 +1,376 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifndef SSRJSON_SIMD_CVT_PART_BACK_H
+#define SSRJSON_SIMD_CVT_PART_BACK_H
+
+#ifdef SSRJSON_CLANGD_CHECKING
+#    include "impl.h"
+#    include "ssrjson.h"
+#    ifndef SIMD_BITS
+#        define SIMD_BITS 512
+#    endif
+#endif
+
+
+// 1
+finline void cvt_back_part_1_u8_u8(u8 **dst_addr, const u8 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+
+finline void cvt_back_part_1_u16_u8(u8 **dst_addr, const u16 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+
+finline void cvt_back_part_1_u32_u8(u8 **dst_addr, const u32 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+
+finline void cvt_back_part_1_u8_u16(u16 **dst_addr, const u8 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+
+finline void cvt_back_part_1_u16_u16(u16 **dst_addr, const u16 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+
+finline void cvt_back_part_1_u32_u16(u16 **dst_addr, const u32 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+
+finline void cvt_back_part_1_u8_u32(u32 **dst_addr, const u8 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+
+finline void cvt_back_part_1_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+    /* Overlapping widths must alias. */
+    u16 ch;
+    memcpy(&ch, --(*src_addr), sizeof(ch));
+    *--(*dst_addr) = ch;
+}
+
+finline void cvt_back_part_1_u32_u32(u32 **dst_addr, const u32 **src_addr) { *--(*dst_addr) = *--(*src_addr); }
+
+// 2
+finline void cvt_back_part_2_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+    cvt_back_part_1_u8_u8(dst_addr, src_addr);
+    cvt_back_part_1_u8_u8(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_2_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+    cvt_back_part_1_u16_u8(dst_addr, src_addr);
+    cvt_back_part_1_u16_u8(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_2_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+    cvt_back_part_1_u32_u8(dst_addr, src_addr);
+    cvt_back_part_1_u32_u8(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_2_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+    cvt_back_part_1_u8_u16(dst_addr, src_addr);
+    cvt_back_part_1_u8_u16(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_2_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+    cvt_back_part_1_u16_u16(dst_addr, src_addr);
+    cvt_back_part_1_u16_u16(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_2_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+    cvt_back_part_1_u32_u16(dst_addr, src_addr);
+    cvt_back_part_1_u32_u16(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_2_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+    cvt_back_part_1_u8_u32(dst_addr, src_addr);
+    cvt_back_part_1_u8_u32(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_2_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+    cvt_back_part_1_u16_u32(dst_addr, src_addr);
+    cvt_back_part_1_u16_u32(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_2_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+    cvt_back_part_1_u32_u32(dst_addr, src_addr);
+    cvt_back_part_1_u32_u32(dst_addr, src_addr);
+}
+
+// 4
+finline void cvt_back_part_4_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+    cvt_back_part_2_u8_u8(dst_addr, src_addr);
+    cvt_back_part_2_u8_u8(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_4_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+    cvt_back_part_2_u16_u8(dst_addr, src_addr);
+    cvt_back_part_2_u16_u8(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_4_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+    cvt_to_dst_u32_u8_128(*dst_addr, *(vec_u32_128_u *)*src_addr);
+    *dst_addr -= 4;
+    *src_addr -= 4;
+}
+
+finline void cvt_back_part_4_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+    cvt_back_part_2_u8_u16(dst_addr, src_addr);
+    cvt_back_part_2_u8_u16(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_4_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+    cvt_back_part_2_u16_u16(dst_addr, src_addr);
+    cvt_back_part_2_u16_u16(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_4_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+    *dst_addr -= 4;
+    *src_addr -= 4;
+    cvt_to_dst_u32_u16_128(*dst_addr, *(vec_u32_128_u *)*src_addr);
+}
+
+finline void cvt_back_part_4_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+    *dst_addr -= 4;
+    *src_addr -= 4;
+    vec_u8_128_a x;
+    memcpy(&x, *src_addr, 4);
+    *(vec_u32_128_u *)(*dst_addr) = cvt_u8_to_u32_128(x);
+}
+
+finline void cvt_back_part_4_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+    *dst_addr -= 4;
+    *src_addr -= 4;
+    vec_u16_128_a x;
+    memcpy(&x, *src_addr, 8);
+    *(vec_u32_128_u *)(*dst_addr) = cvt_u16_to_u32_128(x);
+}
+
+finline void cvt_back_part_4_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+    cvt_back_part_2_u32_u32(dst_addr, src_addr);
+    cvt_back_part_2_u32_u32(dst_addr, src_addr);
+}
+
+// 8
+finline void cvt_back_part_8_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+    cvt_back_part_4_u8_u8(dst_addr, src_addr);
+    cvt_back_part_4_u8_u8(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_8_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+    *dst_addr -= 8;
+    *src_addr -= 8;
+    cvt_to_dst_u16_u8_128(*dst_addr, *(vec_u16_128_u *)*src_addr);
+}
+
+finline void cvt_back_part_8_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+#if SIMD_BITS >= 256
+    *dst_addr -= 8;
+    *src_addr -= 8;
+    vec_u32_256_a x = *(vec_u32_256_u *)*src_addr;
+    cvt_to_dst_u32_u8_256(*dst_addr, x);
+#else
+    cvt_back_part_4_u32_u8(dst_addr, src_addr);
+    cvt_back_part_4_u32_u8(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_8_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+    *dst_addr -= 8;
+    *src_addr -= 8;
+    vec_u8_128_a x;
+    memcpy(&x, *src_addr, 8);
+    *(vec_u16_128_u *)(*dst_addr) = cvt_u8_to_u16_128(x);
+}
+
+finline void cvt_back_part_8_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+    cvt_back_part_4_u16_u16(dst_addr, src_addr);
+    cvt_back_part_4_u16_u16(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_8_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+#if SIMD_BITS >= 256
+    *dst_addr -= 8;
+    *src_addr -= 8;
+    cvt_to_dst_u32_u16_256(*dst_addr, *(vec_u32_256_u *)*src_addr);
+#else
+    cvt_back_part_4_u32_u16(dst_addr, src_addr);
+    cvt_back_part_4_u32_u16(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_8_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+#if SIMD_BITS >= 256
+    *dst_addr -= 8;
+    *src_addr -= 8;
+    vec_u8_128_a x;
+    memcpy(&x, *src_addr, 8);
+    *(vec_u32_256_u *)*dst_addr = cvt_u8_to_u32_256(x);
+#else
+    cvt_back_part_4_u8_u32(dst_addr, src_addr);
+    cvt_back_part_4_u8_u32(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_8_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+#if SIMD_BITS >= 256
+    *dst_addr -= 8;
+    *src_addr -= 8;
+    *(vec_u32_256_u *)*dst_addr = cvt_u16_to_u32_256(*(vec_u16_128_u *)*src_addr);
+#else
+    cvt_back_part_4_u16_u32(dst_addr, src_addr);
+    cvt_back_part_4_u16_u32(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_8_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+    cvt_back_part_4_u32_u32(dst_addr, src_addr);
+    cvt_back_part_4_u32_u32(dst_addr, src_addr);
+}
+
+// 16
+finline void cvt_back_part_16_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+    cvt_back_part_8_u8_u8(dst_addr, src_addr);
+    cvt_back_part_8_u8_u8(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_16_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+#if SIMD_BITS >= 256
+    *dst_addr -= 16;
+    *src_addr -= 16;
+    cvt_to_dst_u16_u8_256(*dst_addr, *(vec_u16_256_u *)*src_addr);
+
+#else
+    cvt_back_part_8_u16_u8(dst_addr, src_addr);
+    cvt_back_part_8_u16_u8(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_16_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+#if SIMD_BITS >= 512
+    *dst_addr -= 16;
+    *src_addr -= 16;
+    cvt_to_dst_u32_u8_512(*dst_addr, *(vec_u32_512_u *)*src_addr);
+#else
+    cvt_back_part_8_u32_u8(dst_addr, src_addr);
+    cvt_back_part_8_u32_u8(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_16_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+#if SIMD_BITS >= 256
+    *dst_addr -= 16;
+    *src_addr -= 16;
+    *(vec_u16_256_u *)*dst_addr = cvt_u8_to_u16_256(*(vec_u8_128_u *)*src_addr);
+#else
+    cvt_back_part_8_u8_u16(dst_addr, src_addr);
+    cvt_back_part_8_u8_u16(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_16_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+    cvt_back_part_8_u16_u16(dst_addr, src_addr);
+    cvt_back_part_8_u16_u16(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_16_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+#if SIMD_BITS >= 512
+    *dst_addr -= 16;
+    *src_addr -= 16;
+    cvt_to_dst_u32_u16_512(*dst_addr, *(vec_u32_512_u *)*src_addr);
+#else
+    cvt_back_part_8_u32_u16(dst_addr, src_addr);
+    cvt_back_part_8_u32_u16(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_16_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+#if SIMD_BITS >= 512
+    *dst_addr -= 16;
+    *src_addr -= 16;
+    *(vec_u32_512_u *)*dst_addr = cvt_u8_to_u32_512(*(vec_u8_128_u *)*src_addr);
+#else
+    cvt_back_part_8_u8_u32(dst_addr, src_addr);
+    cvt_back_part_8_u8_u32(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_16_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+#if SIMD_BITS >= 512
+    *dst_addr -= 16;
+    *src_addr -= 16;
+    *(vec_u32_512_u *)*dst_addr = cvt_u16_to_u32_512(*(vec_u16_256_u *)*src_addr);
+#else
+    cvt_back_part_8_u16_u32(dst_addr, src_addr);
+    cvt_back_part_8_u16_u32(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_16_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+    cvt_back_part_8_u32_u32(dst_addr, src_addr);
+    cvt_back_part_8_u32_u32(dst_addr, src_addr);
+}
+
+// 32
+finline void cvt_back_part_32_u8_u8(u8 **dst_addr, const u8 **src_addr) {
+    cvt_back_part_16_u8_u8(dst_addr, src_addr);
+    cvt_back_part_16_u8_u8(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_32_u16_u8(u8 **dst_addr, const u16 **src_addr) {
+#if SIMD_BITS >= 512
+    *dst_addr -= 32;
+    *src_addr -= 32;
+    cvt_to_dst_u16_u8_512(*dst_addr, *(vec_u16_512_u *)*src_addr);
+#else
+    cvt_back_part_16_u16_u8(dst_addr, src_addr);
+    cvt_back_part_16_u16_u8(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_32_u32_u8(u8 **dst_addr, const u32 **src_addr) {
+    cvt_back_part_16_u32_u8(dst_addr, src_addr);
+    cvt_back_part_16_u32_u8(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_32_u8_u16(u16 **dst_addr, const u8 **src_addr) {
+#if SIMD_BITS >= 512
+    *dst_addr -= 32;
+    *src_addr -= 32;
+    *(vec_u16_512_u *)*dst_addr = cvt_u8_to_u16_512(*(vec_u8_256_u *)*src_addr);
+#else
+    cvt_back_part_16_u8_u16(dst_addr, src_addr);
+    cvt_back_part_16_u8_u16(dst_addr, src_addr);
+#endif
+}
+
+finline void cvt_back_part_32_u16_u16(u16 **dst_addr, const u16 **src_addr) {
+    cvt_back_part_16_u16_u16(dst_addr, src_addr);
+    cvt_back_part_16_u16_u16(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_32_u32_u16(u16 **dst_addr, const u32 **src_addr) {
+    cvt_back_part_16_u32_u16(dst_addr, src_addr);
+    cvt_back_part_16_u32_u16(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_32_u8_u32(u32 **dst_addr, const u8 **src_addr) {
+    cvt_back_part_16_u8_u32(dst_addr, src_addr);
+    cvt_back_part_16_u8_u32(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_32_u16_u32(u32 **dst_addr, const u16 **src_addr) {
+    cvt_back_part_16_u16_u32(dst_addr, src_addr);
+    cvt_back_part_16_u16_u32(dst_addr, src_addr);
+}
+
+finline void cvt_back_part_32_u32_u32(u32 **dst_addr, const u32 **src_addr) {
+    cvt_back_part_16_u32_u32(dst_addr, src_addr);
+    cvt_back_part_16_u32_u32(dst_addr, src_addr);
+}
+#endif // SSRJSON_SIMD_CVT_PART_BACK_H

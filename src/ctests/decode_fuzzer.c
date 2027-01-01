@@ -23,22 +23,22 @@
 
 #include "test_common.h"
 
-PyObject *decode_fuzz_module = NULL;
-PyObject *fuzz_bytes_input_func = NULL;
+PyObject *DecodeFuzzModule = NULL;
+PyObject *FuzzBytesInputFunc = NULL;
 
 int LLVMFuzzerInitialize(int *argc, char ***argv) {
     if (!initialize_cpython()) goto fail;
     PyObject *ssrjson_module = import_ssrjson();
     if (!ssrjson_module) goto fail;
     Py_DECREF(ssrjson_module);
-    decode_fuzz_module = PyImport_ImportModule("decode_fuzz");
-    if (!decode_fuzz_module) goto fail;
-    fuzz_bytes_input_func = PyObject_GetAttrString(decode_fuzz_module, "fuzz_bytes_input");
-    if (!fuzz_bytes_input_func) goto fail;
+    DecodeFuzzModule = PyImport_ImportModule("decode_fuzz");
+    if (!DecodeFuzzModule) goto fail;
+    FuzzBytesInputFunc = PyObject_GetAttrString(DecodeFuzzModule, "fuzz_bytes_input");
+    if (!FuzzBytesInputFunc) goto fail;
     return 0;
 fail:;
     PyErr_Print();
-    Py_XDECREF(decode_fuzz_module);
+    Py_XDECREF(DecodeFuzzModule);
     printf("%s\n", "Cannot initialize decode fuzzer");
     __builtin_trap();
     return -1;
@@ -46,12 +46,12 @@ fail:;
 
 int LLVMFuzzerTestOneInput(const u8 *data, usize size) {
     if (!size) return 0;
-    PyObject *input_bytes = PyBytes_FromStringAndSize((const char *)data, (Py_ssize_t)size);
+    PyObject *input_bytes = PyBytes_FromStringAndSize((const char *)data, (ssize)size);
     if (!input_bytes) {
         PyErr_Clear();
         return -1;
     }
-    PyObject *ret = PyObject_Vectorcall(fuzz_bytes_input_func, &input_bytes, 1, NULL);
+    PyObject *ret = PyObject_Vectorcall(FuzzBytesInputFunc, &input_bytes, 1, NULL);
     if (!ret) {
         PyErr_Print();
         Py_DECREF(input_bytes);

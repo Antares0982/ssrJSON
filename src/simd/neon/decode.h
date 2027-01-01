@@ -26,28 +26,32 @@
 #include "checker.h"
 #include "common.h"
 
-#define COMPILE_READ_UCS_LEVEL 1
-#include "simd/_r_decode_tools.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#define CTX_BITS 128
 
-#define COMPILE_READ_UCS_LEVEL 2
-#include "simd/_r_decode_tools.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#define CTX_R 1
+#include "simd/decode_tools.inl.h"
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
-#include "simd/_r_decode_tools.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#define CTX_R 2
+#include "simd/decode_tools.inl.h"
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 1
-#include "decode/_sr_decode_tools.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#define CTX_R 4
+#include "simd/decode_tools.inl.h"
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 2
-#include "decode/_sr_decode_tools.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#define CTX_R 1
+#include "decode.inl.h"
+#undef CTX_R
 
-#define COMPILE_READ_UCS_LEVEL 4
-#include "decode/_sr_decode_tools.inl.h"
-#undef COMPILE_READ_UCS_LEVEL
+#define CTX_R 2
+#include "decode.inl.h"
+#undef CTX_R
+
+#define CTX_R 4
+#include "decode.inl.h"
+#undef CTX_R
+
+#undef CTX_BITS
 
 #endif // SSRJSON_SIMD_NEON_DECODE_H

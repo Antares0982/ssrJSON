@@ -1,0 +1,123 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifndef SSRJSON_DECODE_UCS_ROOT_H
+#define SSRJSON_DECODE_UCS_ROOT_H
+
+#include "ascii.h"
+#include "decode/num/float_utils.h"
+#include "decode/num/num.h"
+#include "ssrjson.h"
+#include "tools.h"
+#include "ucs.h"
+
+#define CTX_BITS SIMD_BITS
+
+// ascii
+#define CTX_U 0
+#define CTX_R 1
+
+#define READ_ROOT_IMPL dec_ucs_root_pretty
+#define DECODE_READ_PRETTY 1
+#include "root.inl.h"
+#undef DECODE_READ_PRETTY
+#undef READ_ROOT_IMPL
+//
+#define READ_ROOT_IMPL dec_ucs_root_minify
+#define DECODE_READ_PRETTY 0
+#include "root.inl.h"
+#undef DECODE_READ_PRETTY
+#undef READ_ROOT_IMPL
+//
+#include "typed.inl.h"
+
+#undef CTX_R
+#undef CTX_U
+
+// ucs1
+#define CTX_U 1
+#define CTX_R 1
+
+#define READ_ROOT_IMPL dec_ucs_root_pretty
+#define DECODE_READ_PRETTY 1
+#include "root.inl.h"
+#undef DECODE_READ_PRETTY
+#undef READ_ROOT_IMPL
+//
+#define READ_ROOT_IMPL dec_ucs_root_minify
+#define DECODE_READ_PRETTY 0
+#include "root.inl.h"
+#undef DECODE_READ_PRETTY
+#undef READ_ROOT_IMPL
+//
+#include "typed.inl.h"
+
+#undef CTX_R
+#undef CTX_U
+
+// ucs2
+#define CTX_U 2
+#define CTX_R 2
+
+#define READ_ROOT_IMPL dec_ucs_root_pretty
+#define DECODE_READ_PRETTY 1
+#include "root.inl.h"
+#undef DECODE_READ_PRETTY
+#undef READ_ROOT_IMPL
+//
+#define READ_ROOT_IMPL dec_ucs_root_minify
+#define DECODE_READ_PRETTY 0
+#include "root.inl.h"
+#undef DECODE_READ_PRETTY
+#undef READ_ROOT_IMPL
+//
+#include "typed.inl.h"
+
+#undef CTX_R
+#undef CTX_U
+
+// ucs4
+#define CTX_U 4
+#define CTX_R 4
+
+#define READ_ROOT_IMPL dec_ucs_root_pretty
+#define DECODE_READ_PRETTY 1
+#include "root.inl.h"
+#undef DECODE_READ_PRETTY
+#undef READ_ROOT_IMPL
+//
+#define READ_ROOT_IMPL dec_ucs_root_minify
+#define DECODE_READ_PRETTY 0
+#include "root.inl.h"
+#undef DECODE_READ_PRETTY
+#undef READ_ROOT_IMPL
+//
+#include "typed.inl.h"
+
+#undef CTX_R
+#undef CTX_U
+
+
+#undef CTX_BITS
+
+
+#endif // SSRJSON_DECODE_UCS_ROOT_H

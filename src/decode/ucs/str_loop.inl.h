@@ -1,0 +1,213 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifdef SSRJSON_CLANGD_CHECKING
+#    ifndef CTX_R
+#        include "decode/shared.h"
+#        include "simd/vec.h"
+//
+#        define CTX_R 1
+#        define CTX_BITS SIMD_BITS
+#        include "str_impl.inl.h"
+#    endif
+#endif
+
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
+
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
+
+finline void unsigned_max4(vec_a *max_vec_addr, vec4_a vec) {
+    *max_vec_addr = unsigned_max(
+            *max_vec_addr, unsigned_max(unsigned_max(vec.x[0], vec.x[1]), unsigned_max(vec.x[2], vec.x[3])));
+}
+
+/* Read src. */
+finline void r_fn(dec_ucs_scan4_read)(const src_t *src, vec4_a *out_vec, anymask_t *out_check_mask_arr4,
+                                      anymask_t *out_check_mask_total) {
+    for (int i = 0; i < 4; ++i) { out_vec->x[i] = *(cast(vec_u *, src) + i); }
+    for (int i = 0; i < 4; ++i) { out_check_mask_arr4[i] = get_escape_anymask(out_vec->x[i]); }
+    *out_check_mask_total = (out_check_mask_arr4[0] | out_check_mask_arr4[1]) |
+                            (out_check_mask_arr4[2] | out_check_mask_arr4[3]);
+}
+
+finline void r_fn(dec_ucs_scan_read)(const src_t *src, vec_a *out_vec, anymask_t *out_check_mask) {
+    *out_vec = *cast(vec_u *, src);
+    *out_check_mask = get_escape_anymask(*out_vec);
+}
+
+finline void r_fn(dec_ucs_scan_tail_read)(const src_t *src, const src_t *src_end, vec_a *out_vec,
+                                          anymask_t *out_check_mask) {
+    usize trailing_len = src_end - src;
+    assert(trailing_len < READ_BATCH_COUNT);
+#if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    usize maskz = len_to_maskz(src_end - src);
+    *out_vec = maskz_loadu(maskz, src);
+    *out_check_mask = maskz & get_escape_bitmask(*out_vec);
+#elif SSRJSON_SIMD_X64 && CTX_BITS == 256
+    vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
+    *out_vec = high_mask(vec, trailing_len);
+    *out_check_mask = high_mask(get_escape_mask(vec), trailing_len);
+#elif SSRJSON_SIMD_X64
+    vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
+    *out_vec = runtime_byte_rshift_128(vec, (READ_BATCH_COUNT - trailing_len) * sizeof(src_t));
+    *out_check_mask = low_mask(get_escape_mask(*out_vec), trailing_len);
+#elif SSRJSON_SIMD_NEON
+    vec_a vec = *(vec_u *)(src_end - READ_BATCH_COUNT);
+    *out_vec = runtime_byte_rshift_128(vec, (READ_BATCH_COUNT - trailing_len) * sizeof(src_t));
+    *out_check_mask = low_mask(get_escape_mask(*out_vec), trailing_len);
+#endif
+}
+
+/* String decoder. */
+finline usize r_fn(dec_ucs_scan4_eval)(const src_t **src_addr, const src_t *src_end, anymask_t *check_mask_arr4,
+                                       anymask_t check_mask_total, int *ret_addr, ct_arg bool inline_escape,
+                                       vec_a *track_max, vec4_a src_vecs, escape_info_t *escapeval_addr) {
+    const src_t *src = *src_addr;
+    usize done_count;
+    if (testz_escape_mask(check_mask_total)) {
+        src += 4 * READ_BATCH_COUNT;
+        done_count = 4 * READ_BATCH_COUNT;
+        *ret_addr = DECODE_LOOPSTATE_CONTINUE;
+        if (ct_if(track_max)) { unsigned_max4(track_max, src_vecs); }
+    } else {
+        if (ct_if(track_max)) {
+            done_count = joined4_escape_anymask_to_done_count_track_max(check_mask_arr4[0], check_mask_arr4[1],
+                                                                        check_mask_arr4[2], check_mask_arr4[3],
+                                                                        track_max, src_vecs);
+        } else {
+            done_count = joined4_escape_anymask_to_done_count(
+                    check_mask_arr4[0], check_mask_arr4[1], check_mask_arr4[2], check_mask_arr4[3]);
+        }
+        src += done_count;
+        src_t unicode = *src;
+        if (unicode == CH_QUOTE) {
+            *ret_addr = DECODE_LOOPSTATE_END;
+        } else if (unicode == CH_SLASH) {
+            if (ct_if(inline_escape)) {
+                *escapeval_addr = r_fn(dec_read_escape)(src, src_end);
+            } else {
+                *escapeval_addr = r_fn(dec_read_escape_noinline)(src, src_end);
+            }
+            bool is_invalid = escapeval_addr->escape_val == DEC_UNICODE_ERR;
+            *ret_addr = DECODE_LOOPSTATE_ESCAPE + is_invalid;
+        } else {
+            assert(unicode < CH_CTRL_MAX);
+            PyErr_SetString(JsonDecodeError, "Invalid control character in string");
+            *ret_addr = DECODE_LOOPSTATE_INVALID;
+        }
+        assert(*ret_addr != DECODE_LOOPSTATE_INVALID || PyErr_Occurred());
+    }
+    *src_addr = src;
+    return done_count;
+}
+
+finline usize r_fn(dec_ucs_scan_eval)(const src_t **src_addr, const src_t *src_end, anymask_t check_mask, int *ret_addr,
+                                      ct_arg bool inline_escape, vec_a *track_max, vec_a src_vec,
+                                      escape_info_t *escapeval_addr) {
+    usize done_count;
+    const src_t *src = *src_addr;
+    if (testz_escape_mask(check_mask)) {
+        done_count = READ_BATCH_COUNT;
+        src += READ_BATCH_COUNT;
+        *ret_addr = DECODE_LOOPSTATE_CONTINUE;
+        if (ct_if(track_max)) { *track_max = unsigned_max(*track_max, src_vec); }
+    } else {
+        if (ct_if(track_max)) {
+            done_count = escape_anymask_to_done_count_track_max(check_mask, track_max, src_vec);
+        } else {
+            done_count = escape_anymask_to_done_count(check_mask);
+        }
+        src += done_count;
+        src_t unicode = *src;
+        if (unicode == CH_QUOTE) {
+            *ret_addr = DECODE_LOOPSTATE_END;
+        } else if (unicode == CH_SLASH) {
+            if (ct_if(inline_escape)) {
+                *escapeval_addr = r_fn(dec_read_escape)(src, src_end);
+            } else {
+                *escapeval_addr = r_fn(dec_read_escape_noinline)(src, src_end);
+            }
+            bool is_invalid = escapeval_addr->escape_val == DEC_UNICODE_ERR;
+            *ret_addr = DECODE_LOOPSTATE_ESCAPE + is_invalid;
+        } else {
+            assert(unicode < CH_CTRL_MAX);
+            PyErr_SetString(JsonDecodeError, "Invalid control character in string");
+            *ret_addr = DECODE_LOOPSTATE_INVALID;
+        }
+        assert(*ret_addr != DECODE_LOOPSTATE_INVALID || PyErr_Occurred());
+    }
+    *src_addr = src;
+    return done_count;
+}
+
+finline usize r_fn(dec_ucs_scan_tail_eval)(const src_t **src_addr, const src_t *src_end, anymask_t check_mask,
+                                           int *ret_addr, ct_arg bool inline_escape, vec_a *track_max, vec_a src_vec,
+                                           escape_info_t *escapeval_addr) {
+#if SSRJSON_SIMD_X64 && CTX_BITS == 256
+#    define BACK_LOAD 1
+#else
+#    define BACK_LOAD 0
+#endif
+    usize done_count;
+    const src_t *src = *src_addr;
+    usize trailing_len = src_end - src;
+    if (unlikely(testz_escape_mask(check_mask))) {
+        // err, no string ending in src
+        done_count = 0;
+        src = src_end;
+        PyErr_SetString(JsonDecodeError, "Unexpected ending in string");
+        *ret_addr = DECODE_LOOPSTATE_INVALID;
+    } else {
+        done_count = escape_anymask_to_done_count(check_mask);
+        if (ct_if(track_max)) { *track_max = unsigned_max(*track_max, low_mask(src_vec, done_count)); }
+        if (ct_if(BACK_LOAD)) { done_count -= READ_BATCH_COUNT - trailing_len; }
+        src += done_count;
+        src_t unicode = *src;
+        if (unicode == CH_QUOTE) {
+            *ret_addr = DECODE_LOOPSTATE_END;
+        } else if (unicode == CH_SLASH) {
+            if (ct_if(inline_escape)) {
+                *escapeval_addr = r_fn(dec_read_escape)(src, src_end);
+            } else {
+                *escapeval_addr = r_fn(dec_read_escape_noinline)(src, src_end);
+            }
+            bool is_invalid = escapeval_addr->escape_val == DEC_UNICODE_ERR;
+            *ret_addr = DECODE_LOOPSTATE_ESCAPE + is_invalid;
+        } else {
+            assert(unicode < CH_CTRL_MAX);
+            PyErr_SetString(JsonDecodeError, "Invalid control character in string");
+            *ret_addr = DECODE_LOOPSTATE_INVALID;
+        }
+        assert(*ret_addr != DECODE_LOOPSTATE_INVALID || PyErr_Occurred());
+    }
+    *src_addr = src;
+    return done_count;
+#undef BACK_LOAD
+}
+
+#include "ctx/leave.h"

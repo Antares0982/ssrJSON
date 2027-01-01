@@ -1,0 +1,107 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifdef SSRJSON_CLANGD_CHECKING
+#    ifndef TYPED_BYTES_CHECKING
+#        define TYPED_BYTES_CHECKING
+#        define COMPILE_CONTEXT_DECODE 1
+#        include "decode/num/num.h"
+#        include "decode/shared.h"
+#        include "decode/ucs/tools.h"
+#        include "shared.h"
+#        include "simd/impl.h"
+#    endif
+#endif
+
+simd_noinline PyObject *dec_utf8_read_str_val(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param);
+
+/* Validate a string without building it, as loads_bytes would; cur at the opening quote. */
+finline bool typed_skip_bytes_str(const u8 **cur_addr, const u8 *end) {
+    const u8 *p = *cur_addr + 1;
+    while (true) {
+#if SSRJSON_SCALAR
+        while (!char_is_ascii_stop(*p)) p++;
+#else
+        // the source copy is padded and terminated, so the scan stops by itself
+        while (dec_utf8_scan(&p));
+#endif
+        u8 c = *p;
+        if (likely(c == CH_QUOTE)) {
+            *cur_addr = p + 1;
+            return true;
+        }
+        if (c == CH_SLASH) {
+            escape_info_t escape = dec_read_escape_u8(p, end);
+            if (unlikely(escape.escape_val == DEC_UNICODE_ERR)) break;
+            p += escape.escape_size;
+            continue;
+        }
+        if (unlikely(c < 0x80)) {
+            PyErr_SetString(
+                    JsonDecodeError, p >= end ? "Unexpected end of string" : "Invalid control character in string");
+            break;
+        }
+        // stay scalar across a run of non-ASCII text
+        u32 uni, tmp;
+        do {
+            uni = byte_load_4(p);
+            if (utf8_is_seq_3(uni, tmp)) {
+                p += 3;
+            } else if (utf8_is_seq_2(uni)) {
+                p += 2;
+            } else if (utf8_is_seq_4(uni, tmp)) {
+                p += 4;
+            } else {
+                utf8_set_seq_error(p, end);
+                goto fail;
+            }
+        } while (*p >= 0x80);
+    }
+fail:
+    *cur_addr = p;
+    return false;
+}
+
+#define src_t u8
+#define TYPED_IMPL dec_utf8_typed
+#define TD_RESERVE_BUFFER(_len, _head_addr, _dealloc_addr) \
+    check_and_reserve_bytes_str_buffer(decoder_context, (_len), (_head_addr), (_dealloc_addr))
+#define TD_FREE_BUFFER(_head, _dealloc) free_bytes_str_buffer((_head), (_dealloc))
+#define TD_FN(_f) cat2(_f, u8)
+#define TD_SKIP_SPACES() simd_cur(fast_skip_spaces_u8)(&cur, end)
+#define TD_IS_SPACE(_ptr) char_is_space(*(_ptr))
+#define TD_READ_KEY() dec_utf8_read_str(&cur, string_buffer_head, end, true kc_arg)
+#define TD_READ_STR() dec_utf8_read_str_val(&cur, string_buffer_head, end kc_arg)
+#define TD_SKIP_STR() typed_skip_bytes_str(&cur, end)
+
+#include "decode/typed_core.inl.h"
+
+#undef src_t
+#undef TYPED_IMPL
+#undef TD_RESERVE_BUFFER
+#undef TD_FREE_BUFFER
+#undef TD_FN
+#undef TD_SKIP_SPACES
+#undef TD_IS_SPACE
+#undef TD_READ_KEY
+#undef TD_READ_STR
+#undef TD_SKIP_STR

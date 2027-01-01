@@ -21,31 +21,31 @@
  *============================================================================*/
 
 #include "encode_fuzz_gen.h"
-#include "pyutils.h"
+#include "py_compat.h"
 
 // ---------------------------------------------------------------------------
 // Python-side references, resolved once in encode_fuzz_gen_init().
 // ---------------------------------------------------------------------------
 
-static PyObject *g_dict_subclass = NULL;
-static PyObject *g_list_subclass = NULL;
-static PyObject *g_tuple_subclass = NULL;
-static PyObject *g_int_subclass = NULL;
-static PyObject *g_float_subclass = NULL;
-static PyObject *g_str_subclass = NULL;
+static PyObject *DictSubclass = NULL;
+static PyObject *ListSubclass = NULL;
+static PyObject *TupleSubclass = NULL;
+static PyObject *IntSubclass = NULL;
+static PyObject *FloatSubclass = NULL;
+static PyObject *StrSubclass = NULL;
 
 // numpy
-static bool g_has_numpy = false;
-static PyObject *g_np_frombuffer = NULL;
+static bool HasNumpy = false;
+static PyObject *NpFromBuffer = NULL;
 
 typedef struct {
     PyObject *dtype; // numpy scalar type object, e.g. np.float64
     int itemsize;
-} NumpyDType;
+} numpy_dtype_t;
 
 // Keep in sync with the Python NUMPY_DTYPES order (only used for naming here).
-static NumpyDType g_np_dtypes[12];
-static int g_np_dtype_count = 0;
+static numpy_dtype_t NpDtypes[12];
+static int NpDtypeCount = 0;
 
 // ---------------------------------------------------------------------------
 // Byte consumer + generation state.
@@ -56,7 +56,7 @@ typedef struct {
     usize size;
     usize pos;
     bool has_surrogate;
-} GenState;
+} gen_state_t;
 
 #define MAX_DEPTH 100
 
@@ -74,16 +74,16 @@ typedef struct {
 #define TYPE_LIST 1
 #define TYPE_TUPLE 2
 
-static u8 bc_byte(GenState *st) {
+static u8 bc_byte(gen_state_t *st) {
     if (st->pos >= st->size) return 0;
     return st->data[st->pos++];
 }
 
-static u32 bc_choose(GenState *st, u32 n) { return ((u32)bc_byte(st)) % n; }
+static u32 bc_choose(gen_state_t *st, u32 n) { return ((u32)bc_byte(st)) % n; }
 
-static bool bc_has(GenState *st) { return st->pos < st->size; }
+static bool bc_has(gen_state_t *st) { return st->pos < st->size; }
 
-static u64 bc_u64(GenState *st) {
+static u64 bc_u64(gen_state_t *st) {
     u64 v = 0;
     for (int i = 0; i < 8; i++) { v |= ((u64)bc_byte(st)) << (i * 8); }
     return v;
@@ -128,7 +128,7 @@ static u32 safe_filler(int kind, u32 v) {
     }
 }
 
-static u32 pick_escape_char(GenState *st) {
+static u32 pick_escape_char(gen_state_t *st) {
     // 34 options: 0x00..0x1F, plus '"' (0x22) and '\\' (0x5C).
     u32 idx = bc_choose(st, 34);
     if (idx < 0x20) return idx;
@@ -147,7 +147,7 @@ static void put_char(void *data, int kind, usize i, u32 c) {
 }
 
 // A lone surrogate in [0xD800, 0xDFFF] from two input bytes.
-static u32 pick_surrogate(GenState *st) {
+static u32 pick_surrogate(gen_state_t *st) {
     u32 lo = bc_byte(st);
     u32 hi = bc_byte(st);
     return 0xD800u + (((lo | (hi << 8))) % 0x800u);
@@ -164,7 +164,7 @@ static bool has_lone_surrogate(const void *data, int kind, usize length) {
     return false;
 }
 
-static PyObject *gen_str(GenState *st, bool allow_surrogate) {
+static PyObject *gen_str(gen_state_t *st, bool allow_surrogate) {
     static const int kinds[4] = {0, 1, 2, 4};
     int kind = kinds[bc_choose(st, 4)];
 
@@ -283,7 +283,7 @@ static PyObject *gen_str(GenState *st, bool allow_surrogate) {
 // Scalars.
 // ---------------------------------------------------------------------------
 
-static PyObject *maybe_wrap(GenState *st, PyObject *val, PyObject *subtype) {
+static PyObject *maybe_wrap(gen_state_t *st, PyObject *val, PyObject *subtype) {
     if (!val) return NULL;
     if (subtype && bc_choose(st, 8) == 0) {
         PyObject *wrapped = PyObject_CallOneArg(subtype, val);
@@ -293,7 +293,7 @@ static PyObject *maybe_wrap(GenState *st, PyObject *val, PyObject *subtype) {
     return val;
 }
 
-static PyObject *gen_int(GenState *st) {
+static PyObject *gen_int(gen_state_t *st) {
     u64 v = bc_u64(st);
     PyObject *val;
     if (bc_choose(st, 2) == 0) {
@@ -301,15 +301,15 @@ static PyObject *gen_int(GenState *st) {
     } else {
         val = PyLong_FromUnsignedLongLong((unsigned long long)v);
     }
-    return maybe_wrap(st, val, g_int_subclass);
+    return maybe_wrap(st, val, IntSubclass);
 }
 
-static PyObject *gen_float(GenState *st) {
+static PyObject *gen_float(gen_state_t *st) {
     u64 bits = bc_u64(st);
-    double d;
+    f64 d;
     memcpy(&d, &bits, sizeof(d));
     PyObject *val = PyFloat_FromDouble(d);
-    return maybe_wrap(st, val, g_float_subclass);
+    return maybe_wrap(st, val, FloatSubclass);
 }
 
 // Fill `buf` of `n` bytes from the template window (compact, deterministic).
@@ -317,18 +317,18 @@ static void fill_bytes_from_template(u8 *buf, usize n, usize offset) {
     for (usize i = 0; i < n; i++) { buf[i] = (u8)tpl_value(offset + i); }
 }
 
-static PyObject *make_frombuffer_array(const NumpyDType *dt, usize count, usize offset) {
+static PyObject *make_frombuffer_array(const numpy_dtype_t *dt, usize count, usize offset) {
     usize nbytes = count * (usize)dt->itemsize;
-    PyObject *payload = PyBytes_FromStringAndSize(NULL, (Py_ssize_t)nbytes);
+    PyObject *payload = PyBytes_FromStringAndSize(NULL, (ssize)nbytes);
     if (!payload) return NULL;
     fill_bytes_from_template((u8 *)PyBytes_AS_STRING(payload), nbytes, offset);
-    PyObject *arr = PyObject_CallFunctionObjArgs(g_np_frombuffer, payload, dt->dtype, NULL);
+    PyObject *arr = PyObject_CallFunctionObjArgs(NpFromBuffer, payload, dt->dtype, NULL);
     Py_DECREF(payload);
     return arr; // 1-D array (or NULL)
 }
 
-static PyObject *gen_numpy_scalar(GenState *st) {
-    const NumpyDType *dt = &g_np_dtypes[bc_choose(st, g_np_dtype_count)];
+static PyObject *gen_numpy_scalar(gen_state_t *st) {
+    const numpy_dtype_t *dt = &NpDtypes[bc_choose(st, NpDtypeCount)];
     usize offset = bc_byte(st);
     PyObject *arr = make_frombuffer_array(dt, 1, offset);
     if (!arr) return NULL;
@@ -337,8 +337,8 @@ static PyObject *gen_numpy_scalar(GenState *st) {
     return scalar;
 }
 
-static PyObject *gen_ndarray(GenState *st) {
-    const NumpyDType *dt = &g_np_dtypes[bc_choose(st, g_np_dtype_count)];
+static PyObject *gen_ndarray(gen_state_t *st) {
+    const numpy_dtype_t *dt = &NpDtypes[bc_choose(st, NpDtypeCount)];
     int ndim = (int)bc_choose(st, 4) + 1; // 1..4
 
     usize shape[4];
@@ -383,14 +383,14 @@ static PyObject *gen_ndarray(GenState *st) {
 // Recursive object generation.
 // ---------------------------------------------------------------------------
 
-static PyObject *gen_object(GenState *st, int depth);
+static PyObject *gen_object(gen_state_t *st, int depth);
 
-static PyObject *gen_value(GenState *st) {
-    u32 num_types = g_has_numpy ? 7 : 5;
+static PyObject *gen_value(gen_state_t *st) {
+    u32 num_types = HasNumpy ? 7 : 5;
     u32 type_id = bc_choose(st, num_types);
     switch (type_id) {
         case TYPE_STR:
-            return maybe_wrap(st, gen_str(st, true), g_str_subclass);
+            return maybe_wrap(st, gen_str(st, true), StrSubclass);
         case TYPE_INT:
             return gen_int(st);
         case TYPE_BOOL:
@@ -408,9 +408,9 @@ static PyObject *gen_value(GenState *st) {
     }
 }
 
-static PyObject *gen_dict(GenState *st, int depth) {
+static PyObject *gen_dict(gen_state_t *st, int depth) {
     bool is_subclass = bc_choose(st, 8) == 0;
-    PyObject *d = is_subclass ? PyObject_CallNoArgs(g_dict_subclass) : PyDict_New();
+    PyObject *d = is_subclass ? PyObject_CallNoArgs(DictSubclass) : PyDict_New();
     if (!d) return NULL;
 
     while (bc_has(st)) {
@@ -433,9 +433,9 @@ fail:
     return NULL;
 }
 
-static PyObject *gen_list(GenState *st, int depth) {
+static PyObject *gen_list(gen_state_t *st, int depth) {
     bool is_subclass = bc_choose(st, 8) == 0;
-    PyObject *lst = is_subclass ? PyObject_CallNoArgs(g_list_subclass) : PyList_New(0);
+    PyObject *lst = is_subclass ? PyObject_CallNoArgs(ListSubclass) : PyList_New(0);
     if (!lst) return NULL;
 
     while (bc_has(st)) {
@@ -452,7 +452,7 @@ fail:
     return NULL;
 }
 
-static PyObject *gen_tuple(GenState *st, int depth) {
+static PyObject *gen_tuple(gen_state_t *st, int depth) {
     bool is_subclass = bc_choose(st, 8) == 0;
     // Collect items in a list first, then convert.
     PyObject *items = PyList_New(0);
@@ -475,7 +475,7 @@ static PyObject *gen_tuple(GenState *st, int depth) {
 
     PyObject *result;
     if (is_subclass) {
-        result = PyObject_CallOneArg(g_tuple_subclass, items);
+        result = PyObject_CallOneArg(TupleSubclass, items);
     } else {
         result = PyList_AsTuple(items);
     }
@@ -483,7 +483,7 @@ static PyObject *gen_tuple(GenState *st, int depth) {
     return result;
 }
 
-static PyObject *gen_container(GenState *st, int depth) {
+static PyObject *gen_container(gen_state_t *st, int depth) {
     switch (bc_choose(st, 3)) {
         case TYPE_DICT:
             return gen_dict(st, depth);
@@ -494,7 +494,7 @@ static PyObject *gen_container(GenState *st, int depth) {
     }
 }
 
-static PyObject *gen_object(GenState *st, int depth) {
+static PyObject *gen_object(gen_state_t *st, int depth) {
     if (depth >= MAX_DEPTH || !bc_has(st)) { return gen_value(st); }
     if (bc_choose(st, 2) == 0) { return gen_container(st, depth); }
     return gen_value(st);
@@ -509,15 +509,14 @@ static PyObject *fetch_attr(PyObject *module, const char *name) {
     return attr; // borrowed-check done by caller; new reference or NULL
 }
 
-bool encode_fuzz_gen_init(PyObject *encode_fuzz_module) {
-    g_dict_subclass = fetch_attr(encode_fuzz_module, "DictSubclass");
-    g_list_subclass = fetch_attr(encode_fuzz_module, "ListSubclass");
-    g_tuple_subclass = fetch_attr(encode_fuzz_module, "TupleSubclass");
-    g_int_subclass = fetch_attr(encode_fuzz_module, "IntSubclass");
-    g_float_subclass = fetch_attr(encode_fuzz_module, "FloatSubclass");
-    g_str_subclass = fetch_attr(encode_fuzz_module, "StrSubclass");
-    if (!g_dict_subclass || !g_list_subclass || !g_tuple_subclass || !g_int_subclass || !g_float_subclass ||
-        !g_str_subclass) {
+bool encode_fuzz_gen_init(PyObject *EncodeFuzzModule) {
+    DictSubclass = fetch_attr(EncodeFuzzModule, "DictSubclass");
+    ListSubclass = fetch_attr(EncodeFuzzModule, "ListSubclass");
+    TupleSubclass = fetch_attr(EncodeFuzzModule, "TupleSubclass");
+    IntSubclass = fetch_attr(EncodeFuzzModule, "IntSubclass");
+    FloatSubclass = fetch_attr(EncodeFuzzModule, "FloatSubclass");
+    StrSubclass = fetch_attr(EncodeFuzzModule, "StrSubclass");
+    if (!DictSubclass || !ListSubclass || !TupleSubclass || !IntSubclass || !FloatSubclass || !StrSubclass) {
         return false;
     }
 
@@ -525,11 +524,11 @@ bool encode_fuzz_gen_init(PyObject *encode_fuzz_module) {
     PyObject *np = PyImport_ImportModule("numpy");
     if (!np) {
         PyErr_Clear();
-        g_has_numpy = false;
+        HasNumpy = false;
         return true;
     }
-    g_np_frombuffer = PyObject_GetAttrString(np, "frombuffer");
-    if (!g_np_frombuffer) {
+    NpFromBuffer = PyObject_GetAttrString(np, "frombuffer");
+    if (!NpFromBuffer) {
         Py_DECREF(np);
         return false;
     }
@@ -547,17 +546,17 @@ bool encode_fuzz_gen_init(PyObject *encode_fuzz_module) {
             Py_DECREF(np);
             return false;
         }
-        g_np_dtypes[g_np_dtype_count].dtype = dt;
-        g_np_dtypes[g_np_dtype_count].itemsize = dtype_table[i].itemsize;
-        g_np_dtype_count++;
+        NpDtypes[NpDtypeCount].dtype = dt;
+        NpDtypes[NpDtypeCount].itemsize = dtype_table[i].itemsize;
+        NpDtypeCount++;
     }
     Py_DECREF(np);
-    g_has_numpy = true;
+    HasNumpy = true;
     return true;
 }
 
 PyObject *encode_fuzz_gen_build(const u8 *data, usize size, bool *out_has_surrogate) {
-    GenState st = {.data = data, .size = size, .pos = 0, .has_surrogate = false};
+    gen_state_t st = {.data = data, .size = size, .pos = 0, .has_surrogate = false};
     PyObject *obj = gen_object(&st, 0);
     *out_has_surrogate = st.has_surrogate;
     return obj;

@@ -24,8 +24,8 @@
 #include "encode_fuzz_gen.h"
 #include "test_common.h"
 
-PyObject *encode_fuzz_module = NULL;
-PyObject *verify_encode_func = NULL;
+PyObject *EncodeFuzzModule = NULL;
+PyObject *VerifyEncodeFunc = NULL;
 
 int LLVMFuzzerInitialize(int *argc, char ***argv) {
     if (!initialize_cpython()) goto fail;
@@ -34,16 +34,16 @@ int LLVMFuzzerInitialize(int *argc, char ***argv) {
     if (!ssrjson_module) goto fail;
     Py_DECREF(ssrjson_module);
     // import the encode_fuzz module (verification side)
-    encode_fuzz_module = PyImport_ImportModule("encode_fuzz");
-    if (!encode_fuzz_module) goto fail;
-    verify_encode_func = PyObject_GetAttrString(encode_fuzz_module, "verify_encode");
-    if (!verify_encode_func) goto fail;
+    EncodeFuzzModule = PyImport_ImportModule("encode_fuzz");
+    if (!EncodeFuzzModule) goto fail;
+    VerifyEncodeFunc = PyObject_GetAttrString(EncodeFuzzModule, "verify_encode");
+    if (!VerifyEncodeFunc) goto fail;
     // resolve the C generator's Python-side references (subclasses, numpy)
-    if (!encode_fuzz_gen_init(encode_fuzz_module)) goto fail;
+    if (!encode_fuzz_gen_init(EncodeFuzzModule)) goto fail;
     return 0;
 fail:;
     PyErr_Print();
-    Py_XDECREF(encode_fuzz_module);
+    Py_XDECREF(EncodeFuzzModule);
     printf("%s\n", "Cannot initialize encode fuzzer");
     __builtin_trap();
     return -1;
@@ -63,7 +63,7 @@ int LLVMFuzzerTestOneInput(const u8 *data, usize size) {
 
     // Hand the object to the Python verifier: verify_encode(obj, has_surrogate).
     PyObject *args[2] = {obj, has_surrogate ? Py_True : Py_False};
-    PyObject *ret = PyObject_Vectorcall(verify_encode_func, args, 2, NULL);
+    PyObject *ret = PyObject_Vectorcall(VerifyEncodeFunc, args, 2, NULL);
     if (!ret) {
         PyErr_Print();
         Py_DECREF(obj);

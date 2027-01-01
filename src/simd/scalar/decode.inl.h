@@ -22,12 +22,13 @@
 
 #ifdef SSRJSON_CLANGD_CHECKING
 #    include "ssrjson.h"
-#    define COMPILE_READ_UCS_LEVEL 1
+#    define CTX_BITS 0
+#    define CTX_R 1
 #endif
-#include "compile_context/sr_in.inl.h"
+#include "ctx/enter.h"
 
-force_inline void fast_skip_spaces(const src_t **cur, const src_t *end) {
+finline void sr_fn(fast_skip_spaces)(const src_t **cur, const src_t *end) {
     while (*cur < end && **cur == ' ') ++*cur;
 }
 
-#include "compile_context/sr_out.inl.h"
+#include "ctx/leave.h"

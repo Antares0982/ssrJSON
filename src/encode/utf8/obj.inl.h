@@ -1,0 +1,854 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifdef SSRJSON_CLANGD_CHECKING
+#    ifndef CTX_I
+#        include "encode/shared.h"
+#        include "encode/ucs_obj.h"
+#        include "encode/ucs_str.h"
+#        include "non_ascii.h"
+#        include "py_compat.h"
+#        include "ssrjson.h"
+#        include "str.h"
+#        include "tls.h"
+//
+#        define CTX_I 2
+#        define CTX_U 0
+#        define CTX_R 1
+#        define CTX_W 1
+#    endif
+#endif
+
+#ifndef CTX_I
+#    error "CTX_I is not defined"
+#endif
+#ifndef CTX_U
+#    error "CTX_U is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
+
+#include "ctx/enter.h"
+
+finline u8 *i_fn(enc_utf8_write_nonascii_key_cache)(u8 *writer, int src_pykind, const void *src_voidp, usize len,
+                                                    PyObject *key, ct_arg bool is_compact) {
+    const u8 *utf8_cache;
+    usize utf8_length;
+    get_utf8_cache(key, &utf8_cache, &utf8_length);
+    if (!utf8_cache) {
+        if (!USING_AVX512 && len < 6) {
+            // For short strings, directly encode without caching
+            // Why is 6: we assume that each character encodes to 3 bytes in most cases,
+            // and 3 * 6 = 18 >= 16.
+            goto no_cache_encode;
+        }
+        if (unlikely(!write_cache_impl(src_voidp, src_pykind, len, &utf8_cache, &utf8_length, true, is_compact)))
+            return NULL;
+        set_cache(key, &utf8_cache, utf8_length);
+    }
+    assert(utf8_cache);
+    // Note: the utf8 cache is allocated independently and has nothing to do with is_compact.
+    if (USING_AVX512 || utf8_length >= (ENCODE_READ_PADDING / sizeof(src_t))) {
+        return enc_utf8_write_cached_key(writer, utf8_cache, utf8_length, !!CTX_I);
+    } else {
+    no_cache_encode:;
+        *writer++ = '"';
+        switch (src_pykind) {
+            case 1: {
+                writer = enc_utf8_write_ucs1_key(writer, src_voidp, len, is_compact);
+                // bytes_write_ucs1 does not fail
+                break;
+            }
+            case 2: {
+                writer = enc_utf8_write_ucs2_key(writer, src_voidp, len, is_compact);
+                if (unlikely(!writer)) return NULL;
+                break;
+            }
+            case 4: {
+                writer = enc_utf8_write_ucs4_key(writer, src_voidp, len, is_compact);
+                if (unlikely(!writer)) return NULL;
+                break;
+            }
+            default: {
+                unreachable();
+            }
+        }
+        *writer++ = '"';
+        *writer++ = ':';
+#if CTX_I > 0
+        *writer++ = ' ';
+        *writer = 0;
+#endif // CTX_I > 0
+        return writer;
+    }
+}
+
+finline u8 *i_fn(enc_utf8_write_nonascii_key_nocache)(u8 *writer, int src_pykind, const void *src_voidp, usize len,
+                                                      PyObject *str, ct_arg bool is_compact) {
+    const u8 *utf8_cache;
+    usize utf8_length;
+    get_utf8_cache(str, &utf8_cache, &utf8_length);
+    // Note: the utf8 cache is allocated independently and has nothing to do with is_compact.
+    if (utf8_cache && (USING_AVX512 || utf8_length >= (ENCODE_READ_PADDING / sizeof(src_t)))) {
+        return enc_utf8_write_cached_key(writer, utf8_cache, utf8_length, !!CTX_I);
+    } else {
+        *writer++ = '"';
+        switch (src_pykind) {
+            case 1: {
+                writer = enc_utf8_write_ucs1_key(writer, src_voidp, len, is_compact);
+                // bytes_write_ucs1 does not fail
+                break;
+            }
+            case 2: {
+                writer = enc_utf8_write_ucs2_key(writer, src_voidp, len, is_compact);
+                if (unlikely(!writer)) return NULL;
+                break;
+            }
+            case 4: {
+                writer = enc_utf8_write_ucs4_key(writer, src_voidp, len, is_compact);
+                if (unlikely(!writer)) return NULL;
+                break;
+            }
+            default: {
+                unreachable();
+            }
+        }
+        *writer++ = '"';
+        *writer++ = ':';
+#if CTX_I > 0
+        *writer++ = ' ';
+        *writer = 0;
+#endif // CTX_I > 0
+        return writer;
+    }
+}
+
+finline u8 *i_fn(enc_utf8_rsv_key)(u8 *writer, usize len, enc_buf_t *u_buf_info, usize cur_nested_depth) {
+    // write_unicode_indent and '"' writes `get_indent_char_count() + 1` bytes
+    // max_json_bytes_per_unicode * len is the written bytes when every character needs to be escaped
+    // excess `16 - max_json_bytes_per_unicode` bytes written
+    // in bytes_write_ascii (see comments in AVX2 impl of encode_unicode_impl)
+    // for ucs1,2,4: see AVX2 __excess_bytes_write_ucs2_trailing as an example
+    // when indent level > 0, more 4 unicodes are written, else 2 unicodes
+    const usize excess_bytes_before = get_indent_char_count(cur_nested_depth, CTX_I) + 1;
+    usize excess_bytes_in_encoding = 16 - max_json_bytes_per_unicode;                             // ascii
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, simd_cur(UTF8_EXCESS_UCS1_TAIL)); // ucs1
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, simd_cur(UTF8_EXCESS_UCS2_TAIL)); // ucs2
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, simd_cur(UTF8_EXCESS_UCS4_TAIL)); // ucs4
+    assert(excess_bytes_in_encoding >= 4);
+    const usize excess_bytes_after = excess_bytes_in_encoding;
+    //
+    writer = w_fn(enc_ucs_rsv_str)(writer, u_buf_info, len, excess_bytes_before + excess_bytes_after);
+    if (likely(writer)) writer = iw_fn(enc_ucs_write_indent)(writer, cur_nested_depth);
+    return writer;
+}
+
+finline u8 *i_fn(enc_utf8_put_key)(u8 *writer, PyObject *key, enc_buf_t *u_buf_info, usize cur_nested_depth,
+                                   bool is_write_cache, ct_arg bool is_compact) {
+    bool is_ascii = PyUnicode_IS_ASCII(key);
+    usize len = PyUnicode_GET_LENGTH(key);
+    const void *src_voidp = get_src_voidp(key, is_ascii, is_compact);
+    writer = i_fn(enc_utf8_rsv_key)(writer, len, u_buf_info, cur_nested_depth);
+    if (likely(writer)) {
+        if (likely(is_ascii)) {
+            return enc_utf8_write_ascii_key(writer, src_voidp, len, !!CTX_I, is_compact);
+        } else {
+            int src_pykind = PyUnicode_KIND(key);
+            if (is_write_cache) {
+                return i_fn(enc_utf8_write_nonascii_key_cache)(writer, src_pykind, src_voidp, len, key, is_compact);
+            } else {
+                return i_fn(enc_utf8_write_nonascii_key_nocache)(writer, src_pykind, src_voidp, len, key, is_compact);
+            }
+        }
+    }
+    return writer;
+}
+
+finline u8 *i_fn(enc_utf8_rsv_str)(u8 *writer, usize len, enc_buf_t *u_buf_info, usize cur_nested_depth,
+                                   ct_arg bool is_in_obj) {
+    usize excess_bytes_in_encoding = 16 - max_json_bytes_per_unicode;                             // ascii
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, simd_cur(UTF8_EXCESS_UCS1_TAIL)); // ucs1
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, simd_cur(UTF8_EXCESS_UCS2_TAIL)); // ucs2
+    excess_bytes_in_encoding = max_of(excess_bytes_in_encoding, simd_cur(UTF8_EXCESS_UCS4_TAIL)); // ucs4
+    assert(excess_bytes_in_encoding >= 4);
+    const usize excess_bytes_after = excess_bytes_in_encoding;
+    if (ct_if(is_in_obj)) {
+        // '"' writes 1 byte
+        // max_json_bytes_per_unicode * len is the written bytes when every character needs to be escaped
+        // excess `16 - max_json_bytes_per_unicode` bytes written
+        // in bytes_write_ascii (see comments in AVX2 impl of encode_unicode_impl)
+        // for ucs1,2,4: see AVX2 __excess_bytes_write_ucs2_trailing as an example
+        // '"' and ',': 2 bytes
+        const usize excess_bytes_before = 1;
+        return w_fn(enc_ucs_rsv_str)(writer, u_buf_info, len, excess_bytes_before + excess_bytes_after);
+    } else {
+        // write_unicode_indent and '"' writes `get_indent_char_count() + 1` bytes
+        // max_json_bytes_per_unicode * len is the written bytes when every character needs to be escaped
+        // excess `16 - max_json_bytes_per_unicode` bytes written
+        // in bytes_write_ascii (see comments in AVX2 impl of encode_unicode_impl)
+        // for ucs1,2,4: see AVX2 __excess_bytes_write_ucs2_trailing as an example
+        // '"' and ',': 2 bytes
+        const usize excess_bytes_before = get_indent_char_count(cur_nested_depth, CTX_I) + 1;
+        writer = w_fn(enc_ucs_rsv_str)(writer, u_buf_info, len, excess_bytes_before + excess_bytes_after);
+        if (likely(writer)) writer = iw_fn(enc_ucs_write_indent)(writer, cur_nested_depth);
+        return writer;
+    }
+}
+
+// always `call b_buf_apd_str_rsv_idt` before calling this.
+// inline this to avoid a redundant null check on ascii path.
+finline u8 *i_fn(enc_utf8_write_str)(u8 *writer, const void *src_voidp, usize len, PyObject *str, bool is_ascii,
+                                     bool is_write_cache, ct_arg bool is_compact) {
+    if (likely(is_ascii)) {
+        return enc_utf8_write_ascii_str(writer, src_voidp, len, is_compact);
+    } else {
+        int src_pykind = PyUnicode_KIND(str);
+        if (is_write_cache) {
+            return enc_utf8_write_nonascii_str_cache(writer, src_voidp, len, src_pykind, str, is_compact);
+        } else {
+            return enc_utf8_write_nonascii_str_nocache(writer, src_voidp, len, src_pykind, str, is_compact);
+        }
+    }
+}
+
+finline u8 *i_fn(enc_utf8_put_str)(u8 *writer, const void *src_voidp, usize len, PyObject *str, bool is_ascii,
+                                   bool is_write_cache, enc_buf_t *u_buf_info, usize cur_nested_depth,
+                                   ct_arg bool is_in_obj, ct_arg bool is_compact) {
+    writer = i_fn(enc_utf8_rsv_str)(writer, len, u_buf_info, cur_nested_depth, is_in_obj);
+    if (likely(writer))
+        writer = i_fn(enc_utf8_write_str)(writer, src_voidp, len, str, is_ascii, is_write_cache, is_compact);
+    return writer;
+}
+
+fnoinline u8 *i_fn(enc_utf8_put_noncompact_in_obj)(u8 *writer, enc_buf_t *u_buf_info, PyObject *val,
+                                                   ssize cur_nested_depth, bool is_write_cache) {
+    usize s_len = PyUnicode_GET_LENGTH(val);
+    bool is_ascii = PyUnicode_IS_ASCII(val);
+    const void *src_voidp = py_uni(val)->data.any;
+    return i_fn(enc_utf8_put_str)(writer, src_voidp, s_len, val, is_ascii, is_write_cache, u_buf_info,
+                                  cast(usize, cur_nested_depth), true, false);
+}
+
+fnoinline u8 *i_fn(enc_utf8_put_noncompact_not_obj)(u8 *writer, enc_buf_t *u_buf_info, PyObject *val,
+                                                    ssize cur_nested_depth, bool is_write_cache) {
+
+    usize s_len = PyUnicode_GET_LENGTH(val);
+    bool is_ascii = PyUnicode_IS_ASCII(val);
+    const void *src_voidp = py_uni(val)->data.any;
+    return i_fn(enc_utf8_put_str)(writer, src_voidp, s_len, val, is_ascii, is_write_cache, u_buf_info,
+                                  cast(usize, cur_nested_depth), false, false);
+}
+
+finline u8 *i_fn(enc_utf8_put_noncompact)(u8 *writer, enc_buf_t *u_buf_info, PyObject *val, ssize cur_nested_depth,
+                                          ct_arg bool is_in_obj, bool is_write_cache) {
+    if (ct_if(is_in_obj))
+        return i_fn(enc_utf8_put_noncompact_in_obj)(writer, u_buf_info, val, cur_nested_depth, is_write_cache);
+    return i_fn(enc_utf8_put_noncompact_not_obj)(writer, u_buf_info, val, cur_nested_depth, is_write_cache);
+}
+
+finline u8 *i_fn(enc_utf8_put_val)(u8 *writer, enc_jump_flag_t *jump_flag_out, enc_buf_t *u_buf_info, PyObject *val,
+                                   PyObject **cur_obj_addr, ssize *cur_pos_addr, ssize *cur_nested_depth_addr,
+                                   ssize *cur_list_size_addr, enc_ctn_t *ctn_stack,
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+                                   khash_t(ptr_set) * pyobj_set,
+#endif
+                                   ct_arg bool is_in_obj, bool is_in_tuple, bool is_write_cache) {
+#define ctn_size_grow()                                                         \
+    do {                                                                        \
+        if (unlikely(*cur_nested_depth_addr == SSRJSON_ENCODE_MAX_RECURSION)) { \
+            PyErr_SetString(JsonEncodeError, "Too many nested structures");     \
+            *jump_flag_out = ENC_JUMP_FAIL;                                     \
+            return NULL;                                                        \
+        }                                                                       \
+    } while (0)
+#define return_jump_fail_if_unlikely(_cond_) \
+    do {                                     \
+        if (unlikely((_cond_))) {            \
+            *jump_flag_out = ENC_JUMP_FAIL;  \
+            return NULL;                     \
+        }                                    \
+    } while (0)
+
+    enc_py_type_t obj_type = enc_type_check(val);
+
+    switch (obj_type) {
+        case ENC_TYPE_UNICODE: {
+            usize s_len = PyUnicode_GET_LENGTH(val);
+            bool is_ascii = PyUnicode_IS_ASCII(val);
+            const void *src_voidp = is_ascii ? py_ascii_data(val) : py_ucs1_data(val);
+            writer = i_fn(enc_utf8_put_str)(writer, src_voidp, s_len, val, is_ascii, is_write_cache, u_buf_info,
+                                            cast(usize, *cur_nested_depth_addr), is_in_obj, true);
+            return_jump_fail_if_unlikely(!writer);
+            break;
+        }
+        t_long_zero:;
+            writer = iw_fn(enc_ucs_rsv_indent)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj, 2);
+            return_jump_fail_if_unlikely(!writer);
+            *writer++ = '0';
+            *writer++ = ',';
+            break;
+
+            {
+                u64 value;
+                int sign;
+
+                case ENC_TYPE_LONG: {
+                    return_jump_fail_if_unlikely(!pylong_to_clong(val, &value, &sign));
+                    if (ct_if(sign == -1)) goto t_long_zero;
+                t_long_nonzero:;
+                    writer = iw_fn(enc_ucs_rsv_indent)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj, 32);
+                    return_jump_fail_if_unlikely(!writer);
+                    writer = enc_ucs_write_u64_u8(writer, value, sign);
+                    *writer++ = ',';
+                    break;
+                }
+
+                case ENC_TYPE_NP_I64: {
+                    i64 v = pyobj_scalar_value(i64, val);
+                    if (v == 0) goto t_long_zero;
+                    sign = v < 0;
+                    value = sign ? (u64)(-(i64)v) : (u64)v;
+                    goto t_long_nonzero;
+                }
+                case ENC_TYPE_NP_U64: {
+                    u64 v = pyobj_scalar_value(u64, val);
+                    if (v == 0) goto t_long_zero;
+                    value = v;
+                    sign = 0;
+                    goto t_long_nonzero;
+                }
+            }
+
+        case ENC_TYPE_BOOL: {
+            const bool is_false = (val == Py_False);
+            writer = iu_fn(enc_ucs_put_bool)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj, is_false);
+            return_jump_fail_if_unlikely(!writer);
+            break;
+        }
+        case ENC_TYPE_NONE: {
+            writer = iu_fn(enc_ucs_put_null)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj);
+            return_jump_fail_if_unlikely(!writer);
+            break;
+        }
+        case ENC_TYPE_FLOAT: {
+            f64 v = PyFloat_AS_DOUBLE(val);
+            writer = iu_fn(enc_ucs_put_f64)(writer, u_buf_info, *cur_nested_depth_addr, v, is_in_obj);
+            return_jump_fail_if_unlikely(!writer);
+            break;
+        }
+        case ENC_TYPE_LIST: {
+            ssize this_list_size;
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+            return_jump_fail_if_unlikely(!encode_lock_nested_list(pyobj_set, val, &this_list_size));
+#else
+            this_list_size = PyList_GET_SIZE(val);
+#endif
+            if (unlikely(this_list_size == 0)) {
+                writer = iu_fn(enc_ucs_put_empty_arr)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj);
+                return_jump_fail_if_unlikely(!writer);
+            } else {
+                writer = iu_fn(enc_ucs_put_arr_begin)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj);
+                return_jump_fail_if_unlikely(!writer);
+                ctn_size_grow();
+                enc_ctn_t *cur_write_ctn = ctn_stack + ((*cur_nested_depth_addr)++);
+                cur_write_ctn->ctn = *cur_obj_addr;
+                set_index_and_type(cur_write_ctn, *cur_pos_addr, get_encode_ctn_type(is_in_obj, is_in_tuple));
+                *cur_obj_addr = val;
+                *cur_pos_addr = 0;
+                *cur_list_size_addr = this_list_size;
+                *jump_flag_out = ENC_JUMP_ARR_VAL;
+                return writer;
+            }
+            break;
+        }
+        case ENC_TYPE_DICT: {
+            bool dict_empty;
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+            return_jump_fail_if_unlikely(!encode_lock_nested_dict(pyobj_set, val, &dict_empty));
+#else
+            dict_empty = PyDict_GET_SIZE(val) == 0;
+#endif
+            if (unlikely(dict_empty)) {
+                writer = iu_fn(enc_ucs_put_empty_obj)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj);
+                return_jump_fail_if_unlikely(!writer);
+            } else {
+                writer = iu_fn(enc_ucs_put_obj_begin)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj);
+                return_jump_fail_if_unlikely(!writer);
+                ctn_size_grow();
+                enc_ctn_t *cur_write_ctn = ctn_stack + ((*cur_nested_depth_addr)++);
+                cur_write_ctn->ctn = *cur_obj_addr;
+                set_index_and_type(cur_write_ctn, *cur_pos_addr, get_encode_ctn_type(is_in_obj, is_in_tuple));
+                *cur_obj_addr = val;
+                *cur_pos_addr = 0;
+                *jump_flag_out = ENC_JUMP_DICT_PAIR;
+                return writer;
+            }
+            break;
+        }
+        case ENC_TYPE_TUPLE: {
+            ssize this_list_size = PyTuple_GET_SIZE(val);
+            if (unlikely(this_list_size == 0)) {
+                writer = iu_fn(enc_ucs_put_empty_arr)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj);
+                return_jump_fail_if_unlikely(!writer);
+            } else {
+                writer = iu_fn(enc_ucs_put_arr_begin)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj);
+                return_jump_fail_if_unlikely(!writer);
+                ctn_size_grow();
+                enc_ctn_t *cur_write_ctn = ctn_stack + ((*cur_nested_depth_addr)++);
+                cur_write_ctn->ctn = *cur_obj_addr;
+                set_index_and_type(cur_write_ctn, *cur_pos_addr, get_encode_ctn_type(is_in_obj, is_in_tuple));
+                *cur_obj_addr = val;
+                *cur_pos_addr = 0;
+                *cur_list_size_addr = this_list_size;
+                *jump_flag_out = ENC_JUMP_TUPLE_VAL;
+                return writer;
+            }
+            break;
+        }
+        case ENC_TYPE_UNICODE_NONCOMPACT: {
+            writer = i_fn(enc_utf8_put_noncompact)(
+                    writer, u_buf_info, val, *cur_nested_depth_addr, is_in_obj, is_write_cache);
+            return_jump_fail_if_unlikely(!writer);
+            break;
+        }
+        case ENC_TYPE_NP_ARRAY: {
+            writer = i_fn(enc_nda_put)(writer, u_buf_info, *cur_nested_depth_addr, val, is_in_obj);
+            return_jump_fail_if_unlikely(!writer);
+            break;
+        }
+
+            {
+                f32 v;
+                case ENC_TYPE_NP_F32: {
+                    v = pyobj_scalar_value(f32, val);
+                t_f32:;
+                    writer = iu_fn(enc_ucs_put_f32)(writer, u_buf_info, *cur_nested_depth_addr, v, is_in_obj);
+                    return_jump_fail_if_unlikely(!writer);
+                    break;
+                }
+                case ENC_TYPE_NP_F16: {
+                    v = f16_to_f32(pyobj_scalar_value(u16, val));
+                    goto t_f32;
+                }
+            }
+            {
+                u32 value;
+                int sign;
+
+                case ENC_TYPE_NP_U32: {
+                    u32 v = pyobj_scalar_value(u32, val);
+                    if (v == 0) goto t_long_zero;
+                    value = (u32)v;
+                    sign = 0;
+                    goto t_iu32_nonzero;
+                }
+                case ENC_TYPE_NP_I32: {
+                    i32 v = pyobj_scalar_value(i32, val);
+                    if (v == 0) goto t_long_zero;
+                    sign = v < 0;
+                    value = sign ? (u32)(-(i32)v) : (u32)v;
+                    goto t_iu32_nonzero;
+                }
+
+                t_iu32_nonzero:;
+                    writer = iw_fn(enc_ucs_rsv_indent)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj, 16);
+                    return_jump_fail_if_unlikely(!writer);
+                    writer = enc_ucs_write_u32_u8(writer, value, sign);
+                    *writer++ = ',';
+                    break;
+            }
+
+            {
+                u16 value;
+                int sign;
+
+                case ENC_TYPE_NP_U16: {
+                    u16 v = pyobj_scalar_value(u16, val);
+                    if (v == 0) goto t_long_zero;
+                    value = (u16)v;
+                    sign = 0;
+                    goto t_iu16_nonzero;
+                }
+                case ENC_TYPE_NP_I16: {
+                    i16 v = pyobj_scalar_value(i16, val);
+                    if (v == 0) goto t_long_zero;
+                    sign = v < 0;
+                    value = sign ? (u16)(-(i16)v) : (u16)v;
+                    goto t_iu16_nonzero;
+                }
+
+                t_iu16_nonzero:;
+                    writer = iw_fn(enc_ucs_rsv_indent)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj, 8);
+                    return_jump_fail_if_unlikely(!writer);
+                    writer = enc_ucs_write_u16_u8(writer, value, sign);
+                    *writer++ = ',';
+                    break;
+            }
+
+            {
+                u8 value;
+                int sign;
+
+                case ENC_TYPE_NP_U8: {
+                    u8 v = pyobj_scalar_value(u8, val);
+                    if (v == 0) goto t_long_zero;
+                    value = (u8)v;
+                    sign = 0;
+                    goto t_iu8_nonzero;
+                }
+                case ENC_TYPE_NP_I8: {
+                    i8 v = pyobj_scalar_value(i8, val);
+                    if (v == 0) goto t_long_zero;
+                    sign = v < 0;
+                    value = sign ? (u8)(-(i8)v) : (u8)v;
+                    goto t_iu8_nonzero;
+                }
+
+                t_iu8_nonzero:;
+                    writer = iw_fn(enc_ucs_rsv_indent)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj, 5);
+                    return_jump_fail_if_unlikely(!writer);
+                    writer = enc_ucs_write_u8_u8(writer, value, sign);
+                    *writer++ = ',';
+                    break;
+            }
+
+        case ENC_TYPE_NP_BOOL: {
+            bool is_true = pyobj_scalar_value(u8, val);
+            const bool is_false = !is_true;
+            writer = iu_fn(enc_ucs_put_bool)(writer, u_buf_info, *cur_nested_depth_addr, is_in_obj, is_false);
+            return_jump_fail_if_unlikely(!writer);
+            break;
+        }
+        default: {
+            PyErr_SetString(JsonEncodeError, "Unsupported type to encode");
+            *jump_flag_out = ENC_JUMP_FAIL;
+            return NULL;
+        }
+    }
+
+    *jump_flag_out = ENC_JUMP_DEFAULT;
+    return writer;
+#undef return_jump_fail_if_unlikely
+#undef ctn_size_grow
+}
+
+simd_noinline PyObject *i_fn(enc_utf8_obj)(PyObject *in_obj, int is_write_cache) {
+#define goto_fail_if_unlikely(_condition)          \
+    do {                                           \
+        if (unlikely((_condition))) { goto fail; } \
+    } while (0)
+
+    u8 *writer;
+    enc_buf_t _u_buf_info;
+    PyObject *key, *val;
+    PyObject *cur_obj = in_obj;
+    ssize cur_pos = 0;
+    ssize cur_nested_depth = 0;
+    ssize cur_list_size;
+    // alias thread local buffer
+    enc_ctn_t *ctn_stack;
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+    khash_t(ptr_set) * pyobj_set;
+    PyObject *toplevel_locked_obj = NULL;
+#endif
+    bool cur_is_tuple;
+    //
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+    pyobj_set = kh_init(ptr_set);
+    if (unlikely(kh_resize(ptr_set, pyobj_set, 512) != 0)) {
+        PyErr_NoMemory();
+        return NULL;
+    }
+#endif
+    writer = init_b_buf(&_u_buf_info);
+    goto_fail_if_unlikely(!writer || !init_encode_ctn_stack(&ctn_stack));
+
+    // this is the starting, we don't need an indent before container.
+    // so is_in_obj always pass true
+    if (PyDict_Check(cur_obj)) {
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+        goto_fail_if_unlikely(!encode_lock_ctn(pyobj_set, cur_obj));
+        toplevel_locked_obj = cur_obj;
+#endif
+        if (unlikely(PyDict_GET_SIZE(cur_obj) == 0)) {
+            writer = iu_fn(enc_ucs_put_empty_obj)(writer, &_u_buf_info, 0, true);
+            assert(writer);
+            goto success;
+        }
+        writer = iu_fn(enc_ucs_put_obj_begin)(writer, &_u_buf_info, 0, true);
+        assert(writer && !cur_nested_depth);
+        cur_nested_depth = 1;
+        // NOTE: ctn_stack[0] is always invalid
+        goto dict_pair_begin;
+    } else if (PyList_Check(cur_obj)) {
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+        goto_fail_if_unlikely(!encode_lock_ctn(pyobj_set, cur_obj));
+        toplevel_locked_obj = cur_obj;
+#endif
+        cur_list_size = PyList_GET_SIZE(cur_obj);
+        if (unlikely(cur_list_size == 0)) {
+            writer = iu_fn(enc_ucs_put_empty_arr)(writer, &_u_buf_info, 0, true);
+            assert(writer);
+            goto success;
+        }
+        writer = iu_fn(enc_ucs_put_arr_begin)(writer, &_u_buf_info, 0, true);
+        assert(writer && !cur_nested_depth);
+        cur_nested_depth = 1;
+        // NOTE: ctn_stack[0] is always invalid
+        cur_is_tuple = false;
+        goto arr_val_begin;
+    } else {
+        if (unlikely(!PyTuple_Check(cur_obj))) { goto fail_ctntype; }
+        cur_list_size = PyTuple_GET_SIZE(cur_obj);
+        if (unlikely(cur_list_size == 0)) {
+            writer = iu_fn(enc_ucs_put_empty_arr)(writer, &_u_buf_info, 0, true);
+            assert(writer);
+            goto success;
+        }
+        writer = iu_fn(enc_ucs_put_arr_begin)(writer, &_u_buf_info, 0, true);
+        assert(writer && !cur_nested_depth);
+        cur_nested_depth = 1;
+        cur_is_tuple = true;
+        goto arr_val_begin;
+    }
+    // ---unreachable here---
+dict_pair_begin:;
+    assert(PyDict_GET_SIZE(cur_obj) != 0);
+    if (pydict_next(cur_obj, &cur_pos, &key, &val)) {
+        enc_py_type_t k_type = ssrjson_fast_str_check(key);
+        if (likely(k_type == ENC_TYPE_UNICODE)) {
+            writer = i_fn(enc_utf8_put_key)(writer, key, &_u_buf_info, cur_nested_depth, is_write_cache, true);
+        } else if (k_type == ENC_TYPE_UNICODE_NONCOMPACT) {
+            writer = i_fn(enc_utf8_put_key)(writer, key, &_u_buf_info, cur_nested_depth, is_write_cache, false);
+        } else
+            goto fail_keytype;
+        goto_fail_if_unlikely(!writer);
+        // if (unlikely(!PyUnicode_CheckExact(key))) { goto fail_keytype; }
+        // writer = b_buf_apd_key(writer, key, &_u_buf_info, cur_nested_depth, is_write_cache);
+        // goto_fail_if_unlikely(!writer);
+    dict_key_done:;
+        //
+        enc_jump_flag_t jump_flag;
+        writer = i_fn(enc_utf8_put_val)(writer, &jump_flag, &_u_buf_info, val, &cur_obj, &cur_pos, &cur_nested_depth,
+                                        &cur_list_size, ctn_stack,
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+                                        pyobj_set,
+#endif
+                                        true, false, is_write_cache);
+        switch (ct_if(jump_flag)) {
+            case ENC_JUMP_DEFAULT: {
+                break;
+            }
+            case ENC_JUMP_ARR_VAL: {
+                cur_is_tuple = false;
+                goto arr_val_begin;
+            }
+            case ENC_JUMP_DICT_PAIR: {
+                goto dict_pair_begin;
+            }
+            case ENC_JUMP_TUPLE_VAL: {
+                cur_is_tuple = true;
+                goto arr_val_begin;
+            }
+            case ENC_JUMP_FAIL: {
+                goto fail;
+            }
+            default: {
+                unreachable();
+            }
+        }
+        goto dict_pair_begin;
+    } else {
+        // dict end
+        assert(cur_nested_depth);
+        enc_ctn_t *last_pos = ctn_stack + (--cur_nested_depth);
+
+        writer = iu_fn(enc_ucs_put_obj_end)(writer, &_u_buf_info, cur_nested_depth);
+        goto_fail_if_unlikely(!writer);
+        if (cur_nested_depth == 0) { goto success; }
+
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+        {
+            khiter_t k = kh_get(ptr_set, pyobj_set, (u64)cur_obj);
+            assert(k != kh_end(pyobj_set));
+            kh_del(ptr_set, pyobj_set, k);
+            PyMutex_Unlock(&py_obj(cur_obj)->ob_mutex);
+        }
+#endif
+
+        // update cur_obj and cur_pos
+        cur_obj = last_pos->ctn;
+        enc_ctn_type_t ctn_type;
+        extract_index_and_type(last_pos, &cur_pos, &ctn_type);
+
+        switch (ctn_type) {
+            case ENC_CTN_DICT: {
+                goto dict_pair_begin;
+            }
+            case ENC_CTN_LIST: {
+                cur_list_size = PyList_GET_SIZE(cur_obj);
+                cur_is_tuple = false;
+                goto arr_val_begin;
+            }
+            case ENC_CTN_TUPLE: {
+                cur_list_size = PyTuple_GET_SIZE(cur_obj);
+                cur_is_tuple = true;
+                goto arr_val_begin;
+            }
+            default: {
+                unreachable();
+            }
+        }
+    }
+    // ---unreachable here---
+arr_val_begin:;
+    assert(cur_list_size != 0);
+
+    if (cur_pos < cur_list_size) {
+        if (likely(!cur_is_tuple)) {
+            val = PyList_GET_ITEM(cur_obj, cur_pos);
+        } else {
+            val = PyTuple_GET_ITEM(cur_obj, cur_pos);
+        }
+        cur_pos++;
+        //
+        enc_jump_flag_t jump_flag;
+        writer = i_fn(enc_utf8_put_val)(writer, &jump_flag, &_u_buf_info, val, &cur_obj, &cur_pos, &cur_nested_depth,
+                                        &cur_list_size, ctn_stack,
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+                                        pyobj_set,
+#endif
+                                        false, cur_is_tuple, is_write_cache);
+        switch (ct_if(jump_flag)) {
+            case ENC_JUMP_DEFAULT: {
+                break;
+            }
+            case ENC_JUMP_ARR_VAL: {
+                cur_is_tuple = false;
+                goto arr_val_begin;
+            }
+            case ENC_JUMP_DICT_PAIR: {
+                goto dict_pair_begin;
+            }
+            case ENC_JUMP_TUPLE_VAL: {
+                cur_is_tuple = true;
+                goto arr_val_begin;
+            }
+            case ENC_JUMP_FAIL: {
+                goto fail;
+            }
+            default: {
+                unreachable();
+            }
+        }
+        //
+        goto arr_val_begin;
+    } else {
+        // list end
+        assert(cur_nested_depth);
+        enc_ctn_t *last_pos = ctn_stack + (--cur_nested_depth);
+
+        writer = iu_fn(enc_ucs_put_arr_end)(writer, &_u_buf_info, cur_nested_depth);
+        goto_fail_if_unlikely(!writer);
+        if (cur_nested_depth == 0) { goto success; }
+
+        /* pop: unlock current child before restoring parent (use cur_is_tuple) */
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+        if (!cur_is_tuple) {
+            khiter_t k = kh_get(ptr_set, pyobj_set, (u64)cur_obj);
+            assert(k != kh_end(pyobj_set));
+            kh_del(ptr_set, pyobj_set, k);
+            PyMutex_Unlock(&py_obj(cur_obj)->ob_mutex);
+        }
+#endif
+
+        // update cur_obj and cur_pos
+        cur_obj = last_pos->ctn;
+        enc_ctn_type_t ctn_type;
+        extract_index_and_type(last_pos, &cur_pos, &ctn_type);
+
+        switch (ctn_type) {
+            case ENC_CTN_DICT: {
+                goto dict_pair_begin;
+            }
+            case ENC_CTN_LIST: {
+                cur_list_size = PyList_GET_SIZE(cur_obj);
+                cur_is_tuple = false;
+                goto arr_val_begin;
+            }
+            case ENC_CTN_TUPLE: {
+                cur_list_size = PyTuple_GET_SIZE(cur_obj);
+                cur_is_tuple = true;
+                goto arr_val_begin;
+            }
+            default: {
+                unreachable();
+            }
+        }
+    }
+    // ---unreachable here---
+success:;
+    assert(cur_nested_depth == 0);
+    // remove trailing comma
+    writer--;
+    usize final_len = get_b_buf_final_len(writer, _u_buf_info.head);
+    goto_fail_if_unlikely(!enc_buf_fit_bytes(&_u_buf_info, final_len));
+    py_bytes_init(_u_buf_info.head, final_len);
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+    {
+#    ifndef NDEBUG
+        int size = kh_size(pyobj_set);
+        assert(size == (toplevel_locked_obj ? 1 : 0));
+#    endif
+        if (likely(toplevel_locked_obj)) { PyMutex_Unlock(&py_obj(toplevel_locked_obj)->ob_mutex); }
+        kh_destroy(ptr_set, pyobj_set);
+    }
+#endif
+    return (PyObject *)_u_buf_info.head;
+fail:;
+#if !SSRJSON_GIL_ENABLED && !SSRJSON_FREE_THREADING_LOCKFREE
+    /* unwind: unlock all pyobj in pyobj_set*/
+
+    for (khiter_t k = kh_begin(pyobj_set); k != kh_end(pyobj_set); ++k) {
+        if (kh_exist(pyobj_set, k)) {
+            PyObject *obj = (PyObject *)kh_key(pyobj_set, k);
+            PyMutex_Unlock(&py_obj(obj)->ob_mutex);
+        }
+    }
+    kh_destroy(ptr_set, pyobj_set);
+#endif
+    if (_u_buf_info.head) { PyObject_Free(_u_buf_info.head); }
+    return NULL;
+fail_ctntype:;
+    PyErr_SetString(JsonEncodeError, "Unsupported type to encode");
+    goto fail;
+fail_keytype:;
+    PyErr_SetString(JsonEncodeError, "Expected `str` as key");
+    goto fail;
+#undef goto_fail_if_unlikely
+}
+
+#include "ctx/leave.h"

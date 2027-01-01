@@ -27,8 +27,8 @@
 #    error "AVX2 is required for this file"
 #endif
 #include "simd/avx/common.h"
-#include "simd/simd_detect.h"
-#include "simd/vector_types.h"
+#include "simd/detect.h"
+#include "simd/vec.h"
 
 #define extract_128_from_256 _mm256_extracti128_si256
 #define shuffle_256 _mm256_shuffle_epi8
@@ -52,26 +52,26 @@
 #define unsigned_max_u32_256 _mm256_max_epu32
 
 /* Create mask from the highest bit in each 8-bit element. */
-force_inline u32 get_bitmask_from_u8_256(SIMD_256 a) { return (u32)_mm256_movemask_epi8(a); }
+finline u32 get_bitmask_from_u8_256(__m256i a) { return (u32)_mm256_movemask_epi8(a); }
 
-force_inline vector_a_u8_64 cvt_u32_to_u8_256(vector_a_u32_256 y) {
-    vector_a_u8_256 shuffler = {0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
-                                //
-                                0x80, 0x80, 0x80, 0x80, 0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80};
-    vector_a_u8_256 shuffled = shuffle_256(y, shuffler);
+finline vec_u8_64_a cvt_u32_to_u8_256(vec_u32_256_a y) {
+    vec_u8_256_a shuffler = {0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
+                             //
+                             0x80, 0x80, 0x80, 0x80, 0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80};
+    vec_u8_256_a shuffled = shuffle_256(y, shuffler);
     u64 ret = extract_64_from_256(shuffled, 0) | extract_64_from_256(shuffled, 2);
-    return *(vector_a_u8_64 *)&ret;
+    return *(vec_u8_64_a *)&ret;
 }
 
-force_inline vector_a_u16_128 cvt_u32_to_u16_256(vector_a_u32_256 y) {
-    vector_a_u32_128 x_low = extract_128_from_256(y, 0);
-    vector_a_u32_128 x_high = extract_128_from_256(y, 1);
+finline vec_u16_128_a cvt_u32_to_u16_256(vec_u32_256_a y) {
+    vec_u32_128_a x_low = extract_128_from_256(y, 0);
+    vec_u32_128_a x_high = extract_128_from_256(y, 1);
     return _mm_packus_epi32(x_low, x_high);
 }
 
-force_inline vector_a_u8_128 cvt_u16_to_u8_256(vector_a_u16_256 y) {
-    vector_a_u16_128 x_low = extract_128_from_256(y, 0);
-    vector_a_u16_128 x_high = extract_128_from_256(y, 1);
+finline vec_u8_128_a cvt_u16_to_u8_256(vec_u16_256_a y) {
+    vec_u16_128_a x_low = extract_128_from_256(y, 0);
+    vec_u16_128_a x_high = extract_128_from_256(y, 1);
     return _mm_packus_epi16(x_low, x_high);
 }
 

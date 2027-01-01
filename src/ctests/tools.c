@@ -51,21 +51,19 @@
             ((_u) & 0x80 ? '1' : '0'), ((_u) & 0x40 ? '1' : '0'), ((_u) & 0x20 ? '1' : '0'),                 \
             ((_u) & 0x10 ? '1' : '0'), ((_u) & 0x08 ? '1' : '0'), ((_u) & 0x04 ? '1' : '0'),                 \
             ((_u) & 0x02 ? '1' : '0'), ((_u) & 0x01 ? '1' : '0')
-#define TEST_STRINGIZE_EX(_x) #_x
-#define TEST_STRINGIZE(_x) TEST_STRINGIZE_EX(_x)
 
-uintptr_t find_extension_symbol(const char *symbol_name) {
+uptr find_extension_symbol(const char *symbol_name) {
 #ifdef _WIN32
     static HMODULE handle = NULL;
     if (!handle) handle = GetModuleHandleW(L"ssrjson.pyd");
     if (!handle) return 0;
-    uintptr_t ret = (uintptr_t)GetProcAddress(handle, symbol_name);
+    uptr ret = (uptr)GetProcAddress(handle, symbol_name);
     return ret;
 #else
     static void *handle = NULL;
     if (!handle) handle = dlopen(NULL, RTLD_NOW);
     if (!handle) return 0;
-    uintptr_t ret = (uintptr_t)dlsym(handle, symbol_name);
+    uptr ret = (uptr)dlsym(handle, symbol_name);
     return ret;
 #endif
 }

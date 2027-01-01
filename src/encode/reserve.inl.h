@@ -1,0 +1,85 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifdef SSRJSON_CLANGD_CHECKING
+#    include "py_compat.h"
+#    include "shared.h"
+#endif
+
+#include "ctx/enter.h"
+
+finline dst_t *w_fn(enc_ucs_rsv)(dst_t *writer, enc_buf_t *u_buf_info, usize size) {
+#ifdef SSRJSON_64BIT
+    if (__builtin_constant_p(size) && size <= SSRJSON_ENCODE_DST_BUFFER_INIT_SIZE / sizeof(dst_t)) {
+        // Buffers only grow from their initial capacity.
+        uptr limit = cast(uptr, u_buf_info->end) - size * sizeof(dst_t);
+        if (likely(cast(uptr, writer) <= limit)) return writer;
+    } else {
+        // memorize_*_to_* can move writer beyond end.
+        ssize avail = cast(u8 *, u_buf_info->end) - cast(u8 *, writer);
+        if (likely(size <= SSR_SSIZE_MAX / sizeof(dst_t) && cast(ssize, size * sizeof(dst_t)) <= avail)) {
+            return writer;
+        }
+    }
+#endif
+    usize offset = cast(u8 *, writer) - cast(u8 *, u_buf_info->head);
+    usize capacity = cast(u8 *, u_buf_info->end) - cast(u8 *, u_buf_info->head);
+#ifdef SSRJSON_32BIT
+    // Avoid overflowing signed end - writer.
+    if (likely(offset <= capacity && size <= (capacity - offset) / sizeof(dst_t))) { return writer; }
+#endif
+    usize target_size;
+    if (unlikely(size_mul_add_overflow(size, sizeof(dst_t), offset, &target_size))) {
+        PyErr_NoMemory();
+        return NULL;
+    }
+    if (unlikely(target_size > SSR_SSIZE_MAX)) {
+        PyErr_NoMemory();
+        return NULL;
+    }
+    if (unlikely(target_size > capacity)) {
+        enc_buf_t new_info = enc_buf_grow(*u_buf_info, target_size);
+        ret_if(!new_info.head);
+        *u_buf_info = new_info;
+        writer = cast(dst_t *, cast(u8 *, u_buf_info->head) + offset);
+    }
+    return writer;
+}
+
+finline dst_t *w_fn(enc_ucs_rsv_str)(dst_t *writer, enc_buf_t *u_buf_info, usize len, usize padding) {
+    // Conservative AArch64 bounds reduce hot-path instructions.
+    assert(padding <= ENCODE_STRING_PADDING_MAX);
+    // Enormous strings are rare in practice.
+    if (unlikely(len > ENCODE_STRING_LEN_MAX(sizeof(dst_t)))) {
+        PyErr_NoMemory();
+        return NULL;
+    }
+    usize size = len * max_json_bytes_per_unicode + padding;
+#ifdef SSRJSON_64BIT
+    // Preserve negative availability after character-width promotion.
+    ssize avail = cast(u8 *, u_buf_info->end) - cast(u8 *, writer);
+    if (likely(cast(ssize, size * sizeof(dst_t)) <= avail)) return writer;
+#endif
+    return w_fn(enc_ucs_rsv)(writer, u_buf_info, size);
+}
+
+#include "ctx/leave.h"

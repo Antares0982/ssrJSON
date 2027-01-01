@@ -283,19 +283,19 @@ endif()
 
 # set ssrjson src files
 set(SRC_FILES
-    src/ssrjson.c
+    src/module.c
     src/tls.c
-    src/pyutils.c
+    src/py_compat.c
     src/decode/schema.c
-    src/utils/decode_utils.c
-    src/utils/encode_utils.c
-    src/utils/float_tables.c
-    src/utils/mask_table.c
-    src/utils/utf8_tables.c)
+    src/decode/common.c
+    src/encode/common.c
+    src/tables/float_tables.c
+    src/tables/simd_tables.c
+    src/tables/utf8_tables.c)
 
 set(SRC_WITH_SIMD src/decode/decode.c src/encode/encode.c src/simd/cvt.c)
 
-set(SRC_XJB src/xjb/xjb.cpp)
+set(SRC_XJB src/vendor/xjb/xjb.cpp)
 add_library(xjb OBJECT ${SRC_XJB})
 target_link_libraries(xjb PUBLIC commonBuild)
 target_compile_definitions(xjb PRIVATE XJB_USE_SIMD=0 xjb64=xjb64_scalar
@@ -318,7 +318,7 @@ endif()
 
 # library ssrjson
 if(BUILD_MULTI_LIB)
-  set(SRC_FILES ${SRC_FILES} src/multilib.c)
+  set(SRC_FILES ${SRC_FILES} src/dispatch_multi.c)
 
   if("${TARGET_SIMD_ARCH}" STREQUAL "x86")
     add_library(_ssrjson_common OBJECT ${SRC_FILES})
@@ -367,7 +367,7 @@ if(BUILD_MULTI_LIB)
     message(FATAL_ERROR "TARGET_SIMD_ARCH=${TARGET_SIMD_ARCH} not supported")
   endif()
 else()
-  set(SRC_FILES ${SRC_FILES} src/singlelib.c)
+  set(SRC_FILES ${SRC_FILES} src/dispatch_single.c)
   add_library(ssrjson SHARED ${SRC_FILES} ${SRC_WITH_SIMD}
                              $<TARGET_OBJECTS:xjb>)
   target_compile_definitions(ssrjson PUBLIC SSRJSON_EXPORTS=1)

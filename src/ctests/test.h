@@ -22,8 +22,8 @@
 
 #ifndef SSRJSON_CTESTS_TEST_H
 #define SSRJSON_CTESTS_TEST_H
+#include "simd/impl.h"
 #include "simd/mask_table.h"
-#include "simd/simd_impl.h"
 
 /* Helper macros. */
 
@@ -59,18 +59,18 @@ static const int FAILED = 0;
 static const int PASSED = 1;
 static const int SKIPPED = 2;
 
-extern bool _SupportAVX512;
-extern bool _SupportAVX2;
-extern bool _SupportSSE4;
+extern bool SupportAvx512;
+extern bool SupportAvx2;
+extern bool SupportSse4;
 
 /* Helper functions. */
 
-force_inline void fill_random_buffer(void *_buffer, usize length) {
+finline void fill_random_buffer(void *_buffer, usize length) {
     u8 *buffer = (u8 *)_buffer;
     for (usize i = 0; i < length; i++) { buffer[i] = rand() & 0xff; }
 }
 
-force_inline u32 get_random_in_range(int a, int b) {
+finline u32 get_random_in_range(int a, int b) {
     if (a > b) {
         int tmp = a;
         a = b;
@@ -82,13 +82,13 @@ force_inline u32 get_random_in_range(int a, int b) {
     return r + a;
 }
 
-force_inline u8 get_random_ascii_u8(void) { return (u8)get_random_in_range(0, 0x80); }
+finline u8 get_random_ascii_u8(void) { return (u8)get_random_in_range(0, 0x80); }
 
-force_inline u16 get_random_2bytes_u16(void) { return (u16)get_random_in_range(0x80, 0x800); }
+finline u16 get_random_2bytes_u16(void) { return (u16)get_random_in_range(0x80, 0x800); }
 
-force_inline u16 get_random_3bytes_u16(void) { return (u16)get_random_in_range(0x800, 0x10000); }
+finline u16 get_random_3bytes_u16(void) { return (u16)get_random_in_range(0x800, 0x10000); }
 
-force_inline u32 get_random_4bytes_u32(void) { return (u32)get_random_in_range(0x10000, 0x110000); }
+finline u32 get_random_4bytes_u32(void) { return (u32)get_random_in_range(0x10000, 0x110000); }
 
 /* DECLARE_TEST macro. */
 #if BUILD_MULTI_LIB && SSRJSON_IS_X64
@@ -103,6 +103,7 @@ force_inline u32 get_random_4bytes_u32(void) { return (u32)get_random_in_range(0
 
 /* Declare tests. */
 
+DECLARE_TEST(test_fast_memcpy)
 DECLARE_TEST(test_cvt_u8_to_u16)
 DECLARE_TEST(test_cvt_u8_to_u32)
 DECLARE_TEST(test_cvt_u16_to_u32)
@@ -115,8 +116,8 @@ DECLARE_TEST(test_long_cvt)
 DECLARE_TEST(test_utf8_shuffle_index_bound)
 
 /* ndarray reserve count tests (not SIMD-dependent, per indent level) */
-int test_ndarray_reserve_cnt_indent0(void);
-int test_ndarray_reserve_cnt_indent2(void);
-int test_ndarray_reserve_cnt_indent4(void);
+int test_ndarray_reserve_cnt_i0(void);
+int test_ndarray_reserve_cnt_i2(void);
+int test_ndarray_reserve_cnt_i4(void);
 
 #endif // SSRJSON_CTESTS_TEST_H

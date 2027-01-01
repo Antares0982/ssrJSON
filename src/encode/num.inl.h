@@ -1,0 +1,280 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifdef SSRJSON_CLANGD_CHECKING
+#    ifndef COMPILE_CONTEXT_ENCODE
+#        define COMPILE_CONTEXT_ENCODE
+#    endif
+#    ifndef CTX_W
+#        include "shared.h"
+#        include "simd/cvt_long.h"
+#        include "simd/impl.h"
+#        define CTX_W 2
+#    endif
+#endif
+
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
+
+#include "ctx/enter.h"
+
+#define enc_cvt_u8_cnt32 w_fn(enc_cvt_u8_cnt32)
+#define enc_cvt_u8_cnt24 w_fn(enc_cvt_u8_cnt24)
+#define enc_cvt_u8_cnt16 w_fn(enc_cvt_u8_cnt16)
+#define enc_cvt_u8_cnt8 w_fn(enc_cvt_u8_cnt8)
+#define enc_cvt_u8_cnt4 w_fn(enc_cvt_u8_cnt4)
+
+extern u8 *xjb64(f64 value, u8 *buffer);
+extern u8 *xjb32(f32 value, u8 *buffer);
+/*
+ * (PRIVATE)
+ * Convert the u8 buffer to the buffer.
+ * The space (cnt * sizeof(dst_t)) must be reserved before calling this function.
+ */
+#if CTX_W > 1 && !SSRJSON_SCALAR
+finline nofail void enc_cvt_u8_cnt32(dst_t *writer, const u8 *buffer) {
+#    if CTX_W == 2
+    cvt_part_32_u8_u16(&writer, &buffer);
+#    else // CTX_W == 4
+    cvt_part_32_u8_u32(&writer, &buffer);
+#    endif
+}
+
+finline nofail void enc_cvt_u8_cnt24(dst_t *writer, const u8 *buffer) {
+#    if CTX_W == 2
+    cvt_part_16_u8_u16(&writer, &buffer);
+    cvt_part_8_u8_u16(&writer, &buffer);
+#    else // CTX_W == 4
+    cvt_part_16_u8_u32(&writer, &buffer);
+    cvt_part_8_u8_u32(&writer, &buffer);
+#    endif
+}
+
+finline nofail void enc_cvt_u8_cnt16(dst_t *writer, const u8 *buffer) {
+#    if CTX_W == 2
+    cvt_part_16_u8_u16(&writer, &buffer);
+#    else // CTX_W == 4
+    cvt_part_16_u8_u32(&writer, &buffer);
+#    endif
+}
+
+finline nofail void enc_cvt_u8_cnt8(dst_t *writer, const u8 *buffer) {
+#    if CTX_W == 2
+    cvt_part_8_u8_u16(&writer, &buffer);
+#    else // CTX_W == 4
+    cvt_part_8_u8_u32(&writer, &buffer);
+#    endif
+}
+
+finline nofail void enc_cvt_u8_cnt4(dst_t *writer, const u8 *buffer) {
+#    if CTX_W == 2
+    cvt_part_4_u8_u16(&writer, &buffer);
+#    else // CTX_W == 4
+    cvt_part_4_u8_u32(&writer, &buffer);
+#    endif
+}
+#endif
+
+/*
+ * Write a u64 number to the buffer.
+ * The space (32 * sizeof(dst_t)) must be reserved before calling this function.
+ */
+finline nofail dst_t *w_fn(enc_ucs_write_u64)(register dst_t *writer, u64 val, int sign) {
+    assume(sign == 0 || sign == 1);
+#if CTX_W == 1
+    u8 *buffer = writer;
+#else
+    //require: 20 + 1
+    ssr_align(32) u8 _buffer[32];
+    u8 *buffer = _buffer;
+#endif
+    *buffer = '-';
+    u8 *buffer_end = enc_write_u64(buffer + sign, val);
+#if CTX_W == 1
+    return buffer_end;
+#else
+#    if SSRJSON_SCALAR
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+#    else
+    enc_cvt_u8_cnt32(writer, buffer);
+#    endif
+    return writer + (buffer_end - buffer);
+#endif
+}
+
+/*
+ * Write a u32 number to the buffer.
+ * The space (16 * sizeof(dst_t)) must be reserved before calling this function.
+ */
+finline nofail dst_t *w_fn(enc_ucs_write_u32)(register dst_t *writer, u32 val, int sign) {
+    assume(sign == 0 || sign == 1);
+#if CTX_W == 1
+    u8 *buffer = writer;
+#else
+    //require: 10 + 1
+    ssr_align(16) u8 _buffer[16];
+    u8 *buffer = _buffer;
+#endif
+    *buffer = '-';
+    u8 *buffer_end = enc_write_u32(buffer + sign, val);
+#if CTX_W == 1
+    return buffer_end;
+#else
+#    if SSRJSON_SCALAR
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+#    else
+    enc_cvt_u8_cnt16(writer, buffer);
+#    endif
+    return writer + (buffer_end - buffer);
+#endif
+}
+
+/*
+ * Write a u16 number to the buffer.
+ * The space (8 * sizeof(dst_t)) must be reserved before calling this function.
+ */
+finline nofail dst_t *w_fn(enc_ucs_write_u16)(register dst_t *writer, u16 val, int sign) {
+    assume(sign == 0 || sign == 1);
+#if CTX_W == 1
+    u8 *buffer = writer;
+#else
+    //require: 5 + 1
+    ssr_align(8) u8 _buffer[8];
+    u8 *buffer = _buffer;
+#endif
+    *buffer = '-';
+    u8 *buffer_end = enc_write_u16(buffer + sign, val);
+#if CTX_W == 1
+    return buffer_end;
+#else
+#    if SSRJSON_SCALAR
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+#    else
+    enc_cvt_u8_cnt8(writer, buffer);
+#    endif
+    return writer + (buffer_end - buffer);
+#endif
+}
+
+/*
+ * Write a u8 number to the buffer.
+ * The space (4 * sizeof(dst_t)) must be reserved before calling this function.
+ */
+finline nofail dst_t *w_fn(enc_ucs_write_u8)(register dst_t *writer, u8 val, int sign) {
+    assume(sign == 0 || sign == 1);
+#if CTX_W == 1
+    u8 *buffer = writer;
+#else
+    //require: 3 + 1
+    ssr_align(4) u8 _buffer[4];
+    u8 *buffer = _buffer;
+#endif
+    *buffer = '-';
+    u8 *buffer_end = enc_write_u8(buffer + sign, val);
+#if CTX_W == 1
+    return buffer_end;
+#else
+#    if SSRJSON_SCALAR
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+#    else
+    enc_cvt_u8_cnt4(writer, buffer);
+#    endif
+    return writer + (buffer_end - buffer);
+#endif
+}
+
+/*
+ * Write a f64 number to the buffer.
+ * The space (ssrjson_dtoa_write_length * sizeof(dst_t)) must be reserved before calling this function.
+ */
+finline nofail dst_t *w_fn(enc_ucs_write_f64)(register dst_t *writer, f64 d) {
+#if CTX_W == 1
+    u8 *buffer = writer;
+#else
+    u8 _buffer[ssrjson_dtoa_allocate_length];
+    u8 *buffer = _buffer;
+#endif
+    u8 *buffer_end = xjb64(d, buffer);
+#if CTX_W == 1
+    return buffer_end;
+#else
+    usize write_len = buffer_end - buffer;
+    assert(write_len <= ssrjson_dtoa_output_maxlen);
+#    if SSRJSON_SCALAR
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+#    else
+    enc_cvt_u8_cnt32(writer, buffer);
+#    endif
+    return writer + write_len;
+#endif
+}
+
+/*
+ * Write a f32 number to the buffer.
+ * The space (ssrjson_ftoa_write_length * sizeof(dst_t)) must be reserved before calling this function.
+ */
+finline nofail dst_t *w_fn(enc_ucs_write_f32)(register dst_t *writer, f32 f) {
+#if CTX_W == 1
+    u8 *buffer = writer;
+#else
+    u8 _buffer[ssrjson_ftoa_allocate_length];
+    u8 *buffer = _buffer;
+#endif
+    u8 *buffer_end = xjb32(f, buffer);
+#if CTX_W == 1
+    return buffer_end;
+#else
+    usize write_len = buffer_end - buffer;
+    assert(write_len <= ssrjson_ftoa_output_maxlen);
+#    if SSRJSON_SCALAR
+    cat3(long_cvt_u8, dst_t, scalar)(writer, buffer, buffer_end - buffer);
+#    else
+    enc_cvt_u8_cnt24(writer, buffer);
+#    endif
+    return writer + write_len;
+#endif
+}
+
+/* Intended for a dtoa that does not support Inf/NaN writing, like zmij (Rust impl) */
+finline nofail dst_t *w_fn(enc_ucs_write_inf_nan)(register dst_t *writer, f64 d) {
+    if (isinf(d)) {
+        bool sign = d < 0;
+        *writer = '-';
+        static const dst_t _Inf[8] = {'I', 'n', 'f', 'i', 'n', 'i', 't', 'y'};
+        memcpy(writer + sign, _Inf, sizeof(_Inf));
+        writer += sign + 8;
+    } else {
+        static const dst_t _NaN[4] = {'N', 'a', 'N', 0};
+        memcpy(writer, _NaN, sizeof(_NaN));
+        writer += 3;
+    }
+    return writer;
+}
+
+#include "ctx/leave.h"
+
+#undef enc_cvt_u8_cnt32
+#undef enc_cvt_u8_cnt24
+#undef enc_cvt_u8_cnt16
+#undef enc_cvt_u8_cnt8
+#undef enc_cvt_u8_cnt4

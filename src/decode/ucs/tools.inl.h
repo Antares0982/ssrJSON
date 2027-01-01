@@ -1,0 +1,197 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifdef SSRJSON_CLANGD_CHECKING
+#    ifndef CTX_R
+#        include "decode/shared.h"
+#        include "simd/impl.h"
+#        define CTX_R 2
+#    endif
+#endif
+
+#include "ctx/enter.h"
+
+finline bool r_fn(verify_escape_hex)(const src_t *src, const src_t *src_end, int offset) {
+    if (unlikely(src + 4 + offset > src_end)) {
+        PyErr_SetString(JsonDecodeError, "Unexpected ending when reading escaped sequence in string");
+        return false;
+    }
+    // need to verify the next 4 unicode for u16 and u32, since the size of hex conv table is 256
+    // u8: no need to check
+#if SSRJSON_SCALAR
+    for (int i = 0; i < 4; ++i) {
+        if (src[offset + i] > 0xff) {
+            PyErr_SetString(JsonDecodeError, "Invalid escape sequence in string");
+            return false;
+        }
+    }
+#elif CTX_R == 2
+    typedef union {
+        u64 u64_value;
+        vec_u16_64_a vec;
+    } hex_verifier_t;
+
+    hex_verifier_t srcvec, mask;
+    const vec_u16_64_a _template = {0xff00, 0xff00, 0xff00, 0xff00};
+
+    srcvec.vec = *(vec_u16_64_u *)(src + offset);
+    mask.vec = _template;
+
+    // const vector_a_u16_64 verify_mask = {0xff00, 0xff00, 0xff00, 0xff00};
+    if (unlikely((srcvec.u64_value & mask.u64_value) != 0)) {
+        PyErr_SetString(JsonDecodeError, "Invalid escape sequence in string");
+        return false;
+    }
+#elif CTX_R == 4
+    vec_u32_128_a to_verify = *(vec_u32_128_u *)(src + offset); //load_128((void *)(decode_src_info->src + offset));
+    const vec_u32_128_a verify_mask = broadcast_u32_128(0xffffff00);
+    if (unlikely(!testz2_128(to_verify, verify_mask))) {
+        PyErr_SetString(JsonDecodeError, "Invalid escape sequence in string");
+        return false;
+    }
+#endif
+    return true;
+}
+
+extern const u8 HexConvTable[256];
+
+/**
+ Scans an escaped character sequence as a UTF-16 code unit (branchless).
+ e.g. "\\u005C" should pass "005C" as `cur`.
+ 
+ This requires the string has 4-byte zero padding.
+ */
+finline bool r_fn(to_hex)(const src_t *cur, u16 *val) {
+    u16 c0, c1, c2, c3, t0, t1;
+    assert(cur[0] <= U8MAX);
+    assert(cur[1] <= U8MAX);
+    assert(cur[2] <= U8MAX);
+    assert(cur[3] <= U8MAX);
+    c0 = HexConvTable[cur[0]];
+    c1 = HexConvTable[cur[1]];
+    c2 = HexConvTable[cur[2]];
+    c3 = HexConvTable[cur[3]];
+    t0 = (u16)((c0 << 8) | c2);
+    t1 = (u16)((c1 << 8) | c3);
+    *val = (u16)((t0 << 4) | t1);
+    return ((t0 | t1) & (u16)0xF0F0) == 0;
+}
+
+/** Read 'true' literal, '*cur' should be 't'. */
+finline bool r_fn(dec_read_true)(const src_t **restrict ptr, const src_t *restrict end) {
+    src_t *cur = (src_t *)*ptr;
+    ssr_align(sizeof(src_t) * 4) static const src_t t[4] = {'t', 'r', 'u', 'e'};
+    if (likely(end >= cur + 4 && memcmp(cur, t, 4 * sizeof(src_t)) == 0)) {
+        *ptr = cur + 4;
+        return true;
+    }
+    return false;
+}
+
+/** Read 'false' literal, '*cur' should be 'f'. */
+finline bool r_fn(dec_read_false)(const src_t **restrict ptr, const src_t *restrict end) {
+    // the first 'f' is already checked
+    src_t *cur = (src_t *)*ptr;
+    ssr_align(sizeof(src_t) * 4) static const src_t t[4] = {'a', 'l', 's', 'e'};
+    if (likely(end >= cur + 4 && memcmp(cur + 1, t, 4 * sizeof(src_t)) == 0)) {
+        *ptr = cur + 5;
+        return true;
+    }
+    return false;
+}
+
+/** Read 'null' literal, '*cur' should be 'n'. */
+finline bool r_fn(dec_read_null)(const src_t **restrict ptr, const src_t *restrict end) {
+    src_t *cur = (src_t *)*ptr;
+    ssr_align(sizeof(src_t) * 4) static const src_t t[4] = {'n', 'u', 'l', 'l'};
+    if (likely(end >= cur + 4 && memcmp(cur, t, 4 * sizeof(src_t)) == 0)) {
+        *ptr = cur + 4;
+        return true;
+    }
+    return false;
+}
+
+/** Read 'Infinity' literal (ignoring case). */
+finline bool r_fn(dec_read_inf)(const src_t **ptr, const src_t *end) {
+#if SSRJSON_SCALAR
+    static const char literal[] = "INFINITY";
+    if (end - *ptr < 8) return false;
+    for (usize i = 0; i < 8; ++i)
+        if (((*ptr)[i] & ~(src_t)0x20) != (src_t)literal[i]) return false;
+    *ptr += 8;
+    return true;
+#else
+#    define r_inf_vec_a cat4(vec, src_t, READ_BIT_SIZEx8, a)
+#    define r_inf_vec_u cat4(vec, src_t, READ_BIT_SIZEx8, u)
+    if (unlikely(end < *ptr + 8)) { return false; }
+    r_inf_vec_a _mask = {~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20,
+                         ~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20};
+    r_inf_vec_a _template = {'I', 'N', 'F', 'I', 'N', 'I', 'T', 'Y'};
+    r_inf_vec_a data;
+    data = *(const r_inf_vec_u *)(*ptr);
+    data = data & _mask;
+    if (likely(0 == memcmp(&data, &_template, sizeof(data)))) {
+        *ptr += 8;
+        return true;
+    }
+    return false;
+#    undef r_inf_vec_u
+#    undef r_inf_vec_a
+#endif
+}
+
+/** Read 'NaN' literal (ignoring case). */
+finline bool r_fn(dec_read_nan)(const src_t **restrict ptr, const src_t *restrict end) {
+#if SSRJSON_SCALAR
+    static const char literal[] = "NAN";
+    if (end - *ptr < 3) return false;
+    for (usize i = 0; i < 3; ++i)
+        if (((*ptr)[i] & ~(src_t)0x20) != (src_t)literal[i]) return false;
+    *ptr += 3;
+    return true;
+#else
+#    define r_nan_vec_a cat4(vec, src_t, READ_BIT_SIZEx4, a)
+#    define r_nan_vec_u cat4(vec, src_t, READ_BIT_SIZEx4, u)
+    if (unlikely(end < *ptr + 3)) { return false; }
+    // it is safe to load *end, so here we load `4 * sizeof(src_t)` bytes
+    r_nan_vec_a _mask = {~(src_t)0x20, ~(src_t)0x20, ~(src_t)0x20, 0};
+    r_nan_vec_a _template = {'N', 'A', 'N', 0};
+    r_nan_vec_a data = *(const r_nan_vec_u *)(*ptr);
+    data = data & _mask;
+    if (likely(0 == memcmp(&data, &_template, sizeof(data)))) {
+        *ptr += 3;
+        return true;
+    }
+    return false;
+#    undef r_nan_vec_u
+#    undef r_nan_vec_a
+#endif
+}
+
+/** Read 'Infinity' or 'NaN' literal (ignoring case). */
+finline PyObject *r_fn(dec_read_inf_nan)(bool sign, const src_t **ptr, const src_t *end) {
+    if (r_fn(dec_read_inf)(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_HUGE_VAL) : fabs(Py_HUGE_VAL)); }
+    if (r_fn(dec_read_nan)(ptr, end)) { return PyFloat_FromDouble(sign ? -fabs(Py_NAN) : fabs(Py_NAN)); }
+    return NULL;
+}
+
+#include "ctx/leave.h"

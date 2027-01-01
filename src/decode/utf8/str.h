@@ -1,0 +1,318 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifndef SSRJSON_DECODE_UTF8_STR_H
+#define SSRJSON_DECODE_UTF8_STR_H
+
+#include "shared.h"
+#if !SSRJSON_SCALAR
+#    include "simd128.h"
+#endif
+#include "decode/shared.h"
+#include "decode/ucs/ascii.h"
+#include "decode/ucs/tools.h"
+#include "simd/impl.h"
+#include "simd/memcpy.h"
+#include "ssrjson.h"
+
+#define CTX_W 1
+#include "block.inl.h"
+#undef CTX_W
+
+#define CTX_W 2
+#include "block.inl.h"
+#undef CTX_W
+
+#define CTX_W 4
+#include "block.inl.h"
+#undef CTX_W
+
+#define CTX_BITS SIMD_BITS
+#define CTX_R 1
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
+
+#if !SSRJSON_SCALAR
+finline anymask_t get_bytes_stop_anymask(vec_a x) {
+#    if SSRJSON_SIMD_X64 && CTX_BITS == 512
+    return get_escape_bitmask(x) | unsigned_cmpge_bitmask(x, broadcast(0x80));
+#    elif SSRJSON_SIMD_X64
+    /* psubusb marks bytes above 0x7f. */
+    return get_escape_mask(x) | unsigned_saturate_minus(x, broadcast(0x7f));
+#    else
+    return get_escape_mask(x) | (x >= broadcast(0x80));
+#    endif
+}
+
+/* Stop at the first special byte. */
+finline bool dec_utf8_scan(const u8 **src_addr) {
+    vec_a vec = *cast(vec_u *, *src_addr);
+    anymask_t check_mask = get_bytes_stop_anymask(vec);
+    if (likely(testz_escape_mask(check_mask))) {
+        *src_addr += READ_BATCH_COUNT;
+        return true;
+    }
+    *src_addr += escape_anymask_to_done_count(check_mask);
+    return false;
+}
+
+finline bool dec_utf8_scan4(const u8 **src_addr) {
+    const u8 *src = *src_addr;
+    vec4_a vec;
+    anymask_t check_mask[4];
+    for (int i = 0; i < 4; ++i) { vec.x[i] = *(cast(vec_u *, src) + i); }
+    for (int i = 0; i < 4; ++i) { check_mask[i] = get_bytes_stop_anymask(vec.x[i]); }
+    anymask_t check_mask_total = (check_mask[0] | check_mask[1]) | (check_mask[2] | check_mask[3]);
+    if (likely(testz_escape_mask(check_mask_total))) {
+        *src_addr = src + 4 * READ_BATCH_COUNT;
+        return true;
+    }
+    *src_addr = src + joined4_escape_anymask_to_done_count(check_mask[0], check_mask[1], check_mask[2], check_mask[3]);
+    return false;
+}
+
+#endif
+
+simd_noinline PyObject *dec_utf8_read_str_slow(const u8 *src_start, const u8 **src_addr, const u8 *src_end,
+                                               void *temp_buffer, bool is_key kc_param) {
+    const u8 *src = *src_addr;
+    u8 *u8writer = NULL;
+    u16 *u16writer = NULL;
+    u32 *u32writer = NULL;
+    usize u8size = 0;
+    usize u16size = 0;
+    bool is_ascii = true;
+    PyObject *ret;
+
+    {
+        usize pre_copy_size = (usize)(src - src_start);
+        raw_memcpy(temp_buffer, src_start, pre_copy_size);
+        u8writer = cast(u8 *, temp_buffer) + pre_copy_size;
+    }
+
+#define ON_ESCAPE_FAIL_CHECK(_escape_info_)                                       \
+    do {                                                                          \
+        if (unlikely((_escape_info_).escape_val == DEC_UNICODE_ERR)) goto failed; \
+        src += (_escape_info_).escape_size;                                       \
+    } while (0)
+
+decode_loop_u8:;
+    while (1) {
+        int status_code = dec_utf8_block_u8(&u8writer, &src, src_end, &is_ascii);
+        switch (status_code) {
+            case DECODE_LOOPSTATE_CONTINUE: {
+                continue;
+            }
+            case DECODE_LOOPSTATE_END: {
+                goto done_u8;
+            }
+            case DECODE_LOOPSTATE_ESCAPE: {
+                escape_info_t escape_info = r_fn(dec_read_escape)(src, src_end);
+                ON_ESCAPE_FAIL_CHECK(escape_info);
+                int escape_status_code = process_escape_ascii_u8(
+                        escape_info, &u8writer, &u16writer, &u32writer, &u8size, &is_ascii, temp_buffer);
+                switch (escape_status_code) {
+                    case 0:
+                    case 1: {
+                        break;
+                    }
+                    case 2: {
+                        goto decode_loop_u16;
+                    }
+                    case 4: {
+                        goto decode_loop_u32;
+                    }
+                    default: {
+                        unreachable();
+                    }
+                }
+                continue;
+            }
+            case DECODE_LOOPSTATE_PROMOTE: {
+                if (utf8_lead_min_ucs_level(*src) == 2) {
+                    promote_buffer_u8_to_u16(&u8writer, &u16writer, &u8size, temp_buffer);
+                    goto decode_loop_u16;
+                }
+                promote_buffer_u8_to_u32(&u8writer, &u32writer, &u8size, temp_buffer);
+                goto decode_loop_u32;
+            }
+            case DECODE_LOOPSTATE_INVALID: {
+                assert(PyErr_Occurred());
+                goto failed;
+            }
+            default: {
+                unreachable();
+            }
+        }
+    }
+
+decode_loop_u16:;
+    while (1) {
+        int status_code = dec_utf8_block_u16(&u16writer, &src, src_end, &is_ascii);
+        switch (status_code) {
+            case DECODE_LOOPSTATE_CONTINUE: {
+                continue;
+            }
+            case DECODE_LOOPSTATE_END: {
+                goto done_u16;
+            }
+            case DECODE_LOOPSTATE_ESCAPE: {
+                escape_info_t escape_info = r_fn(dec_read_escape)(src, src_end);
+                ON_ESCAPE_FAIL_CHECK(escape_info);
+                int escape_status_code = process_escape_ascii_u16(
+                        escape_info, &u16writer, &u32writer, &u16size, u8size, temp_buffer);
+                switch (escape_status_code) {
+                    case 2: {
+                        break;
+                    }
+                    case 4: {
+                        goto decode_loop_u32;
+                    }
+                    default: {
+                        unreachable();
+                    }
+                }
+                continue;
+            }
+            case DECODE_LOOPSTATE_PROMOTE: {
+                assert(utf8_lead_min_ucs_level(*src) == 4);
+                promote_buffer_u16_to_u32(&u16writer, &u32writer, &u16size, u8size, temp_buffer);
+                goto decode_loop_u32;
+            }
+            case DECODE_LOOPSTATE_INVALID: {
+                assert(PyErr_Occurred());
+                goto failed;
+            }
+            default: {
+                unreachable();
+            }
+        }
+    }
+
+decode_loop_u32:;
+    while (1) {
+        int status_code = dec_utf8_block_u32(&u32writer, &src, src_end, &is_ascii);
+        switch (status_code) {
+            case DECODE_LOOPSTATE_CONTINUE: {
+                continue;
+            }
+            case DECODE_LOOPSTATE_END: {
+                goto done_u32;
+            }
+            case DECODE_LOOPSTATE_ESCAPE: {
+                escape_info_t escape_info = r_fn(dec_read_escape)(src, src_end);
+                ON_ESCAPE_FAIL_CHECK(escape_info);
+                process_escape_ascii_u32(escape_info, &u32writer);
+                continue;
+            }
+            case DECODE_LOOPSTATE_INVALID: {
+                assert(PyErr_Occurred());
+                goto failed;
+            }
+            default: {
+                unreachable();
+            }
+        }
+    }
+#undef ON_ESCAPE_FAIL_CHECK
+
+done_u8:;
+    {
+        usize count = (usize)(u8writer - cast(u8 *, temp_buffer));
+        if (is_ascii) {
+            ret = make_unicode_from_src_ascii(temp_buffer, count, is_key kc_arg);
+        } else {
+            ret = make_unicode_ucs1(temp_buffer, count, is_key);
+        }
+    }
+    *src_addr = src + 1;
+    return ret;
+
+done_u16:;
+    ret = make_unicode_ucs2(temp_buffer, u8size, (usize)(u16writer - cast(u16 *, temp_buffer)), is_key);
+    *src_addr = src + 1;
+    return ret;
+
+done_u32:;
+    ret = make_unicode_ucs4(temp_buffer, u8size, u16size, (usize)(u32writer - cast(u32 *, temp_buffer)), is_key);
+    *src_addr = src + 1;
+    return ret;
+
+failed:;
+    assert(PyErr_Occurred());
+    *src_addr = src;
+    return NULL;
+}
+
+finline PyObject *dec_utf8_read_str(const u8 **ptr, u8 *write_buffer, const u8 *src_end, ct_arg bool is_key kc_param) {
+    assert(**ptr == CH_QUOTE);
+    const u8 *src = *ptr + 1;
+    const u8 *const src_start = src;
+
+#if SSRJSON_SCALAR
+    while (src < src_end && !char_is_ascii_stop(*src)) ++src;
+#else
+    /* Source allocation provides readable SIMD padding. */
+    if (ct_if(!is_key)) {
+        if (!dec_utf8_scan(&src)) goto scan_stopped;
+        if (!dec_utf8_scan(&src)) goto scan_stopped;
+        while ((usize)(src_end - src) >= 3 * READ_BATCH_COUNT) {
+            if (!dec_utf8_scan4(&src)) goto scan_stopped;
+        }
+    }
+    while (1) {
+        if (!dec_utf8_scan(&src)) goto scan_stopped;
+    }
+
+scan_stopped:;
+#endif
+    {
+        u8 c = *src;
+        if (likely(c == CH_QUOTE)) {
+            *ptr = src + 1;
+            return make_unicode_from_src_ascii(src_start, (usize)(src - src_start), is_key kc_arg);
+        }
+        if (unlikely(c < CH_CTRL_MAX)) {
+            if (src >= src_end) {
+                PyErr_SetString(JsonDecodeError, "Unexpected end of string");
+            } else {
+                PyErr_SetString(JsonDecodeError, "Invalid control character in string");
+            }
+            *ptr = src;
+            return NULL;
+        }
+        assert(c == CH_SLASH || c >= 0x80);
+        *ptr = src;
+        return dec_utf8_read_str_slow(src_start, ptr, src_end, write_buffer, is_key kc_arg);
+    }
+}
+
+simd_noinline PyObject *dec_utf8_read_str_val(const u8 **ptr, u8 *write_buffer, const u8 *src_end kc_param) {
+    return dec_utf8_read_str(ptr, write_buffer, src_end, false kc_arg);
+}
+
+#include "ctx/leave.h"
+#undef CTX_R
+//
+#undef CTX_BITS
+
+#endif // SSRJSON_DECODE_UTF8_STR_H

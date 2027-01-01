@@ -1,0 +1,128 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifdef SSRJSON_CLANGD_CHECKING
+#    ifndef COMPILE_CONTEXT_ENCODE
+#        define COMPILE_CONTEXT_ENCODE
+#    endif
+#    ifndef CTX_I
+#        include "encode/utf8/str.h"
+#        include "indent.h"
+#        include "py_compat.h"
+#        include "shared.h"
+#        include "simd/detect.h"
+#        include "simd/impl.h"
+#        define CTX_BITS SIMD_BITS
+#        define CTX_I 0
+#        define CTX_R 1
+#        define CTX_W 1
+#        include "ucs_str_raw.inl.h"
+#    endif
+#endif
+
+#ifndef CTX_I
+#    error "CTX_I is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
+
+/* Macro IN */
+#include "ctx/enter.h"
+
+finline dst_t *irw_fn(enc_ucs_rsv_key)(dst_t *writer, usize len, enc_buf_t *u_buf_info, usize cur_nested_depth) {
+    // write_unicode_indent and '"' writes `get_indent_char_count() + 1` unicodes
+    // max_json_bytes_per_unicode * len is the written count when every character needs to be escaped
+    // excess `ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode` unicodes written
+    // in encode_unicode_impl (see comments in AVX2 impl of encode_unicode_impl)
+    // when indent level > 0, more 4 unicodes are written, else 2 unicodes
+    const usize excess_count_before = get_indent_char_count(cur_nested_depth, CTX_I) + 1;
+    const usize excess_count_in_encoding = max_of((ENCODE_READ_PADDING / sizeof(src_t)), 8) -
+                                           max_json_bytes_per_unicode;
+    usize excess_count_after = (CTX_I > 0) ? 4 : 2;
+    excess_count_after = max_of(excess_count_after, excess_count_in_encoding);
+
+    writer = w_fn(enc_ucs_rsv_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
+    if (likely(writer)) writer = iw_fn(enc_ucs_write_indent)(writer, cur_nested_depth);
+    return writer;
+}
+
+finline dst_t *irw_fn(enc_ucs_put_key)(dst_t *writer, const src_t *str_data, usize len, enc_buf_t *u_buf_info,
+                                       usize cur_nested_depth, ct_arg bool is_compact) {
+    static_assert(CTX_R <= CTX_W, "CTX_R <= CTX_W");
+    writer = irw_fn(enc_ucs_rsv_key)(writer, len, u_buf_info, cur_nested_depth);
+    if (likely(writer)) {
+        writer = rw_fn(enc_ucs_write_key)(writer, str_data, len, is_compact);
+#if CTX_I > 0
+        *writer++ = ' ';
+#    if CTX_W < 4
+        *writer = 0;
+#    endif // CTX_W < 4
+#endif     // CTX_I > 0
+        assert(check_unicode_writer_valid(writer, u_buf_info));
+    }
+    return writer;
+}
+
+finline dst_t *irw_fn(enc_ucs_rsv_str_indent)(dst_t *writer, usize len, enc_buf_t *u_buf_info, usize cur_nested_depth,
+                                              ct_arg bool is_in_obj) {
+    const usize excess_count_in_encoding = max_of((ENCODE_READ_PADDING / sizeof(src_t)), 8) -
+                                           max_json_bytes_per_unicode;
+    usize excess_count_after = 2;
+    excess_count_after = max_of(excess_count_after, excess_count_in_encoding);
+    if (ct_if(is_in_obj)) {
+        // '"' writes 1 unicode
+        // max_json_bytes_per_unicode * len is the written count when every character needs to be escaped
+        // excess `ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode` unicodes written
+        // in encode_unicode_impl (see comments in AVX2 impl of encode_unicode_impl)
+        // '"' and ',': 2 unicodes
+        const usize excess_count_before = 1;
+        return w_fn(enc_ucs_rsv_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
+    } else {
+        // write_unicode_indent and '"' writes `get_indent_char_count() + 1` unicodes
+        // max_json_bytes_per_unicode * len is the written count when every character needs to be escaped
+        // excess `ssrjson_max((ENCODE_READ_PADDING / sizeof(src_t)), 8) - max_json_bytes_per_unicode` unicodes written
+        // in encode_unicode_impl (see comments in AVX2 impl of encode_unicode_impl)
+        // '"' and ',': 2 unicodes
+        const usize excess_count_before = get_indent_char_count(cur_nested_depth, CTX_I) + 1;
+        writer = w_fn(enc_ucs_rsv_str)(writer, u_buf_info, len, excess_count_before + excess_count_after);
+        if (likely(writer)) writer = iw_fn(enc_ucs_write_indent)(writer, cur_nested_depth);
+        return writer;
+    }
+}
+
+finline dst_t *irw_fn(enc_ucs_put_str)(dst_t *writer, const src_t *str_data, usize len, enc_buf_t *u_buf_info,
+                                       usize cur_nested_depth, ct_arg bool is_in_obj, ct_arg bool is_compact) {
+    static_assert(CTX_R <= CTX_W, "CTX_R <= CTX_W");
+    //
+    writer = irw_fn(enc_ucs_rsv_str_indent)(writer, len, u_buf_info, cur_nested_depth, is_in_obj);
+    if (likely(writer)) {
+        writer = rw_fn(enc_ucs_write_str)(writer, str_data, len, is_compact);
+        assert(check_unicode_writer_valid(writer, u_buf_info));
+    }
+    return writer;
+}
+
+#include "ctx/leave.h"

@@ -1,0 +1,146 @@
+/*==============================================================================
+ Copyright (c) 2025 Antares <antares0982@gmail.com>
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ *============================================================================*/
+
+#ifdef SSRJSON_CLANGD_CHECKING
+#    include "ssrjson.h"
+#    ifndef SSRJSON_SIMD_CVT_LONG_H
+#        include "cvt_part.h"
+#        include "cvt_part_back.h"
+#    endif
+#    ifndef CTX_R
+#        define CTX_R 1
+#    endif
+#    ifndef CTX_W
+#        define CTX_W 2
+#    endif
+#    ifndef CTX_BITS
+#        define CTX_BITS 256
+#    endif
+#endif
+#include "ctx/enter.h"
+#include "ctx/simd_enter.h"
+
+finline void srw_fn(cvt_back_small)(dst_t **dst_addr, const src_t **src_addr, usize count, ct_arg usize max_power2) {
+    assert((max_power2 & (max_power2 - 1)) == 0);
+    assert(max_power2 > 0 && max_power2 <= 64 && count < max_power2);
+    if ((count & 1) && 1 < max_power2) rw_fn(cvt_back_part_1)(dst_addr, src_addr);
+    if ((count & 2) && 2 < max_power2) rw_fn(cvt_back_part_2)(dst_addr, src_addr);
+    if ((count & 4) && 4 < max_power2) rw_fn(cvt_back_part_4)(dst_addr, src_addr);
+    if ((count & 8) && 8 < max_power2) rw_fn(cvt_back_part_8)(dst_addr, src_addr);
+    if ((count & 16) && 16 < max_power2) rw_fn(cvt_back_part_16)(dst_addr, src_addr);
+    if ((count & 32) && 32 < max_power2) rw_fn(cvt_back_part_32)(dst_addr, src_addr);
+}
+
+finline void srw_fn(cvt_small)(dst_t *restrict *dst_addr, const src_t *restrict *src_addr, usize count,
+                               ct_arg usize max_power2) {
+    assert((max_power2 & (max_power2 - 1)) == 0);
+    assert(max_power2 > 0 && max_power2 <= 64 && count < max_power2);
+    if ((count & 1) && 1 < max_power2) rw_fn(cvt_part_1)(dst_addr, src_addr);
+    if ((count & 2) && 2 < max_power2) rw_fn(cvt_part_2)(dst_addr, src_addr);
+    if ((count & 4) && 4 < max_power2) rw_fn(cvt_part_4)(dst_addr, src_addr);
+    if ((count & 8) && 8 < max_power2) rw_fn(cvt_part_8)(dst_addr, src_addr);
+    if ((count & 16) && 16 < max_power2) rw_fn(cvt_part_16)(dst_addr, src_addr);
+    if ((count & 32) && 32 < max_power2) rw_fn(cvt_part_32)(dst_addr, src_addr);
+}
+
+#if CTX_W > CTX_R
+/* dst and src may overlap. */
+finline void srw_fn(long_back_cvt)(dst_t *dst, const src_t *src, usize count) {
+    // 16, 32 or 64
+    static const usize batch_bytes = CTX_BITS / 8;
+    static const usize batch_count = CTX_BITS / 8 / sizeof(src_t);
+    static const usize batch4_count = CTX_BITS / 8 / sizeof(src_t) * 4;
+    // prealign dst. This can only be done when write ucs level > read ucs level (always true here)
+    usize align_offset = cast(uptr, dst) & (batch_bytes - 1);
+    assert((align_offset % sizeof(dst_t)) == 0);
+    usize not_aligned_count = align_offset / sizeof(dst_t);
+    not_aligned_count = not_aligned_count > count ? count : not_aligned_count;
+    if (not_aligned_count) {
+        srw_fn(cvt_back_small)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
+        count -= not_aligned_count;
+    }
+    while (count >= batch4_count) {
+        dst = __builtin_assume_aligned(dst, CTX_BITS / 8);
+        src -= batch4_count;
+        dst -= batch4_count;
+        count -= batch4_count;
+        cvt_to_dst(dst + batch_count * 3, *(vec_u *)(src + batch_count * 3));
+        cvt_to_dst(dst + batch_count * 2, *(vec_u *)(src + batch_count * 2));
+        cvt_to_dst(dst + batch_count * 1, *(vec_u *)(src + batch_count * 1));
+        cvt_to_dst(dst + batch_count * 0, *(vec_u *)(src + batch_count * 0));
+    }
+    while (count >= batch_count) {
+        dst = __builtin_assume_aligned(dst, CTX_BITS / 8);
+        src -= batch_count;
+        dst -= batch_count;
+        count -= batch_count;
+        cvt_to_dst(dst, *(vec_u *)src);
+    }
+    if (count) { srw_fn(cvt_back_small)(&dst, &src, count, batch_count); }
+}
+#endif
+
+finline void srw_fn(long_cvt)(dst_t *restrict dst, const src_t *restrict src, usize count) {
+    // 16, 32 or 64
+    static const usize batch_bytes = CTX_BITS / 8;
+    static const usize batch_count = CTX_BITS / 8 / sizeof(src_t);
+    static const usize batch4_count = CTX_BITS / 8 / sizeof(src_t) * 4;
+    //
+#if CTX_W > CTX_R
+    // prealign dst. This can only be done when write ucs level > read ucs level
+    usize align_offset = cast(uptr, dst) & (batch_bytes - 1);
+    assert((align_offset % sizeof(dst_t)) == 0);
+    usize not_aligned_count = align_offset / sizeof(dst_t);
+    if (not_aligned_count) {
+        not_aligned_count = batch_bytes / sizeof(dst_t) - not_aligned_count;
+        assert(not_aligned_count);
+        not_aligned_count = not_aligned_count > count ? count : not_aligned_count;
+        srw_fn(cvt_small)(&dst, &src, not_aligned_count, batch_bytes / sizeof(dst_t));
+        count -= not_aligned_count;
+    }
+#endif
+    //
+    while (count >= batch4_count) {
+#if CTX_W > CTX_R
+        dst = __builtin_assume_aligned(dst, CTX_BITS / 8);
+#endif
+        cvt_to_dst(dst + batch_count * 0, *(vec_u *)(src + batch_count * 0));
+        cvt_to_dst(dst + batch_count * 1, *(vec_u *)(src + batch_count * 1));
+        cvt_to_dst(dst + batch_count * 2, *(vec_u *)(src + batch_count * 2));
+        cvt_to_dst(dst + batch_count * 3, *(vec_u *)(src + batch_count * 3));
+        src += batch4_count;
+        dst += batch4_count;
+        count -= batch4_count;
+    }
+    while (count >= batch_count) {
+#if CTX_W > CTX_R
+        dst = __builtin_assume_aligned(dst, CTX_BITS / 8);
+#endif
+        cvt_to_dst(dst, *(vec_u *)src);
+        src += batch_count;
+        dst += batch_count;
+        count -= batch_count;
+    }
+    if (count) { srw_fn(cvt_small)(&dst, &src, count, batch_count); }
+}
+
+#include "ctx/leave.h"

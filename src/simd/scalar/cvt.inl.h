@@ -22,19 +22,29 @@
 
 #ifdef SSRJSON_CLANGD_CHECKING
 #    include "ssrjson.h"
-#    define COMPILE_READ_UCS_LEVEL 1
-#    define COMPILE_WRITE_UCS_LEVEL 2
+#    define CTX_BITS 0
+#    define CTX_R 1
+#    define CTX_W 2
 #endif
 
-#include "compile_context/rw_in.inl.h"
+#ifndef CTX_BITS
+#    error "CTX_BITS is not defined"
+#endif
+#ifndef CTX_R
+#    error "CTX_R is not defined"
+#endif
+#ifndef CTX_W
+#    error "CTX_W is not defined"
+#endif
 
-force_inline void ssrjson_concat4(long_cvt, src_t, dst_t, scalar)(dst_t *dst, const src_t *src, usize len) {
+#include "ctx/enter.h"
+
+finline void srw_fn(long_cvt)(dst_t *dst, const src_t *src, usize len) {
     for (usize i = 0; i < len; ++i) dst[i] = (dst_t)src[i];
 }
 
-#if COMPILE_READ_UCS_LEVEL < COMPILE_WRITE_UCS_LEVEL
-force_inline void ssrjson_concat4(long_back_cvt, src_t, dst_t, scalar)(dst_t *dst_end, const src_t *src_end,
-                                                                       usize len) {
+#if CTX_R < CTX_W
+finline void srw_fn(long_back_cvt)(dst_t *dst_end, const src_t *src_end, usize len) {
     while (len--) {
         src_t ch;
         memcpy(&ch, --src_end, sizeof(ch));
@@ -44,4 +54,4 @@ force_inline void ssrjson_concat4(long_back_cvt, src_t, dst_t, scalar)(dst_t *ds
 
 #endif
 
-#include "compile_context/rw_out.inl.h"
+#include "ctx/leave.h"

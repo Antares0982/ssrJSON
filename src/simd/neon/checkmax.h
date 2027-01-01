@@ -23,20 +23,20 @@
 #ifndef SSRJSON_SIMD_NEON_CHECKMAX_H
 #define SSRJSON_SIMD_NEON_CHECKMAX_H
 
-#include "simd/simd_detect.h"
-#include "simd/vector_types.h"
+#include "simd/detect.h"
+#include "simd/vec.h"
 //
 #include "common.h"
 
-force_inline bool checkmax_u32_128(vector_a_u32_128 y, u32 lower_bound_minus_1) {
+finline bool checkmax_u32_128(vec_u32_128_a y, u32 lower_bound_minus_1) {
     return testz_128(y > broadcast_u32_128(lower_bound_minus_1));
 }
 
-force_inline bool checkmax_u16_128(vector_a_u16_128 y, u16 lower_bound_minus_1) {
+finline bool checkmax_u16_128(vec_u16_128_a y, u16 lower_bound_minus_1) {
     return testz_128(y > broadcast_u16_128(lower_bound_minus_1));
 }
 
-force_inline bool checkmax_u8_128(vector_a_u8_128 y, u8 lower_bound_minus_1) {
+finline bool checkmax_u8_128(vec_u8_128_a y, u8 lower_bound_minus_1) {
     return testz_128(y > broadcast_u8_128(lower_bound_minus_1));
 }
 
